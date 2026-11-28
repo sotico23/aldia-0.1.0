@@ -12,20 +12,20 @@
             <h1 class="text-2xl font-bold">Catálogo de productos</h1>
             <p class="text-sm text-muted-foreground">Gestión de SKUs, inventario, variantes y precios.</p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex w-full flex-wrap gap-2 sm:w-auto">
             @can('comercial.productos.export')
-                <a class="{{ $button }}" href="{{ route('productos.export', $filtrosExport) }}">Exportar CSV</a>
-                <a class="{{ $button }}" href="{{ route('productos.exportExcel', $filtrosExport) }}">Exportar Excel</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('productos.export', $filtrosExport) }}">Exportar CSV</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('productos.exportExcel', $filtrosExport) }}">Exportar Excel</a>
             @endcan
             @can('comercial.productos.import')
-                <form class="flex items-end gap-2" wire:submit="importar">
-                    <input class="{{ $button }}" type="file" wire:model="archivo" accept=".csv,.txt,.xls,.xlsx" required>
-                    <button type="submit" class="{{ $button }}" wire:loading.attr="disabled" wire:target="archivo,importar">Importar</button>
-                    @error('archivo') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
+                <form class="flex w-full flex-wrap items-end gap-2 sm:w-auto" wire:submit="importar">
+                    <input class="{{ $button }} w-full sm:w-auto" type="file" wire:model="archivo" accept=".csv,.txt,.xls,.xlsx" required>
+                    <button type="submit" class="{{ $button }} w-full justify-center sm:w-auto" wire:loading.attr="disabled" wire:target="archivo,importar">Importar</button>
+                    @error('archivo') <span class="w-full text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
                 </form>
             @endcan
             @can('comercial.productos.create')
-                <button type="button" class="{{ $primary }}" wire:click="nueva">Nuevo producto</button>
+                <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nueva">Nuevo producto</button>
             @endcan
         </div>
     </div>
@@ -46,11 +46,11 @@
             </div>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label class="grid gap-1 text-sm">Buscar
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label class="grid grid-cols-1 gap-1 text-sm">Buscar
                 <input class="{{ $control }} w-full" type="search" placeholder="Nombre, código o descripción" wire:model.live.debounce.350ms="busqueda">
             </label>
-            <label class="grid gap-1 text-sm">Categoría
+            <label class="grid grid-cols-1 gap-1 text-sm">Categoría
                 <select class="{{ $control }} w-full" wire:model.live="categoriaId">
                     <option value="">Todas</option>
                     @foreach($categorias as $categoria)
@@ -58,7 +58,7 @@
                     @endforeach
                 </select>
             </label>
-            <label class="grid gap-1 text-sm">Almacén
+            <label class="grid grid-cols-1 gap-1 text-sm">Almacén
                 <select class="{{ $control }} w-full" wire:model.live="almacenId">
                     <option value="">Todos</option>
                     @foreach($almacenes as $almacen)
@@ -66,19 +66,19 @@
                     @endforeach
                 </select>
             </label>
-            <div class="flex items-end gap-2">
-                <label class="flex flex-1 items-center gap-2 rounded-md border border-input px-3 py-2 text-sm">
+            <div class="flex flex-wrap items-end gap-2">
+                <label class="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-input px-3 py-2 text-sm">
                     <input type="checkbox" wire:model.live="stockBajo"> Stock bajo
                 </label>
-                <button type="button" class="{{ $button }}" wire:click="limpiarFiltros">Limpiar</button>
+                <button type="button" class="{{ $button }} w-full justify-center sm:w-auto" wire:click="limpiarFiltros">Limpiar</button>
             </div>
         </div>
 
         @if($productos->isEmpty())
             <p class="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No hay productos que coincidan con estos filtros.</p>
         @elseif($vista === 'tabla')
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
+            <div class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+                <table class="w-full min-w-[880px] text-left text-sm">
                     <thead class="border-b border-border bg-muted/50">
                         <tr>
                             @foreach(['nombre' => 'SKU / Producto', 'categoria' => 'Categoría', 'descripcion' => 'Descripción', 'precio_venta' => 'Precio', 'stock' => 'Stock', 'estado' => 'Estado'] as $campo => $etiqueta)
@@ -124,7 +124,7 @@
                 </table>
             </div>
         @else
-            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 @foreach($productos as $producto)
                     <article class="space-y-3 rounded-xl border border-border bg-background p-4" wire:key="tarjeta-{{ $producto->id }}">
                         <div class="flex items-start gap-3">

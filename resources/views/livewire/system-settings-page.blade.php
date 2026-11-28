@@ -64,7 +64,7 @@
                         </label>
                     @endif
 
-                    <div class="grid gap-5 sm:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                         @foreach ($group['fields'] as $key => $field)
                             @php
                                 $isSecret = (bool) ($field['secret'] ?? false);

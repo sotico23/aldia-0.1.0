@@ -61,9 +61,9 @@ abstract class BaseWidget extends Component
     {
         $this->settings = array_merge($this->settings, $newSettings);
 
-        $this->dispatch('widget-settings-updated', [
-            'widgetKey' => $this->widgetKey,
-            'settings' => $this->settings,
-        ]);
+        $this->dispatch('widget-settings-updated',
+            widgetKey: $this->widgetKey,
+            settings: $this->settings,
+        );
     }
 }

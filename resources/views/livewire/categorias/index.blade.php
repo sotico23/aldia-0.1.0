@@ -11,13 +11,13 @@
             <h1 class="text-2xl font-bold">Categorías</h1>
             <p class="text-sm text-muted-foreground">Clasificación y configuración de visualización.</p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex w-full flex-wrap gap-2 sm:w-auto">
             @can('comercial.categorias.export')
-                <a class="{{ $button }}" href="{{ route('categorias.export', array_filter(['search' => $busqueda, 'tipo' => $tipo, 'marketplace' => $marketplace])) }}">Exportar CSV</a>
-                <a class="{{ $button }}" href="{{ route('categorias.exportExcel', array_filter(['search' => $busqueda, 'tipo' => $tipo, 'marketplace' => $marketplace])) }}">Exportar Excel</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('categorias.export', array_filter(['search' => $busqueda, 'tipo' => $tipo, 'marketplace' => $marketplace])) }}">Exportar CSV</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('categorias.exportExcel', array_filter(['search' => $busqueda, 'tipo' => $tipo, 'marketplace' => $marketplace])) }}">Exportar Excel</a>
             @endcan
             @can('comercial.categorias.create')
-                <button type="button" class="{{ $primary }}" wire:click="nueva">Nueva categoría</button>
+                <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nueva">Nueva categoría</button>
             @endcan
         </div>
     </div>
@@ -38,7 +38,7 @@
     @if($porTipo->isNotEmpty())
         <section class="space-y-3" aria-labelledby="resumen-tipos">
             <h2 id="resumen-tipos" class="text-lg font-semibold">Resumen por tipo</h2>
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach($porTipo as $grupo)
                     <div class="rounded-xl border border-violet-200 bg-violet-50 p-4">
                         <p class="text-[10px] font-bold uppercase tracking-widest text-violet-500">{{ $etiquetasTipo[$grupo['tipo']] ?? ucfirst($grupo['tipo']) }}</p>
@@ -58,11 +58,11 @@
             </div>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label class="grid gap-1 text-sm">Buscar
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label class="grid grid-cols-1 gap-1 text-sm">Buscar
                 <input class="{{ $control }} w-full" type="search" placeholder="Nombre, descripción o ID" wire:model.live.debounce.350ms="busqueda">
             </label>
-            <label class="grid gap-1 text-sm">Tipo
+            <label class="grid grid-cols-1 gap-1 text-sm">Tipo
                 <select class="{{ $control }} w-full" wire:model.live="tipo">
                     <option value="">Todos los tipos</option>
                     @foreach($tiposDisponibles as $opcionTipo)
@@ -70,21 +70,21 @@
                     @endforeach
                 </select>
             </label>
-            <label class="grid gap-1 text-sm">Marketplace
+            <label class="grid grid-cols-1 gap-1 text-sm">Marketplace
                 <select class="{{ $control }} w-full" wire:model.live="marketplace">
                     <option value="">Todas</option>
                     <option value="1">Publicadas</option>
                     <option value="0">No publicadas</option>
                 </select>
             </label>
-            <button type="button" class="{{ $button }} self-end" wire:click="limpiarFiltros">Limpiar filtros</button>
+            <button type="button" class="{{ $button }} w-full justify-center sm:w-auto self-end" wire:click="limpiarFiltros">Limpiar filtros</button>
         </div>
 
         @if($categorias->isEmpty())
             <p class="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No hay categorías que coincidan con estos filtros.</p>
         @else
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
+                <table class="w-full min-w-[640px] text-left text-sm">
                     <thead class="border-b border-border bg-muted/50">
                         <tr>
                             <th scope="col" class="px-3 py-2">

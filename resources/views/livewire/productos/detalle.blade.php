@@ -1,9 +1,9 @@
 @php($producto = $productoDetalle)
 
-<div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm" wire:keydown.escape.window="cerrarDetalle">
-    <section class="max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="producto-detalle-titulo" x-trap.noscroll="true">
-        <header class="relative overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-6 py-6 text-white">
-            <span aria-hidden="true" class="pointer-events-none absolute -right-2 top-1/2 -translate-y-1/2 select-none text-[130px] leading-none opacity-10">📦</span>
+<div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrarDetalle">
+    <section class="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="producto-detalle-titulo" x-trap.noscroll="true">
+        <header class="relative shrink-0 overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-4 py-5 text-white sm:px-6 sm:py-6">
+            <span aria-hidden="true" class="pointer-events-none absolute -right-2 top-1/2 hidden -translate-y-1/2 select-none text-[130px] leading-none opacity-10 sm:block">📦</span>
             <button type="button" wire:click="cerrarDetalle" aria-label="Cerrar detalle" class="absolute right-4 top-4 rounded-full bg-white/15 p-1.5 text-white transition hover:bg-white/30">
                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 0 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
             </button>
@@ -12,8 +12,8 @@
             <p class="mt-1 text-sm text-white/80">SKU {{ $producto->codigo ?: '—' }} · {{ $producto->categoria?->nombre ?: 'General' }}</p>
         </header>
 
-        <div class="max-h-[62dvh] space-y-4 overflow-y-auto px-6 py-5">
-            <div class="grid gap-3 sm:grid-cols-3">
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div class="rounded-xl border border-violet-200 bg-violet-50 p-4">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-violet-500">Precio de venta</p>
                     <p class="mt-2 text-2xl font-black text-violet-900">{{ $money($producto->precio_venta) }}</p>
@@ -31,7 +31,7 @@
                 </div>
             </div>
 
-            <div class="grid gap-4 md:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Imagen representativa</p>
                     <div class="flex h-44 items-center justify-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50">
@@ -74,7 +74,7 @@
                 <div class="rounded-xl border border-teal-200 bg-teal-50 p-4">
                     <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-teal-600">Variantes y SKUs</p>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
+                        <table class="w-full min-w-[560px] text-left text-sm">
                             <thead class="text-[10px] uppercase tracking-wider text-teal-600">
                                 <tr><th class="pb-2">SKU</th><th class="pb-2">Variante</th><th class="pb-2 text-right">Precio</th><th class="pb-2 text-right">Stock</th></tr>
                             </thead>
@@ -94,13 +94,13 @@
             @endif
         </div>
 
-        <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-6 py-4">
-            <div>
+        <footer class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:px-6">
+            <div class="w-full sm:w-auto">
                 @can('comercial.productos.edit')
-                    <button type="button" class="{{ $primary }}" wire:click="editar({{ $producto->id }})">Editar producto</button>
+                    <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="editar({{ $producto->id }})">Editar producto</button>
                 @endcan
             </div>
-            <button type="button" class="{{ $button }} bg-white" wire:click="cerrarDetalle">Cerrar detalle</button>
+            <button type="button" class="{{ $button }} w-full justify-center bg-white sm:w-auto" wire:click="cerrarDetalle">Cerrar detalle</button>
         </footer>
     </section>
 </div>

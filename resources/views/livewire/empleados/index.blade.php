@@ -7,13 +7,13 @@
 <div class="space-y-5 p-4 sm:p-6">
     <header class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-bold">Empleados</h1>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex w-full flex-wrap gap-2 sm:w-auto">
             @can('rrhh.empleados.export')
-                <a class="{{ $button }}" href="{{ route('empleados.export', $filtros) }}">Exportar CSV</a>
-                <a class="{{ $button }}" href="{{ route('empleados.exportExcel', $filtros) }}">Exportar Excel</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('empleados.export', $filtros) }}">Exportar CSV</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('empleados.exportExcel', $filtros) }}">Exportar Excel</a>
             @endcan
             @can('rrhh.empleados.create')
-                <button class="{{ $primary }}" type="button" wire:click="nuevo">Nuevo empleado</button>
+                <button class="{{ $primary }} w-full justify-center sm:w-auto" type="button" wire:click="nuevo">Nuevo empleado</button>
             @endcan
         </div>
     </header>
@@ -27,7 +27,7 @@
             <h2 class="font-semibold" id="empleados-listado">Listado de empleados</h2>
             <p class="text-sm text-muted-foreground" aria-live="polite">{{ $empleados->total() }} registros</p>
         </div>
-        <div class="grid gap-3 sm:grid-cols-3">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label class="space-y-1 text-sm">Buscar
                 <input class="{{ $input }}" type="search" placeholder="Nombre, RUT o correo" wire:model.live.debounce.350ms="busqueda">
             </label>
@@ -50,7 +50,7 @@
             </label>
         </div>
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+            <table class="w-full min-w-[640px] text-left text-sm">
                 <thead class="bg-muted/50"><tr>
                     <th scope="col" class="p-3">Empleado</th>
                     <th scope="col" class="p-3">Cargo</th>
@@ -101,7 +101,7 @@
             <summary class="cursor-pointer font-semibold">Importar empleados</summary>
             <form class="mt-3 flex flex-wrap items-end gap-3" wire:submit="importar">
                 <label class="min-w-0 text-sm">Archivo CSV o Excel<input class="{{ $input }}" type="file" wire:model="archivo" accept=".csv,.txt,.xls,.xlsx" required></label>
-                <button class="{{ $button }}" type="submit" wire:loading.attr="disabled" wire:target="archivo,importar">Importar</button>
+                <button class="{{ $button }} w-full justify-center sm:w-auto" type="submit" wire:loading.attr="disabled" wire:target="archivo,importar">Importar</button>
                 @error('archivo') <p class="w-full text-sm text-destructive" role="alert">{{ $message }}</p> @enderror
             </form>
         </details>

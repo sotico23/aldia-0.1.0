@@ -515,7 +515,7 @@
         @keydown.escape.stop.window="carritoAbierto = false"
         class="fixed inset-y-0 right-0 z-[70] flex h-dvh w-full max-w-md flex-col bg-white shadow-2xl"
     >
-        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
             <h2 class="text-base font-bold text-slate-900">Tu carrito</h2>
             <button type="button" x-on:click="carritoAbierto = false" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Cerrar carrito">
                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -524,7 +524,7 @@
             </button>
         </div>
 
-        <div class="flex-1 overflow-y-auto px-4 py-3">
+        <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
             @if (empty($itemsCarrito))
                 <div class="flex h-full flex-col items-center justify-center text-center text-slate-400">
                     <svg class="mb-3 h-10 w-10" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -579,7 +579,7 @@
         </div>
 
         @if (! empty($itemsCarrito))
-            <div class="max-h-[55%] overflow-y-auto border-t border-slate-200 px-4 py-3">
+            <div class="max-h-[55%] shrink-0 overflow-y-auto border-t border-slate-200 px-4 py-3">
                 @if ($usuarioAutenticado)
                     <form method="POST" action="{{ route('tienda.checkout', $store->slug) }}" class="space-y-2">
                         @csrf

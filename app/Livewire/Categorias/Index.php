@@ -221,7 +221,7 @@ class Index extends Component
         $this->formOpen = true;
     }
 
-    private function cerrarFormulario(): void
+    public function cerrarFormulario(): void
     {
         $this->reset('formOpen', 'form', 'editando', 'imagen');
         $this->resetValidation();

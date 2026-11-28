@@ -12,13 +12,13 @@
 <div class="mx-auto max-w-screen-2xl space-y-5 px-4 py-5 sm:px-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-bold">Ventas</h1>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex w-full flex-wrap gap-2 sm:w-auto">
             @can('ventas.ventas.export')
-                <a class="{{ $button }}" href="{{ route('ventas.export', $exportFilters) }}">Exportar CSV</a>
-                <a class="{{ $button }}" href="{{ route('ventas.export_excel', $exportFilters) }}">Exportar Excel</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('ventas.export', $exportFilters) }}">Exportar CSV</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('ventas.export_excel', $exportFilters) }}">Exportar Excel</a>
             @endcan
             @can('create', \App\Models\Venta::class)
-                <button type="button" class="{{ $primary }}" wire:click="nueva">Nueva venta</button>
+                <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nueva">Nueva venta</button>
             @endcan
         </div>
     </div>
@@ -48,7 +48,7 @@
                 <option value="dia">Por día</option>
             </select>
         </div>
-        <div class="grid gap-2 sm:grid-cols-6">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-6">
             @foreach($serie as $punto)
                 <div class="space-y-1 text-xs">
                     <div class="flex flex-wrap justify-between gap-x-2">
@@ -73,11 +73,11 @@
             </div>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <label class="grid gap-1 text-sm">Buscar
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <label class="grid grid-cols-1 gap-1 text-sm">Buscar
                 <input class="{{ $control }} w-full" type="search" placeholder="Número, cliente o notas" wire:model.live.debounce.350ms="busqueda">
             </label>
-            <label class="grid gap-1 text-sm">Estado
+            <label class="grid grid-cols-1 gap-1 text-sm">Estado
                 <select class="{{ $control }} w-full" wire:model.live="estado">
                     <option value="">Todos los estados</option>
                     @foreach($states as $value => $label)
@@ -85,7 +85,7 @@
                     @endforeach
                 </select>
             </label>
-            <label class="grid gap-1 text-sm">Cliente
+            <label class="grid grid-cols-1 gap-1 text-sm">Cliente
                 <select class="{{ $control }} w-full" wire:model.live="cliente">
                     <option value="">Todos los clientes</option>
                     @foreach($clientes as $opcion)
@@ -93,13 +93,13 @@
                     @endforeach
                 </select>
             </label>
-            <label class="grid gap-1 text-sm">Desde
+            <label class="grid grid-cols-1 gap-1 text-sm">Desde
                 <input class="{{ $control }} w-full" type="date" wire:model.live="desde">
             </label>
-            <label class="grid gap-1 text-sm">Hasta
+            <label class="grid grid-cols-1 gap-1 text-sm">Hasta
                 <input class="{{ $control }} w-full" type="date" wire:model.live="hasta">
             </label>
-            <button type="button" class="{{ $button }} self-end" wire:click="limpiarFiltros">Limpiar filtros</button>
+            <button type="button" class="{{ $button }} w-full justify-center sm:w-auto self-end" wire:click="limpiarFiltros">Limpiar filtros</button>
         </div>
 
         @if($ventas->isEmpty())
@@ -108,7 +108,7 @@
             @foreach($grupos as $grupo => $registros)
                 <div class="space-y-2" wire:key="grupo-{{ $grupo }}">
                     <h3 class="font-semibold {{ $grupo === 'pagadas' ? 'text-emerald-600 dark:text-emerald-400' : '' }}">{{ $gruposEtiquetas[$grupo] }} <span class="text-sm font-normal text-muted-foreground">({{ $registros->count() }})</span></h3>
-                    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                         @foreach($registros as $venta)
                             <article class="space-y-3 rounded-lg border border-border bg-background p-4" wire:key="tarjeta-{{ $venta->id }}">
                                 <div class="flex flex-wrap items-start justify-between gap-2">
@@ -140,7 +140,7 @@
                         <p class="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No hay ventas {{ strtolower($gruposEtiquetas[$grupo]) }} en esta página.</p>
                     @else
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left text-sm">
+                            <table class="w-full min-w-[640px] text-left text-sm">
                                 <thead class="border-b border-border bg-muted/50">
                                     <tr>
                                         @foreach(['numero' => 'Número', 'cliente' => 'Cliente', 'fecha' => 'Fecha', 'total' => 'Total', 'estado' => 'Estado'] as $campo => $label)
@@ -186,7 +186,7 @@
                 <label class="grid min-w-0 gap-1 text-sm">Archivo CSV o Excel
                     <input class="{{ $control }} max-w-full" type="file" wire:model="archivo" accept=".csv,.txt,.xls,.xlsx" required>
                 </label>
-                <button type="submit" class="{{ $button }}" wire:loading.attr="disabled">Importar</button>
+                <button type="submit" class="{{ $button }} w-full justify-center sm:w-auto" wire:loading.attr="disabled">Importar</button>
                 <span role="status" class="text-sm text-muted-foreground" wire:loading wire:target="archivo,importar">Procesando archivo…</span>
                 @error('archivo') <p class="w-full text-sm text-destructive" role="alert">{{ $message }}</p> @enderror
             </form>

@@ -11,9 +11,9 @@
         ?: ($ventaDetalle->almacen?->nombre ?: '—');
 @endphp
 
-<div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm" wire:keydown.escape.window="cerrarDetalle">
-    <section class="max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="titulo-venta-detalle" x-trap.noscroll="true">
-        <header class="relative overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-6 py-6 text-white">
+<div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrarDetalle">
+    <section class="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="titulo-venta-detalle" x-trap.noscroll="true">
+        <header class="relative shrink-0 overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-4 py-5 text-white sm:px-6 sm:py-6">
             <span aria-hidden="true" class="pointer-events-none absolute -right-2 top-1/2 -translate-y-1/2 select-none text-[130px] leading-none opacity-10">🧾</span>
             <button type="button" wire:click="cerrarDetalle" aria-label="Cerrar detalle" class="absolute right-4 top-4 rounded-full bg-white/15 p-1.5 text-white transition hover:bg-white/30">
                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -25,8 +25,8 @@
             <p class="mt-1 text-sm text-white/80">{{ $cliente?->nombre ?: 'Cliente general' }} · {{ $ventaDetalle->fecha?->format('d-m-Y') }}</p>
         </header>
 
-        <div class="max-h-[62dvh] space-y-5 overflow-y-auto px-6 py-5">
-            <div class="grid gap-3 sm:grid-cols-3">
+        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div class="rounded-xl border border-violet-200 bg-violet-50 p-4">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-violet-500">Tipo de documento</p>
                     <p class="mt-2 font-bold text-violet-900">{{ $tipoDocumento }}</p>
@@ -45,14 +45,14 @@
                 </div>
             </div>
 
-            <div class="grid gap-4 md:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <div class="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <h3 class="font-bold text-slate-800">Productos</h3>
                         <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{{ $ventaDetalle->detalleVentas->count() }} ítems</span>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
+                        <table class="w-full min-w-[640px] text-left text-sm">
                             <thead class="text-[10px] uppercase tracking-wider text-slate-500">
                                 <tr><th class="pb-2">Producto</th><th class="pb-2 text-center">Cant.</th><th class="pb-2 text-right">Precio</th><th class="pb-2 text-right">Subtotal</th></tr>
                             </thead>
@@ -137,15 +137,15 @@
             @endif
         </div>
 
-        <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
+        <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:px-6">
             <div class="flex flex-wrap gap-2">
-                <a class="{{ $button }}" href="{{ route('ventas.download', $ventaDetalle) }}">PDF formal SII</a>
-                <a class="{{ $button }}" href="{{ route('ventas.download-informal', $ventaDetalle) }}">PDF informal</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('ventas.download', $ventaDetalle) }}">PDF formal SII</a>
+                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('ventas.download-informal', $ventaDetalle) }}">PDF informal</a>
                 @if(\Illuminate\Support\Facades\Route::has('ventas.ticket'))
-                    <a class="{{ $primary }}" href="{{ route('ventas.ticket', $ventaDetalle) }}" target="_blank" rel="noopener">Ticket térmico</a>
+                    <a class="{{ $primary }} w-full justify-center sm:w-auto" href="{{ route('ventas.ticket', $ventaDetalle) }}" target="_blank" rel="noopener">Ticket térmico</a>
                 @endif
             </div>
-            <button type="button" class="{{ $button }} bg-white" wire:click="cerrarDetalle">Cerrar detalle</button>
+            <button type="button" class="{{ $button }} w-full justify-center bg-white sm:w-auto" wire:click="cerrarDetalle">Cerrar detalle</button>
         </footer>
     </section>
 </div>

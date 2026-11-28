@@ -68,7 +68,7 @@
     <!-- Customize Modal -->
     <div 
         x-show="showCustomizeModal" 
-        class="fixed inset-0 z-50 flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:items-center"
         x-transition:enter="transition ease-out duration-300"
         x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100"
@@ -82,7 +82,7 @@
 
         <!-- Modal Content -->
         <div 
-            class="relative w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-950 max-h-[85vh] flex flex-col"
+            class="relative flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl dark:border-zinc-800 dark:bg-zinc-950 sm:p-6"
             x-transition:enter="transition ease-out duration-300 transform"
             x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100"
@@ -90,7 +90,7 @@
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
         >
-            <div class="flex items-center justify-between border-b border-zinc-100 pb-4 dark:border-zinc-900">
+            <div class="flex shrink-0 items-center justify-between border-b border-zinc-100 pb-4 dark:border-zinc-900">
                 <div>
                     <h3 class="text-base font-bold text-zinc-900 dark:text-zinc-50">Gestionar Widgets</h3>
                     <p class="text-xs text-zinc-500 mt-0.5">Activa o desactiva las métricas que deseas ver en tu panel.</p>
@@ -103,7 +103,7 @@
             </div>
 
             <!-- List of available widgets -->
-            <div class="flex-1 overflow-y-auto py-4 space-y-3">
+            <div class="min-h-0 flex-1 space-y-3 overflow-y-auto py-4">
                 @foreach($availableWidgets as $widget)
                     <div class="flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/50 p-3.5 dark:border-zinc-900 dark:bg-zinc-900/40">
                         <div class="flex-1 pr-4">
@@ -125,7 +125,7 @@
                 @endforeach
             </div>
 
-            <div class="border-t border-zinc-100 pt-4 dark:border-zinc-900 flex justify-end">
+            <div class="flex shrink-0 justify-end border-t border-zinc-100 pt-4 dark:border-zinc-900">
                 <button 
                     type="button" 
                     x-on:click="showCustomizeModal = false"

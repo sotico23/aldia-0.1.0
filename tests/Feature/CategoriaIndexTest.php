@@ -108,6 +108,16 @@ test('busca categorías por nombre o descripción', function () {
         ->assertDontSee('Lácteos');
 });
 
+test('el modal de categorías se puede cerrar desde Livewire', function () {
+    $this->user->givePermissionTo(Permission::firstOrCreate(['name' => 'comercial.categorias.create']));
+
+    Livewire::test(Index::class)
+        ->call('nueva')
+        ->assertSet('formOpen', true)
+        ->call('cerrarFormulario')
+        ->assertSet('formOpen', false);
+});
+
 test('crea, edita y elimina categorías sin redirigir', function () {
     foreach (['comercial.categorias.create', 'comercial.categorias.edit', 'comercial.categorias.delete'] as $permiso) {
         $this->user->givePermissionTo(Permission::firstOrCreate(['name' => $permiso]));
