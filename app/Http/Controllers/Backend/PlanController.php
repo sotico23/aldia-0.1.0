@@ -6,10 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\PaymentConfig;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\User;
 use App\Models\WebSetting;
+use App\Scopes\BusinessScope;
+use App\Scopes\OwnerScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -24,11 +29,12 @@ class PlanController extends Controller
             'config' => [
                 'subscriptions_active' => (bool) ($settings->subscriptions_active ?? false),
                 'default_currency' => $settings->default_currency ?? 'CLP',
-                'trial_days' => (int) ($settings->trial_days ?? 0),
+                'trial_days' => 15,
                 'grace_days' => (int) ($settings->grace_days ?? 0),
                 'auto_renewal' => (bool) ($settings->auto_renewal ?? false),
             ],
             'gateway' => $this->resolveGateway(),
+            'trial_used' => $this->trialUsed(auth()->user()->getOwnerId()),
         ]);
     }
 
@@ -51,6 +57,10 @@ class PlanController extends Controller
             'plan' => ['required', 'integer', 'min:0', 'max:'.max(0, count($planes) - 1)],
         ]);
 
+        if (! isset($planes[$validated['plan']])) {
+            return back()->withErrors(['plan' => 'El plan seleccionado no está disponible.']);
+        }
+
         $plan = $planes[$validated['plan']];
         $nombre = trim((string) ($plan['nombre'] ?? ''));
         if (in_array(Str::lower($nombre), ['gratuito', 'corporativo'], true)) {
@@ -61,51 +71,69 @@ class PlanController extends Controller
 
         $precio = $this->parsePrecio($plan['precio'] ?? '0');
         $slug = Str::slug($nombre) ?: 'plan-personalizado';
-        $planModel = Plan::firstOrCreate(
-            ['slug' => $slug],
-            [
-                'name' => $nombre,
-                'price' => $precio,
-                'billing_cycle' => $this->cicloFacturacion($plan['periodo'] ?? ''),
-                'features' => array_values((array) ($plan['caracteristicas'] ?? [])),
-                'active' => true,
-            ]
-        );
-
-        Subscription::where('business_id', auth()->id())
-            ->whereIn('status', ['trial', 'active'])
-            ->update(['status' => 'cancelled', 'cancelled_at' => now()]);
-
+        $ownerId = auth()->user()->getOwnerId();
         $gateway = $this->resolveGateway();
-        $trialDays = (int) ($settings->trial_days ?? 0);
 
-        $suscripcion = Subscription::create([
-            'business_id' => auth()->id(),
-            'plan_id' => $planModel->id,
-            'gateway' => $gateway,
-            'gateway_subscription_id' => null,
-            'status' => 'trial',
-            'price' => $precio,
-            'starts_at' => now(),
-            'expires_at' => now()->addMonth(),
-            'trial_ends_at' => $trialDays > 0 ? now()->addDays($trialDays) : null,
-            'metadata' => [
-                'nombre_plan' => $nombre,
-                'origen' => 'Configuración de Página de Inicio (planes)',
-                'auto_renewal' => (bool) ($settings->auto_renewal ?? false),
-                'currency' => $settings->default_currency ?? 'CLP',
-            ],
-        ]);
-        $suscripcion->recordHistory('created', [
-            'plan' => $nombre,
-            'gateway' => $gateway,
-            'precio' => $precio,
-        ]);
+        DB::transaction(function () use ($ownerId, $slug, $nombre, $precio, $plan, $settings, $gateway): void {
+            User::withoutGlobalScope(OwnerScope::class)->whereKey($ownerId)->lockForUpdate()->firstOrFail();
+
+            if ($this->trialUsed($ownerId)) {
+                throw ValidationException::withMessages(['plan' => 'Este negocio ya utilizó su prueba gratuita de 15 días.']);
+            }
+
+            if (Subscription::withoutGlobalScope(BusinessScope::class)->where('business_id', $ownerId)->where('status', 'active')->exists()) {
+                throw ValidationException::withMessages(['plan' => 'Este negocio ya tiene una suscripción activa.']);
+            }
+
+            $planModel = Plan::firstOrCreate(
+                ['slug' => $slug],
+                [
+                    'name' => $nombre,
+                    'price' => $precio,
+                    'billing_cycle' => $this->cicloFacturacion($plan['periodo'] ?? ''),
+                    'features' => array_values((array) ($plan['caracteristicas'] ?? [])),
+                    'active' => true,
+                ]
+            );
+
+            $trialEndsAt = now()->addDays(15);
+
+            $suscripcion = Subscription::create([
+                'business_id' => $ownerId,
+                'plan_id' => $planModel->id,
+                'gateway' => $gateway,
+                'gateway_subscription_id' => null,
+                'status' => 'trial',
+                'price' => $precio,
+                'starts_at' => now(),
+                'expires_at' => $trialEndsAt,
+                'trial_ends_at' => $trialEndsAt,
+                'metadata' => [
+                    'nombre_plan' => $nombre,
+                    'origen' => 'Configuración de Página de Inicio (planes)',
+                    'auto_renewal' => false,
+                    'currency' => $settings->default_currency ?? 'CLP',
+                ],
+            ]);
+            $suscripcion->recordHistory('created', [
+                'plan' => $nombre,
+                'gateway' => $gateway,
+                'precio' => $precio,
+            ]);
+        });
 
         return back()->with(
             'success',
-            "Suscripción al plan {$nombre} registrada con {$gateway}."
+            "Prueba gratuita de 15 días del plan {$nombre} activada. No se realizó ningún cobro."
         );
+    }
+
+    private function trialUsed(int $ownerId): bool
+    {
+        return Subscription::withoutGlobalScope(BusinessScope::class)
+            ->where('business_id', $ownerId)
+            ->where(fn ($query) => $query->whereNotNull('trial_ends_at')->orWhere('status', 'trial'))
+            ->exists();
     }
 
     /** @return array<int, array<string, mixed>> */

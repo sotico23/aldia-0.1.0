@@ -104,7 +104,7 @@
                         </label>
                         <div class="rounded-lg bg-white p-3">
                             <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-600">Precio sugerido</p>
-                            <p class="mt-1 text-lg font-black text-emerald-700">{{ number_format($costoTotal * (1 + $margen / 100), 0, ',', '.') }}</p>
+                            <p class="mt-1 text-lg font-black text-emerald-700">{{ number_format($costoTotal * (1 + (float) $margen / 100), 0, ',', '.') }}</p>
                         </div>
                     </div>
                 </div>
@@ -115,7 +115,7 @@
 
                 @if($errors->any())
                     <ul class="list-inside list-disc rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
-                        @foreach(array_unique($errors->all()) as $mensajeError)
+                        @foreach(collect($errors->all())->flatten()->filter()->unique() as $mensajeError)
                             <li>{{ $mensajeError }}</li>
                         @endforeach
                     </ul>

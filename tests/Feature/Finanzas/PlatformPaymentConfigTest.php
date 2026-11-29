@@ -2,6 +2,7 @@
 
 use App\Models\PaymentConfig;
 use App\Models\User;
+use App\Services\PaymentGatewayResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -175,4 +176,90 @@ test('hasAnyActiveMethod returns false when no methods active', function () {
     ]);
 
     expect($config->hasAnyActiveMethod())->toBeFalse();
+});
+
+test('stores selected master gateways and default for the business', function () {
+    $this->actingAs($this->user)->post(route('pagos.plataforma.update'), [
+        'use_platform_config' => true,
+        'platform_gateways' => ['paypal', 'webpay'],
+        'platform_default_gateway' => 'webpay',
+    ])->assertSessionHasNoErrors();
+
+    $config = PaymentConfig::where('owner_id', $this->user->id)->firstOrFail();
+    expect($config->platform_gateways)->toBe(['paypal', 'webpay'])
+        ->and($config->platform_default_gateway)->toBe('webpay');
+    expect($this->masterConfig->fresh()->platform_gateways)->toBeNull();
+});
+
+test('rejects unavailable master gateways and unselected default', function () {
+    $this->masterConfig->update(['paypal_client_secret' => null]);
+    $this->actingAs($this->user)->post(route('pagos.plataforma.update'), [
+        'use_platform_config' => true,
+        'platform_gateways' => ['paypal'],
+        'platform_default_gateway' => 'paypal',
+    ])->assertSessionHasErrors('platform_gateways');
+
+    $this->actingAs($this->user)->post(route('pagos.plataforma.update'), [
+        'use_platform_config' => true,
+        'platform_gateways' => ['webpay'],
+        'platform_default_gateway' => 'mercadopago',
+    ])->assertSessionHasErrors('platform_default_gateway');
+});
+
+test('platform page does not expose master credentials', function () {
+    $this->actingAs($this->user)->get(route('pagos.plataforma'))
+        ->assertSuccessful()
+        ->assertDontSee('master-paypal-secret')
+        ->assertDontSee('master-mp-token')
+        ->assertDontSee('master-api-key');
+});
+
+test('resolver limits platform methods to the business selection and current master availability', function () {
+    PaymentConfig::create([
+        'owner_id' => $this->user->id,
+        'use_platform_config' => true,
+        'platform_gateways' => ['paypal', 'webpay'],
+        'platform_default_gateway' => 'paypal',
+    ]);
+
+    $resolver = app(PaymentGatewayResolver::class);
+    expect($resolver->availableForOwner($this->user->id))->toBe(['paypal', 'webpay']);
+
+    $this->masterConfig->update(['paypal_active' => false]);
+    expect($resolver->availableForOwner($this->user->id))->toBe(['webpay']);
+});
+
+test('legacy platform configuration retains available master methods', function () {
+    PaymentConfig::create(['owner_id' => $this->user->id, 'use_platform_config' => true]);
+
+    expect(app(PaymentGatewayResolver::class)->availableForOwner($this->user->id))
+        ->toBe(['paypal', 'mercadopago', 'webpay']);
+});
+
+test('only master can view or update platform gateway selection', function () {
+    $payload = ['gateways' => ['paypal'], 'default_gateway' => 'paypal'];
+    $this->actingAs($this->user)->get(route('pagos.metodos-plataforma'))->assertForbidden();
+    $this->actingAs($this->user)->put(route('pagos.metodos-plataforma.update'), $payload)->assertForbidden();
+    $this->actingAs($this->master)->get(route('pagos.metodos-plataforma'))
+        ->assertSuccessful()
+        ->assertInertia(fn ($page) => $page->component('Backend/Pagos/MasterGateways'))
+        ->assertDontSee('master-paypal-secret');
+    $this->actingAs($this->master)->put(route('pagos.metodos-plataforma.update'), $payload)->assertSessionHasNoErrors();
+    expect($this->masterConfig->fresh()->platform_gateways)->toBe(['paypal'])
+        ->and($this->masterConfig->fresh()->platform_default_gateway)->toBe('paypal');
+});
+
+test('master selection rejects incomplete credentials and limits platform availability', function () {
+    $this->masterConfig->update(['paypal_client_secret' => null]);
+    $this->actingAs($this->master)->put(route('pagos.metodos-plataforma.update'), [
+        'gateways' => ['paypal'], 'default_gateway' => 'paypal',
+    ])->assertSessionHasErrors('gateways');
+    $this->actingAs($this->master)->put(route('pagos.metodos-plataforma.update'), [
+        'gateways' => ['webpay'], 'default_gateway' => 'mercadopago',
+    ])->assertSessionHasErrors('default_gateway');
+    $this->actingAs($this->master)->put(route('pagos.metodos-plataforma.update'), [
+        'gateways' => ['webpay'], 'default_gateway' => 'webpay',
+    ])->assertSessionHasNoErrors();
+    PaymentConfig::create(['owner_id' => $this->user->id, 'use_platform_config' => true, 'platform_gateways' => ['mercadopago', 'webpay']]);
+    expect(app(PaymentGatewayResolver::class)->availableForOwner($this->user->id))->toBe(['webpay']);
 });

@@ -23,60 +23,87 @@
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-            <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+            @if($errors->any())
+                <div class="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
+                    <p class="font-semibold">Revisa la composición antes de guardar:</p>
+                    <ul class="mt-1 list-inside list-disc space-y-0.5 text-xs">
+                        @foreach(collect($errors->all())->flatten()->filter()->unique() as $mensajeError)
+                            <li>{{ $mensajeError }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <div class="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-violet-200 bg-white p-4 sm:grid-cols-3">
+                <label class="grid gap-1 text-xs font-semibold text-slate-700">Nombre de la composición *
+                    <input class="h-9 rounded-md border border-slate-200 px-2 text-sm" wire:model="form.nombre" required maxlength="255" placeholder="Ej: BOM bicicleta urbana">
+                    @error('form.nombre') <span class="text-[11px] font-semibold text-destructive" role="alert">{{ $message }}</span> @enderror
+                </label>
+                <label class="grid gap-1 text-xs font-semibold text-slate-700">{{ $configTipo[1] }}
+                    <input class="h-9 rounded-md border border-slate-200 px-2 text-sm" wire:model="form.producto_final" maxlength="255" placeholder="Nombre del producto final">
+                    @error('form.producto_final') <span class="text-[11px] font-semibold text-destructive" role="alert">{{ $message }}</span> @enderror
+                </label>
+                <label class="grid gap-1 text-xs font-semibold text-slate-700">Cantidad a producir
+                    <input class="h-9 rounded-md border border-slate-200 px-2 text-sm" type="number" min="1" wire:model="form.cantidad">
+                    @error('form.cantidad') <span class="text-[11px] font-semibold text-destructive" role="alert">{{ $message }}</span> @enderror
+                </label>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
                 {{-- Lienzo --}}
-                <div class="rounded-xl border border-dashed border-violet-300 bg-violet-50/40">
+                <div class="min-w-0 rounded-xl border border-dashed border-violet-300 bg-violet-50/40">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-violet-200 px-3 py-2">
                         <p class="text-[10px] font-bold uppercase tracking-widest text-violet-600">
                             Lienzo · {{ count($materiales) }} {{ count($materiales) === 1 ? 'material' : 'materiales' }}
                         </p>
-                        <button type="button" class="rounded-md bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700" wire:click="agregarMaterial">
+                        <button type="button" class="w-full justify-center rounded-md bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700 sm:w-auto" wire:click="agregarMaterial">
                             + Agregar material
                         </button>
                     </div>
-                    <div class="h-[520px] overflow-auto">
-                        <div class="relative min-h-[520px] min-w-[640px]">
+                    <div class="lg:h-[560px] lg:overflow-auto">
+                        <div class="relative flex flex-col gap-3 p-3 lg:block lg:min-h-[560px] lg:min-w-[640px] lg:p-0">
                             @foreach($materiales as $i => $material)
-                                <div class="absolute w-72 rounded-xl border bg-white p-3 shadow-lg"
+                                <div class="w-full rounded-xl border bg-white p-3 shadow-lg lg:absolute lg:w-72"
                                      style="left: {{ (int) ($material['x'] ?? 40) }}px; top: {{ (int) ($material['y'] ?? 40) }}px; border-color: {{ $this->colorMaterial($i) }}"
                                      wire:key="canvas-material-{{ $i }}">
                                     <div class="flex items-start justify-between gap-2">
                                         <label class="min-w-0 flex-1 grid gap-0.5 text-[10px] text-slate-500">Nombre del material
-                                            <input class="h-8 w-full rounded-md border border-slate-200 px-2 text-xs font-semibold text-slate-800"
+                                            <input class="h-9 w-full rounded-md border border-slate-200 px-2 text-xs font-semibold text-slate-800"
                                                    wire:model.blur="form.materiales.{{ $i }}.nombre" placeholder="Ej: Harina" required>
+                                            @error('form.materiales.'.$i.'.nombre') <span class="text-[10px] font-semibold text-destructive" role="alert">{{ $message }}</span> @enderror
                                         </label>
-                                        <div class="flex items-center gap-1 pt-4">
+                                        <div class="flex items-center gap-1 lg:pt-4">
                                             <span draggable="true"
                                                   x-on:dragstart="$event.dataTransfer.effectAllowed = 'move'"
                                                   x-on:dragend="const r = $event.currentTarget.closest('.absolute').parentElement.getBoundingClientRect(); $wire.moverMaterial({{ $i }}, Math.max(0, Math.round($event.clientX - r.left)), Math.max(0, Math.round($event.clientY - r.top)))"
-                                                  class="cursor-grab rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 active:cursor-grabbing" title="Arrastrar">⠿</span>
-                                            <button type="button" class="text-xs text-destructive" wire:click="quitarMaterial({{ $i }})">×</button>
+                                                  class="hidden cursor-grab rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 active:cursor-grabbing lg:inline-flex" title="Arrastrar">⠿</span>
+                                            <button type="button" class="text-xs text-destructive" wire:click="quitarMaterial({{ $i }})" aria-label="Quitar material">×</button>
                                         </div>
                                     </div>
 
                                     <div class="mt-2 rounded-md bg-slate-50 p-2">
                                         <p class="mb-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">Presentación base (compra)</p>
-                                        <div class="grid grid-cols-[0.7fr_1fr_1fr] gap-1">
-                                            <input class="h-8 rounded-md border border-slate-200 px-1.5 text-xs" type="number" min="0" step="0.01"
-                                                   wire:model.blur="form.materiales.{{ $i }}.base_cantidad" wire:change="cambiarBase({{ $i }})" aria-label="Cantidad base">
-                                            <select class="h-8 rounded-md border border-slate-200 px-1 text-xs"
+                                        <div class="grid grid-cols-2 gap-1 sm:grid-cols-[0.7fr_1fr_1fr]">
+                                            <input class="h-9 min-w-0 rounded-md border border-slate-200 px-1.5 text-xs" type="number" min="0" step="0.01"
+                                                   wire:model="form.materiales.{{ $i }}.base_cantidad" wire:change="cambiarBase({{ $i }})" aria-label="Cantidad base" placeholder="Cant.">
+                                            <select class="h-9 min-w-0 rounded-md border border-slate-200 px-1 text-xs"
                                                     wire:change="cambiarBase({{ $i }})" wire:model="form.materiales.{{ $i }}.base_unidad" aria-label="Unidad base">
                                                 @foreach(\App\Livewire\Boms\Index::UNIDADES as $unidad)
                                                     <option value="{{ $unidad }}" @selected(($material['base_unidad'] ?? 'kg') === $unidad)>{{ $unidad }}</option>
                                                 @endforeach
                                             </select>
-                                            <input class="h-8 rounded-md border border-slate-200 px-1.5 text-xs" type="number" min="0" step="0.01"
-                                                   wire:model.blur="form.materiales.{{ $i }}.base_costo" wire:change="cambiarBase({{ $i }})" aria-label="Costo de la presentación">
+                                            <input class="col-span-2 h-8 min-w-0 rounded-md border border-slate-200 px-1.5 text-xs sm:col-span-1" type="number" min="0" step="0.01"
+                                                   wire:model="form.materiales.{{ $i }}.base_costo" wire:change="cambiarBase({{ $i }})" aria-label="Costo de la presentación" placeholder="Costo presentación">
                                         </div>
                                     </div>
 
                                     <div class="mt-2 grid grid-cols-2 gap-2">
                                         <label class="grid gap-0.5 text-[10px] text-slate-500">Cantidad usada
-                                            <input class="h-8 rounded-md border border-slate-200 px-2 text-xs" type="number" min="0" step="0.01"
-                                                   wire:model.blur="form.materiales.{{ $i }}.cantidad" wire:change="actualizarMaterial({{ $i }})">
+                                            <input class="h-9 rounded-md border border-slate-200 px-2 text-xs" type="number" min="0" step="0.01"
+                                                   wire:model="form.materiales.{{ $i }}.cantidad" wire:change="actualizarMaterial({{ $i }})">
                                         </label>
                                         <label class="grid gap-0.5 text-[10px] text-slate-500">Medida usada
-                                            <select class="h-8 rounded-md border border-slate-200 px-2 text-xs"
+                                            <select class="h-9 rounded-md border border-slate-200 px-2 text-xs"
                                                     wire:change="cambiarUnidad({{ $i }}, $event.target.value)">
                                                 @foreach(\App\Livewire\Boms\Index::UNIDADES as $unidad)
                                                     <option value="{{ $unidad }}" @selected(($material['unidad'] ?? 'kg') === $unidad)>{{ $unidad }}</option>
@@ -97,7 +124,7 @@
                             @endforeach
 
                             @if(empty($materiales))
-                                <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+                                <div class="flex min-h-[220px] flex-col items-center justify-center gap-3 px-6 text-center lg:h-full">
                                     <p class="text-sm text-violet-600">Aún no hay materiales en el lienzo.</p>
                                     <button type="button" class="rounded-md bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700" wire:click="agregarMaterial">
                                         + Agregar primer material
@@ -110,15 +137,27 @@
 
                 {{-- Producto final, gráficos y resumen --}}
                 <aside class="space-y-4">
+                    <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                        <label class="grid gap-1 text-xs text-emerald-900">Precio de venta del producto final
+                            <input class="h-9 rounded-md border border-emerald-200 bg-white px-2 text-sm font-bold" type="number" min="0" step="0.01" wire:model.live="precioFinal" placeholder="Ej: 3500">
+                        </label>
+                        <div class="mt-3 space-y-1 border-t border-emerald-200 pt-3 text-xs">
+                            <div class="flex justify-between gap-2"><span class="text-emerald-700">Costo de materiales usados</span><span class="font-bold text-emerald-900">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
+                            <div class="flex justify-between gap-2"><span class="text-emerald-700">% del precio gastado</span><span class="font-bold text-amber-700">{{ $precioFinal > 0 ? number_format($porcentajeCosto, 1, ',', '.').'%' : '—' }}</span></div>
+                            <div class="flex justify-between gap-2"><span class="text-emerald-700">% de ganancia</span><span class="font-bold {{ $porcentajeGanancia < 0 ? 'text-red-600' : 'text-emerald-900' }}">{{ $precioFinal > 0 ? number_format($porcentajeGanancia, 1, ',', '.').'%' : '—' }}</span></div>
+                        </div>
+                        <p class="mt-2 text-[11px] text-emerald-700">El porcentaje se recalcula al cambiar materiales o el precio final.</p>
+                    </div>
+
                     <div class="rounded-xl bg-slate-900 p-4 text-white shadow-lg">
                         <p class="text-[10px] font-bold uppercase tracking-widest text-slate-300">{{ $configTipo[1] }}</p>
                         <p class="mt-1 text-base font-bold">{{ $form['producto_final'] ?: ($form['nombre'] ?: 'Producto final') }}</p>
                         <p class="mt-0.5 text-xs text-slate-400">Cantidad a producir: {{ $form['cantidad'] ?? 1 }}</p>
                         <div class="mt-3 space-y-1 border-t border-slate-700 pt-3 text-xs">
-                            <div class="flex justify-between"><span class="text-slate-300">Costo de materiales</span><span class="font-semibold">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
-                            <div class="flex justify-between"><span class="text-slate-300">% gastado en materiales</span><span class="font-semibold text-amber-300">{{ number_format($porcentajeCosto, 1, ',', '.') }}%</span></div>
-                            <div class="flex justify-between"><span class="text-slate-300">Ganancia</span><span class="font-semibold text-emerald-300">{{ number_format($ganancia, 0, ',', '.') }} ({{ number_format($porcentajeGanancia, 1, ',', '.') }}%)</span></div>
-                            <div class="flex justify-between border-t border-slate-700 pt-2 text-sm"><span class="font-bold">Precio final</span><span class="font-black text-emerald-300">{{ number_format($precioFinal, 0, ',', '.') }}</span></div>
+                            <div class="flex justify-between gap-2"><span class="text-slate-300">Costo de materiales</span><span class="font-semibold">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
+                            <div class="flex justify-between gap-2"><span class="text-slate-300">% gastado en materiales</span><span class="font-semibold text-amber-300">{{ $precioFinal > 0 ? number_format($porcentajeCosto, 1, ',', '.').'%' : '—' }}</span></div>
+                            <div class="flex justify-between gap-2"><span class="text-slate-300">Ganancia</span><span class="font-semibold {{ $ganancia < 0 ? 'text-red-300' : 'text-emerald-300' }}">{{ $precioFinal > 0 ? number_format($ganancia, 0, ',', '.').' ('.number_format($porcentajeGanancia, 1, ',', '.').'%)' : '—' }}</span></div>
+                            <div class="flex justify-between gap-2 border-t border-slate-700 pt-2 text-sm"><span class="font-bold">Precio final</span><span class="font-black text-emerald-300">{{ $precioFinal > 0 ? number_format((float) $precioFinal, 0, ',', '.') : 'Sin definir' }}</span></div>
                         </div>
                     </div>
 
@@ -175,26 +214,19 @@
                         </div>
                     </div>
 
-                    <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                        <label class="grid gap-1 text-xs text-emerald-900">Precio de venta del producto final
-                            <input class="h-9 rounded-md border border-emerald-200 bg-white px-2 text-sm font-bold" type="number" min="0" step="0.01" wire:model.live="precioFinal" placeholder="Ej: 3500">
-                        </label>
-                        <div class="mt-3 space-y-1 border-t border-emerald-200 pt-3 text-xs">
-                            <div class="flex justify-between"><span class="text-emerald-700">Costo de materiales usados</span><span class="font-bold text-emerald-900">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
-                            <div class="flex justify-between"><span class="text-emerald-700">% del precio gastado</span><span class="font-bold text-amber-700">{{ number_format($porcentajeCosto, 1, ',', '.') }}%</span></div>
-                            <div class="flex justify-between"><span class="text-emerald-700">% de ganancia</span><span class="font-bold text-emerald-900">{{ number_format($porcentajeGanancia, 1, ',', '.') }}%</span></div>
-                        </div>
-                        <p class="mt-2 text-[11px] text-emerald-700">El porcentaje se recalcula al cambiar materiales o el precio final.</p>
-                    </div>
                 </aside>
             </div>
         </div>
 
-        <footer class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:px-6">
-            <button type="button" class="inline-flex min-h-9 items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-muted" wire:click="cerrarCanvas">Cerrar</button>
-            <button type="button" class="inline-flex min-h-9 items-center justify-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+        <footer class="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-6">
+            @if($errors->any())
+                <p class="w-full text-xs font-semibold text-destructive sm:order-first sm:mr-auto sm:w-auto" role="alert">Corrige los campos marcados para poder guardar.</p>
+            @endif
+            <button type="button" class="inline-flex min-h-9 w-full items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-muted sm:w-auto" wire:click="cerrarCanvas">Cerrar</button>
+            <button type="button" class="inline-flex min-h-9 w-full items-center justify-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 sm:w-auto"
                     wire:click="guardarDesdeCanvas" wire:loading.attr="disabled" wire:target="guardarDesdeCanvas">
-                Guardar composición
+                <span wire:loading.remove wire:target="guardarDesdeCanvas">Guardar composición</span>
+                <span wire:loading wire:target="guardarDesdeCanvas">Guardando…</span>
             </button>
         </footer>
     </section>

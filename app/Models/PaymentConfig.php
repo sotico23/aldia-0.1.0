@@ -19,6 +19,7 @@ class PaymentConfig extends Model
         'mercadopago_public_key', 'mercadopago_access_token', 'mercadopago_mode', 'mercadopago_active',
         'mercadopago_webhook_secret',
         'use_platform_config',
+        'platform_gateways', 'platform_default_gateway',
         'commission_rate', 'commission_type',
     ];
 
@@ -34,6 +35,7 @@ class PaymentConfig extends Model
             'paypal_active' => 'boolean',
             'mercadopago_active' => 'boolean',
             'use_platform_config' => 'boolean',
+            'platform_gateways' => 'array',
             'commission_rate' => 'decimal:2',
         ];
     }

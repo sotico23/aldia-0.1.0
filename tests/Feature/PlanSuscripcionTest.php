@@ -1,6 +1,8 @@
 <?php
 
+use App\Jobs\RenewSubscription;
 use App\Models\Subscription;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Models\WebSetting;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -82,6 +84,45 @@ test('registra la suscripción al plan elegido', function () {
     ]);
     expect(Subscription::first()->metadata['nombre_plan'])
         ->toBe('Vendedor Independiente');
+    $subscription = Subscription::first();
+    expect($subscription->starts_at->diffInDays($subscription->trial_ends_at))->toBe(15.0)
+        ->and($subscription->expires_at->equalTo($subscription->trial_ends_at))->toBeTrue()
+        ->and(Transaction::count())->toBe(0);
+});
+
+test('la renovación no registra un pago sin confirmación de la pasarela', function () {
+    configurarPlanesDePrueba(true);
+    $this->post(route('planes.subscribe'), ['plan' => 1]);
+    $subscription = Subscription::firstOrFail();
+    $expiresAt = $subscription->expires_at->copy();
+
+    (new RenewSubscription($subscription))->handle();
+
+    expect(Transaction::count())->toBe(0)
+        ->and($subscription->fresh()->expires_at->equalTo($expiresAt))->toBeTrue();
+});
+
+test('no reinicia una prueba utilizada aunque esté vencida o cancelada', function (string $status) {
+    configurarPlanesDePrueba(true);
+    $this->post(route('planes.subscribe'), ['plan' => 1])->assertSessionHasNoErrors();
+    $subscription = Subscription::firstOrFail();
+    $subscription->update(['status' => $status]);
+    $expiresAt = $subscription->expires_at->copy();
+
+    $this->post(route('planes.subscribe'), ['plan' => 1])->assertSessionHasErrors('plan');
+    expect(Subscription::count())->toBe(1)
+        ->and($subscription->fresh()->status)->toBe($status)
+        ->and($subscription->fresh()->expires_at->equalTo($expiresAt))->toBeTrue();
+    $this->get(route('planes.index'))->assertInertia(fn (Assert $page) => $page->where('trial_used', true));
+})->with(['trial', 'expired', 'cancelled']);
+
+test('la prueba pertenece al negocio y no puede reiniciarse desde una cuenta del equipo', function () {
+    configurarPlanesDePrueba(true);
+    $this->post(route('planes.subscribe'), ['plan' => 1])->assertSessionHasNoErrors();
+    $employee = User::factory()->create(['creator_id' => $this->user->id]);
+
+    $this->actingAs($employee)->post(route('planes.subscribe'), ['plan' => 1])->assertSessionHasErrors('plan');
+    expect(Subscription::withoutGlobalScopes()->where('business_id', $this->user->id)->count())->toBe(1);
 });
 
 test('no permite suscribirse si las suscripciones están desactivadas', function () {

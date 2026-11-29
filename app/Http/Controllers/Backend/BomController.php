@@ -44,23 +44,35 @@ class BomController extends Controller implements HasMiddleware
 
     public function crearBom(Request $request): Bom
     {
-        $validated = $request->validate([
+        $validated = $request->validate($this->reglasBom());
+        $validated['owner_id'] = Auth::user()->getOwnerId();
+
+        return Bom::create($validated);
+    }
+
+    /** @return array<string, mixed> */
+    private function reglasBom(): array
+    {
+        return [
             'nombre' => 'required|string|max:255',
             'producto_final' => 'nullable|string|max:255',
             'cantidad' => 'nullable|integer|min:1',
             'materiales' => 'nullable|array',
+            'materiales.*.producto_id' => 'nullable|integer',
             'materiales.*.nombre' => 'required|string|max:255',
+            'materiales.*.base_cantidad' => 'nullable|numeric|min:0',
+            'materiales.*.base_unidad' => 'nullable|string|max:50',
+            'materiales.*.base_costo' => 'nullable|numeric|min:0',
             'materiales.*.cantidad' => 'required|numeric|min:0',
             'materiales.*.unidad' => 'nullable|string|max:50',
             'materiales.*.costo_unitario' => 'nullable|numeric|min:0',
             'materiales.*.costo_total' => 'nullable|numeric|min:0',
+            'materiales.*.x' => 'nullable|integer|min:0',
+            'materiales.*.y' => 'nullable|integer|min:0',
             'activo' => 'boolean',
             'notas' => 'nullable|string',
             'tipo' => 'nullable|string|in:bom,recipe,kit,formula,custom|max:50',
-        ]);
-        $validated['owner_id'] = Auth::user()->getOwnerId();
-
-        return Bom::create($validated);
+        ];
     }
 
     public function update(Request $request, Bom $bom): RedirectResponse
@@ -76,20 +88,7 @@ class BomController extends Controller implements HasMiddleware
             abort(403, 'No tienes permiso para editar esta composición.');
         }
 
-        $validated = $request->validate([
-            'nombre' => 'required|string|max:255',
-            'producto_final' => 'nullable|string|max:255',
-            'cantidad' => 'nullable|integer|min:1',
-            'materiales' => 'nullable|array',
-            'materiales.*.nombre' => 'required|string|max:255',
-            'materiales.*.cantidad' => 'required|numeric|min:0',
-            'materiales.*.unidad' => 'nullable|string|max:50',
-            'materiales.*.costo_unitario' => 'nullable|numeric|min:0',
-            'materiales.*.costo_total' => 'nullable|numeric|min:0',
-            'activo' => 'boolean',
-            'notas' => 'nullable|string',
-            'tipo' => 'nullable|string|in:bom,recipe,kit,formula,custom|max:50',
-        ]);
+        $validated = $request->validate($this->reglasBom());
         $bom->update($validated);
     }
 

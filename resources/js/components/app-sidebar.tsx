@@ -28,7 +28,11 @@ export function AppSidebar() {
         auth.user.permissions?.includes('admin.configuracion.viewAny') ||
         auth.user.permissions?.some((p) => p === '*');
 
-    const rawAllItems = [...mainNavItems, ...adminNavItems()];
+    const rawAllItems = [...mainNavItems, ...adminNavItems()].map((item) =>
+        item.title === 'Pagos en Línea' && auth.user.roles?.includes('Master')
+            ? { ...item, items: [...(item.items ?? []), { title: 'Pasarelas de la plataforma', href: '/pasarelas-plataforma' }] }
+            : item,
+    );
 
     const filteredItems = filterNavItems(rawAllItems, auth.user.permissions);
 

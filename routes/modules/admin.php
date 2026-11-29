@@ -8,6 +8,7 @@ use App\Http\Controllers\Backend\GatewaySettingsController;
 use App\Http\Controllers\Backend\MailTemplateController;
 use App\Http\Controllers\Backend\MaintenanceController;
 use App\Http\Controllers\Backend\MarketplaceSettingsController;
+use App\Http\Controllers\Backend\MasterPaymentGatewayController;
 use App\Http\Controllers\Backend\PaisController;
 use App\Http\Controllers\Backend\RepartidorSolicitudesController;
 use App\Http\Controllers\Backend\ReporteController;
@@ -19,6 +20,11 @@ use App\Http\Controllers\Backend\WebSettingController;
 use App\Livewire\SystemSettingsPage;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\RoleMiddleware;
+
+Route::middleware(['auth', RoleMiddleware::using('Master'), 'throttle:60,1'])->group(function () {
+    Route::get('pasarelas-plataforma', [MasterPaymentGatewayController::class, 'index'])->name('pagos.metodos-plataforma');
+    Route::put('pasarelas-plataforma', [MasterPaymentGatewayController::class, 'update'])->name('pagos.metodos-plataforma.update');
+});
 
 Route::middleware(['auth', RoleMiddleware::using('Master'), 'throttle:60,1'])
     ->prefix('configuracion-web/login-y-apk')->name('configuracion-web.shop-auth.')

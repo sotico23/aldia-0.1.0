@@ -72,9 +72,10 @@ class Index extends Component
 
     public string $mensaje = '';
 
-    public float $margen = 30;
+    /** Sin tipar para que un campo vacío no elimine la propiedad (Livewire la desasigna). */
+    public $margen = 30;
 
-    public float $precioFinal = 0;
+    public $precioFinal = 0;
 
     #[Locked]
     public ?int $editando = null;
@@ -123,6 +124,7 @@ class Index extends Component
     {
         Gate::authorize('mrp.boms.create');
         $this->cerrar();
+        $this->precioFinal = 0;
         $this->form = $this->formPorDefecto();
         $this->formOpen = true;
     }
@@ -132,6 +134,7 @@ class Index extends Component
         Gate::authorize('mrp.boms.edit');
         $bom = $this->boms()->findOrFail($id);
         $this->cerrar();
+        $this->precioFinal = 0;
         $this->editando = $bom->id;
         $this->form = [
             'nombre' => $bom->nombre,
@@ -173,8 +176,8 @@ class Index extends Component
             'unidad' => 'kg',
             'costo_unitario' => 0,
             'costo_total' => 0,
-            'x' => 40 + (count($this->form['materiales'] ?? []) % 4) * 190,
-            'y' => 40 + intdiv(count($this->form['materiales'] ?? []), 4) * 96,
+            'x' => 16 + (count($this->form['materiales'] ?? []) % 2) * 312,
+            'y' => 16 + intdiv(count($this->form['materiales'] ?? []), 2) * 280,
         ];
     }
 
@@ -209,6 +212,7 @@ class Index extends Component
         if (! $this->formOpen) {
             $this->nueva();
         }
+        $this->formOpen = false;
         $this->canvasOpen = true;
     }
 
@@ -278,25 +282,27 @@ class Index extends Component
     /** Porcentaje del precio final que se gasta en materiales. */
     public function porcentajeCosto(): float
     {
-        if ($this->precioFinal <= 0) {
+        $precio = (float) $this->precioFinal;
+        if ($precio <= 0) {
             return 0.0;
         }
 
-        return round($this->costoTotalMateriales() / $this->precioFinal * 100, 1);
+        return round($this->costoTotalMateriales() / $precio * 100, 1);
     }
 
     public function porcentajeGanancia(): float
     {
-        if ($this->precioFinal <= 0) {
+        $precio = (float) $this->precioFinal;
+        if ($precio <= 0) {
             return 0.0;
         }
 
-        return round(($this->precioFinal - $this->costoTotalMateriales()) / $this->precioFinal * 100, 1);
+        return round(($precio - $this->costoTotalMateriales()) / $precio * 100, 1);
     }
 
     public function gananciaFinal(): float
     {
-        return round(max(0, $this->precioFinal - $this->costoTotalMateriales()), 2);
+        return round((float) $this->precioFinal - $this->costoTotalMateriales(), 2);
     }
 
     public function guardar(BomController $controller): void
@@ -314,15 +320,15 @@ class Index extends Component
                 continue;
             }
             $cantidad = (float) ($material['cantidad'] ?? 0);
-            $costoUnitario = (float) ($material['costo_unitario'] ?? 0);
+            $costoUnitario = $this->calcularCostoUnitario($material);
             $materiales[] = [
-                'producto_id' => $material['producto_id'] ?? null,
+                'producto_id' => ($material['producto_id'] ?? null) ?: null,
                 'nombre' => trim((string) $material['nombre']),
                 'base_cantidad' => (float) ($material['base_cantidad'] ?? 1),
-                'base_unidad' => $material['base_unidad'] ?: 'unid',
+                'base_unidad' => ($material['base_unidad'] ?? '') ?: 'unid',
                 'base_costo' => (float) ($material['base_costo'] ?? 0),
                 'cantidad' => $cantidad,
-                'unidad' => $material['unidad'] ?: 'unid',
+                'unidad' => ($material['unidad'] ?? '') ?: 'unid',
                 'costo_unitario' => $costoUnitario,
                 'costo_total' => round($cantidad * $costoUnitario, 2),
                 'x' => (int) ($material['x'] ?? 40),
@@ -342,7 +348,8 @@ class Index extends Component
             }
         } catch (ValidationException $error) {
             foreach ($error->errors() as $campo => $mensajes) {
-                $this->addError('form.'.$campo, $mensajes);
+                $mensaje = is_array($mensajes) ? (string) ($mensajes[0] ?? '') : (string) $mensajes;
+                $this->addError('form.'.$campo, $mensaje);
             }
 
             return;
@@ -363,13 +370,12 @@ class Index extends Component
     public function costoMateriales(Bom $bom): float
     {
         return collect($bom->materiales ?? [])
-            ->sum(fn (array $material): float =>
-                (float) ($material['cantidad'] ?? 0) * (float) ($material['costo_unitario'] ?? 0));
+            ->sum(fn (array $material): float => (float) ($material['cantidad'] ?? 0) * (float) ($material['costo_unitario'] ?? 0));
     }
 
     public function precioSugerido(Bom $bom): float
     {
-        return $this->costoMateriales($bom) * (1 + $this->margen / 100);
+        return $this->costoMateriales($bom) * (1 + (float) $this->margen / 100);
     }
 
     public function render(): View

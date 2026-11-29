@@ -34,10 +34,12 @@ export default function PlanesIndex({
     planes,
     config,
     gateway,
+    trial_used,
 }: {
     planes: Plan[];
     config: { subscriptions_active: boolean; default_currency: string };
     gateway: string;
+    trial_used: boolean;
 }) {
     const [suscribiendo, setSuscribiendo] = useState<number | null>(null);
 
@@ -134,9 +136,9 @@ export default function PlanesIndex({
                             </CardHeader>
                             <CardContent>
                                 <p className="text-sm text-emerald-600/80">
-                                    Estás disfrutando acceso completo a todas
-                                    las funcionalidades. Cuando finalice tu
-                                    prueba, elige un plan para continuar.
+                                    {trial_used
+                                        ? 'Este negocio ya utilizó su prueba gratuita.'
+                                        : 'Activa una prueba gratuita de 15 días. No se realiza ningún cobro anticipado.'}
                                 </p>
                             </CardContent>
                         </Card>
@@ -227,6 +229,7 @@ export default function PlanesIndex({
                                             className={`w-full ${styles.button}`}
                                             disabled={
                                                 !config.subscriptions_active ||
+                                                trial_used ||
                                                 suscribiendo !== null
                                             }
                                             onClick={() =>
