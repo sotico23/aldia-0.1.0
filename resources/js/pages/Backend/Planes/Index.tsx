@@ -221,15 +221,21 @@ export default function PlanesIndex({
                                 <div className="flex items-center gap-2">
                                     <Sparkles className="h-5 w-5 text-emerald-600" />
                                     <CardTitle className="text-sm font-bold text-emerald-700">
-                                        Prueba Activa
+                                        {trial_active
+                                            ? 'Prueba Activa'
+                                            : trial_used
+                                              ? 'Prueba Finalizada'
+                                              : 'Prueba Gratuita'}
                                     </CardTitle>
                                 </div>
                             </CardHeader>
                             <CardContent>
                                 <p className="text-sm text-emerald-600/80">
-                                    {trial_used
-                                        ? 'Este negocio ya utilizó su prueba gratuita.'
-                                        : 'Activa una prueba gratuita de 15 días. No se realiza ningún cobro anticipado.'}
+                                    {trial_active
+                                        ? 'Tu prueba gratuita de 15 días está activa. Al finalizar podrás contratar un plan.'
+                                        : trial_used
+                                          ? 'Tu prueba gratuita ha finalizado. Selecciona un plan y realiza el pago para continuar.'
+                                          : 'Activa una prueba gratuita de 15 días. No se realiza ningún cobro anticipado.'}
                                 </p>
                             </CardContent>
                         </Card>

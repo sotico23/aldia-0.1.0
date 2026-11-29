@@ -364,6 +364,34 @@ test('subscription checkout verifies Mercado Pago before activating a custom pla
         ->and(Subscription::withoutGlobalScopes()->where('business_id', $this->user->id)->where('status', 'active')->count())->toBe(1);
 });
 
+test('subscription activation applies custom duration and syncs plan permissions', function () {
+    Permission::firstOrCreate(['name' => 'ventas.ventas.viewAny', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'inventario.productos.viewAny', 'guard_name' => 'web']);
+
+    $settings = WebSetting::getSettings();
+    $plan = [
+        'nombre' => 'Plan Trimestral',
+        'precio' => '$30.000',
+        'periodo' => '',
+        'duracion_valor' => 90,
+        'duracion_unidad' => 'days',
+        'permisos' => ['ventas.ventas.viewAny', 'inventario.productos.viewAny'],
+    ];
+    $settings->update(['subscriptions_active' => true, 'default_currency' => 'CLP', 'planes' => [$plan]]);
+    WebSetting::clearCache();
+
+    $service = app(SubscriptionPaymentService::class);
+    $attempt = $service->createAttempt($this->user, 0, $service->fingerprint($plan, 'CLP'), 'mercadopago');
+    $attempt->update(['provider_order_id' => 'PREF-DUR-1']);
+
+    $subscription = $service->completeVerifiedPayment($attempt, 'PREF-DUR-1', 'PAY-DUR-1', '30000.00', 'CLP');
+
+    expect((int) round($subscription->starts_at->diffInDays($subscription->expires_at)))->toBe(90)
+        ->and($subscription->metadata['permissions'])->toBe(['ventas.ventas.viewAny', 'inventario.productos.viewAny'])
+        ->and($this->user->fresh()->hasPermissionTo('ventas.ventas.viewAny'))->toBeTrue()
+        ->and($this->user->fresh()->hasPermissionTo('inventario.productos.viewAny'))->toBeTrue();
+});
+
 test('subscription checkout leaves a payment pending when provider verification fails', function () {
     $settings = WebSetting::getSettings();
     $plan = ['nombre' => 'Plan mensual', 'precio' => '$1.000', 'periodo' => '/mes'];
@@ -394,6 +422,17 @@ test('planes index exposes all selected platform gateways and default gateway fr
             ->where('payment_gateways', ['paypal', 'webpay'])
             ->where('default_payment_gateway', 'webpay')
             ->where('gateway', 'webpay'));
+});
+
+test('planes index marks trial as used and inactive when user trial_ends_at has expired', function () {
+    $this->user->update(['trial_ends_at' => now()->subDay()]);
+
+    $this->actingAs($this->user)->get(route('planes.index'))
+        ->assertSuccessful()
+        ->assertInertia(fn ($page) => $page
+            ->component('Backend/Planes/Index')
+            ->where('trial_used', true)
+            ->where('trial_active', false));
 });
 
 test('subscription checkout verifies PayPal before activating a custom plan', function () {
@@ -434,6 +473,34 @@ test('subscription checkout verifies PayPal before activating a custom plan', fu
 
     expect($attempt->fresh()->status)->toBe('completed')
         ->and(Subscription::withoutGlobalScopes()->where('business_id', $this->user->id)->where('status', 'active')->count())->toBe(1);
+});
+
+test('subscription activation applies custom duration and syncs plan permissions', function () {
+    Permission::firstOrCreate(['name' => 'ventas.ventas.viewAny', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'inventario.productos.viewAny', 'guard_name' => 'web']);
+
+    $settings = WebSetting::getSettings();
+    $plan = [
+        'nombre' => 'Plan Trimestral',
+        'precio' => '$30.000',
+        'periodo' => '',
+        'duracion_valor' => 90,
+        'duracion_unidad' => 'days',
+        'permisos' => ['ventas.ventas.viewAny', 'inventario.productos.viewAny'],
+    ];
+    $settings->update(['subscriptions_active' => true, 'default_currency' => 'CLP', 'planes' => [$plan]]);
+    WebSetting::clearCache();
+
+    $service = app(SubscriptionPaymentService::class);
+    $attempt = $service->createAttempt($this->user, 0, $service->fingerprint($plan, 'CLP'), 'mercadopago');
+    $attempt->update(['provider_order_id' => 'PREF-DUR-1']);
+
+    $subscription = $service->completeVerifiedPayment($attempt, 'PREF-DUR-1', 'PAY-DUR-1', '30000.00', 'CLP');
+
+    expect((int) round($subscription->starts_at->diffInDays($subscription->expires_at)))->toBe(90)
+        ->and($subscription->metadata['permissions'])->toBe(['ventas.ventas.viewAny', 'inventario.productos.viewAny'])
+        ->and($this->user->fresh()->hasPermissionTo('ventas.ventas.viewAny'))->toBeTrue()
+        ->and($this->user->fresh()->hasPermissionTo('inventario.productos.viewAny'))->toBeTrue();
 });
 
 test('subscription checkout verifies Webpay before activating a custom plan and supports cancellation', function () {
@@ -505,4 +572,32 @@ test('subscription checkout verifies Webpay before activating a custom plan and 
 
     expect($attempt->fresh()->status)->toBe('completed')
         ->and(Subscription::withoutGlobalScopes()->where('business_id', $this->user->id)->where('status', 'active')->count())->toBe(1);
+});
+
+test('subscription activation applies custom duration and syncs plan permissions', function () {
+    Permission::firstOrCreate(['name' => 'ventas.ventas.viewAny', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'inventario.productos.viewAny', 'guard_name' => 'web']);
+
+    $settings = WebSetting::getSettings();
+    $plan = [
+        'nombre' => 'Plan Trimestral',
+        'precio' => '$30.000',
+        'periodo' => '',
+        'duracion_valor' => 90,
+        'duracion_unidad' => 'days',
+        'permisos' => ['ventas.ventas.viewAny', 'inventario.productos.viewAny'],
+    ];
+    $settings->update(['subscriptions_active' => true, 'default_currency' => 'CLP', 'planes' => [$plan]]);
+    WebSetting::clearCache();
+
+    $service = app(SubscriptionPaymentService::class);
+    $attempt = $service->createAttempt($this->user, 0, $service->fingerprint($plan, 'CLP'), 'mercadopago');
+    $attempt->update(['provider_order_id' => 'PREF-DUR-1']);
+
+    $subscription = $service->completeVerifiedPayment($attempt, 'PREF-DUR-1', 'PAY-DUR-1', '30000.00', 'CLP');
+
+    expect((int) round($subscription->starts_at->diffInDays($subscription->expires_at)))->toBe(90)
+        ->and($subscription->metadata['permissions'])->toBe(['ventas.ventas.viewAny', 'inventario.productos.viewAny'])
+        ->and($this->user->fresh()->hasPermissionTo('ventas.ventas.viewAny'))->toBeTrue()
+        ->and($this->user->fresh()->hasPermissionTo('inventario.productos.viewAny'))->toBeTrue();
 });

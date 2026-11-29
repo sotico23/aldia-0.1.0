@@ -38,8 +38,11 @@ class PlanController extends Controller
         $defaultGateway = $masterConfig?->platform_default_gateway && in_array($masterConfig->platform_default_gateway, $allowedGateways, true)
             ? $masterConfig->platform_default_gateway
             : ($allowedGateways[0] ?? null);
-        $trialActive = Subscription::withoutGlobalScope(BusinessScope::class)->where('business_id', auth()->user()->getOwnerId())
-            ->where('status', 'trial')->where('trial_ends_at', '>', now())->exists();
+        $ownerId = auth()->user()->getOwnerId();
+        $owner = User::withoutGlobalScope(OwnerScope::class)->find($ownerId);
+        $trialActive = ($owner?->trial_ends_at !== null && $owner->trial_ends_at->isFuture())
+            || Subscription::withoutGlobalScope(BusinessScope::class)->where('business_id', $ownerId)
+                ->where('status', 'trial')->where('trial_ends_at', '>', now())->exists();
 
         return Inertia::render('Backend/Planes/Index', [
             'planes' => array_map(fn (array $plan): array => [...$plan, 'payment_fingerprint' => $payments->fingerprint($plan, $currency)], $this->planesDeConfiguracion($settings)),
@@ -51,11 +54,11 @@ class PlanController extends Controller
                 'auto_renewal' => (bool) ($settings->auto_renewal ?? false),
             ],
             'gateway' => $defaultGateway ?? $this->resolveGateway(),
-            'trial_used' => $this->trialUsed(auth()->user()->getOwnerId()),
+            'trial_used' => $this->trialUsed($ownerId),
             'trial_active' => $trialActive,
             'payment_gateways' => $allowedGateways,
             'default_payment_gateway' => $defaultGateway,
-            'pending_payment' => SubscriptionPaymentAttempt::where('business_id', auth()->user()->getOwnerId())
+            'pending_payment' => SubscriptionPaymentAttempt::where('business_id', $ownerId)
                 ->where('status', 'pending')->latest()->value('reference'),
         ]);
     }
@@ -135,6 +138,14 @@ class PlanController extends Controller
                     'origen' => 'Configuración de Página de Inicio (planes)',
                     'auto_renewal' => false,
                     'currency' => $settings->default_currency ?? 'CLP',
+                    'duration_value' => max(1, (int) ($plan['duracion_valor'] ?? 1)),
+                    'duration_unit' => in_array($plan['duracion_unidad'] ?? null, ['days', 'months', 'years'], true)
+                        ? $plan['duracion_unidad']
+                        : 'months',
+                    'permissions' => array_values(array_filter(
+                        is_array($plan['permisos'] ?? null) ? $plan['permisos'] : [],
+                        'is_string'
+                    )),
                 ],
             ]);
             $suscripcion->recordHistory('created', [
@@ -152,6 +163,11 @@ class PlanController extends Controller
 
     private function trialUsed(int $ownerId): bool
     {
+        $owner = User::withoutGlobalScope(OwnerScope::class)->find($ownerId);
+        if ($owner?->trial_ends_at !== null) {
+            return true;
+        }
+
         return Subscription::withoutGlobalScope(BusinessScope::class)
             ->where('business_id', $ownerId)
             ->where(fn ($query) => $query->whereNotNull('trial_ends_at')->orWhere('status', 'trial'))

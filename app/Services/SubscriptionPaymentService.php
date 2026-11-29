@@ -14,6 +14,7 @@ use App\Scopes\OwnerScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Permission;
 
 class SubscriptionPaymentService
 {
@@ -37,9 +38,28 @@ class SubscriptionPaymentService
         $name = trim((string) ($plan['nombre'] ?? ''));
         $period = Str::lower(trim((string) ($plan['periodo'] ?? '')));
         $cycles = ['/mes' => 'monthly', 'mes' => 'monthly', 'mensual' => 'monthly', '/año' => 'yearly', 'año' => 'yearly', 'anual' => 'yearly'];
-        if ($name === '' || in_array(Str::lower($name), ['gratuito', 'corporativo'], true) || ! isset($cycles[$period])) {
-            throw ValidationException::withMessages(['plan' => 'El plan no tiene un período de cobro válido.']);
+        $hasExplicitDuration = isset($plan['duracion_valor'], $plan['duracion_unidad'])
+            && (int) $plan['duracion_valor'] >= 1
+            && in_array($plan['duracion_unidad'], ['days', 'months', 'years'], true);
+
+        if ($name === '' || in_array(Str::lower($name), ['gratuito', 'corporativo'], true) || (! $hasExplicitDuration && ! isset($cycles[$period]))) {
+            throw ValidationException::withMessages(['plan' => 'El plan no tiene un período o duración de cobro válido.']);
         }
+
+        if ($hasExplicitDuration) {
+            $durationValue = (int) $plan['duracion_valor'];
+            $durationUnit = (string) $plan['duracion_unidad'];
+            $billingCycle = $durationUnit === 'years' ? 'yearly' : 'monthly';
+        } else {
+            $billingCycle = $cycles[$period];
+            $durationValue = 1;
+            $durationUnit = $billingCycle === 'yearly' ? 'years' : 'months';
+        }
+
+        $permissions = array_values(array_unique(array_filter(
+            is_array($plan['permisos'] ?? null) ? $plan['permisos'] : [],
+            'is_string'
+        )));
 
         $amount = $this->parseAmount((string) ($plan['precio'] ?? ''));
         $master = User::withoutGlobalScope(OwnerScope::class)->role('Master')->first();
@@ -51,7 +71,7 @@ class SubscriptionPaymentService
 
         $ownerId = $user->getOwnerId();
 
-        return DB::transaction(function () use ($ownerId, $config, $gateway, $amount, $currency, $name, $cycles, $period, $plan): SubscriptionPaymentAttempt {
+        return DB::transaction(function () use ($ownerId, $config, $gateway, $amount, $currency, $name, $billingCycle, $durationValue, $durationUnit, $permissions, $plan): SubscriptionPaymentAttempt {
             User::withoutGlobalScope(OwnerScope::class)->whereKey($ownerId)->lockForUpdate()->firstOrFail();
             $hasActiveTrial = Subscription::withoutGlobalScope(BusinessScope::class)
                 ->where('business_id', $ownerId)
@@ -72,7 +92,14 @@ class SubscriptionPaymentService
                 'gateway' => $gateway,
                 'amount' => $amount,
                 'currency' => $currency,
-                'plan_snapshot' => ['name' => $name, 'billing_cycle' => $cycles[$period], 'features' => array_values((array) ($plan['caracteristicas'] ?? []))],
+                'plan_snapshot' => [
+                    'name' => $name,
+                    'billing_cycle' => $billingCycle,
+                    'duration_value' => $durationValue,
+                    'duration_unit' => $durationUnit,
+                    'permissions' => $permissions,
+                    'features' => array_values((array) ($plan['caracteristicas'] ?? [])),
+                ],
             ]);
         });
     }
@@ -102,6 +129,18 @@ class SubscriptionPaymentService
             }
 
             $snapshot = $locked->plan_snapshot;
+            $durationValue = max(1, (int) ($snapshot['duration_value'] ?? 1));
+            $durationUnit = $snapshot['duration_unit'] ?? (($snapshot['billing_cycle'] ?? 'monthly') === 'yearly' ? 'years' : 'months');
+            $expiresAt = match ($durationUnit) {
+                'days' => now()->addDays($durationValue),
+                'years' => now()->addYears($durationValue),
+                default => now()->addMonths($durationValue),
+            };
+            $planPermissions = array_values(array_filter(
+                is_array($snapshot['permissions'] ?? null) ? $snapshot['permissions'] : [],
+                'is_string'
+            ));
+
             $plan = Plan::firstOrCreate(
                 ['slug' => 'pago-'.$locked->reference],
                 ['name' => $snapshot['name'], 'price' => $locked->amount, 'billing_cycle' => $snapshot['billing_cycle'], 'features' => $snapshot['features'], 'active' => true],
@@ -111,9 +150,23 @@ class SubscriptionPaymentService
             $subscription = Subscription::create([
                 'business_id' => $locked->business_id, 'plan_id' => $plan->id, 'gateway' => $locked->gateway,
                 'status' => 'active', 'price' => $locked->amount, 'starts_at' => now(),
-                'expires_at' => $snapshot['billing_cycle'] === 'yearly' ? now()->addYear() : now()->addMonth(),
-                'metadata' => ['currency' => $locked->currency, 'plan_snapshot' => $snapshot, 'auto_renewal' => false],
+                'expires_at' => $expiresAt,
+                'metadata' => [
+                    'currency' => $locked->currency,
+                    'plan_snapshot' => $snapshot,
+                    'duration_value' => $durationValue,
+                    'duration_unit' => $durationUnit,
+                    'permissions' => $planPermissions,
+                    'auto_renewal' => false,
+                ],
             ]);
+            if ($planPermissions !== []) {
+                $owner = User::withoutGlobalScope(OwnerScope::class)->find($locked->business_id);
+                if ($owner) {
+                    $validPermissions = Permission::whereIn('name', $planPermissions)->pluck('name')->all();
+                    $owner->syncPermissions($validPermissions);
+                }
+            }
             $subscription->recordHistory('activated', ['payment_attempt' => $locked->reference, 'gateway' => $locked->gateway]);
             Transaction::create([
                 'business_id' => $locked->business_id, 'subscription_id' => $subscription->id,

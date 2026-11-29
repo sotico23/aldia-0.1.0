@@ -56,9 +56,12 @@ interface Plan {
     nombre: string;
     precio: string;
     periodo: string;
+    duracion_valor?: number;
+    duracion_unidad?: 'days' | 'months' | 'years';
     descripcion: string;
     popular: boolean;
     caracteristicas: string[];
+    permisos?: string[];
 }
 
 interface ThemePreset {
@@ -497,6 +500,7 @@ export default function Index({
     logs = [],
     onlineUsers = [],
     countries = [],
+    availablePermissions = [],
     theme,
     themePresets = [],
 }: {
@@ -505,6 +509,7 @@ export default function Index({
     logs?: any[];
     onlineUsers?: any[];
     countries?: Country[];
+    availablePermissions?: string[];
     theme?: {
         primary: string;
         secondary: string;
@@ -755,11 +760,38 @@ export default function Index({
                 nombre: 'Nuevo Plan',
                 precio: '$0',
                 periodo: '/mes',
+                duracion_valor: 1,
+                duracion_unidad: 'months',
                 descripcion: 'Descripción del plan',
                 popular: false,
                 caracteristicas: ['Característica 1'],
+                permisos: [],
             },
         ]);
+    };
+
+    const [permissionFilter, setPermissionFilter] = useState('');
+
+    const togglePlanPermission = (planIndex: number, permission: string) => {
+        const newPlanes = data.planes!.map((p, i) => {
+            if (i !== planIndex) return p;
+            const current = p.permisos ?? [];
+            const exists = current.includes(permission);
+            return {
+                ...p,
+                permisos: exists
+                    ? current.filter((item) => item !== permission)
+                    : [...current, permission],
+            };
+        });
+        setData('planes', newPlanes);
+    };
+
+    const setPlanPermissions = (planIndex: number, permissions: string[]) => {
+        const newPlanes = data.planes!.map((p, i) =>
+            i === planIndex ? { ...p, permisos: permissions } : p,
+        );
+        setData('planes', newPlanes);
     };
 
     const removePlan = (index: number) => {
@@ -1508,6 +1540,95 @@ export default function Index({
                                                     />
                                                 </div>
                                             </div>
+                                            <div className="grid grid-cols-1 gap-4 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
+                                                <div className="space-y-2">
+                                                    <Label className="text-xs">
+                                                        Tiempo de suscripción
+                                                        (cantidad)
+                                                    </Label>
+                                                    <Input
+                                                        type="number"
+                                                        min={1}
+                                                        max={3650}
+                                                        value={
+                                                            plan.duracion_valor ??
+                                                            1
+                                                        }
+                                                        onChange={(e) => {
+                                                            const value =
+                                                                Math.max(
+                                                                    1,
+                                                                    Number(
+                                                                        e.target
+                                                                            .value,
+                                                                    ) || 1,
+                                                                );
+                                                            const newPlanes =
+                                                                data.planes!.map(
+                                                                    (p, i) =>
+                                                                        i ===
+                                                                        planIndex
+                                                                            ? {
+                                                                                  ...p,
+                                                                                  duracion_valor:
+                                                                                      value,
+                                                                              }
+                                                                            : p,
+                                                                );
+                                                            setData(
+                                                                'planes',
+                                                                newPlanes,
+                                                            );
+                                                        }}
+                                                    />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label className="text-xs">
+                                                        Unidad de tiempo
+                                                    </Label>
+                                                    <select
+                                                        value={
+                                                            plan.duracion_unidad ??
+                                                            'months'
+                                                        }
+                                                        onChange={(e) => {
+                                                            const unidad = e
+                                                                .target
+                                                                .value as
+                                                                | 'days'
+                                                                | 'months'
+                                                                | 'years';
+                                                            const newPlanes =
+                                                                data.planes!.map(
+                                                                    (p, i) =>
+                                                                        i ===
+                                                                        planIndex
+                                                                            ? {
+                                                                                  ...p,
+                                                                                  duracion_unidad:
+                                                                                      unidad,
+                                                                              }
+                                                                            : p,
+                                                                );
+                                                            setData(
+                                                                'planes',
+                                                                newPlanes,
+                                                            );
+                                                        }}
+                                                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                                                    >
+                                                        <option value="days">
+                                                            Días
+                                                        </option>
+                                                        <option value="months">
+                                                            Meses
+                                                        </option>
+                                                        <option value="years">
+                                                            Años
+                                                        </option>
+                                                    </select>
+                                                </div>
+                                            </div>
                                             <div>
                                                 <div className="mb-2 flex items-center justify-between">
                                                     <Label className="text-xs">
@@ -1574,6 +1695,140 @@ export default function Index({
                                                         ),
                                                     )}
                                                 </div>
+                                            </div>
+                                            <div className="space-y-3 rounded-lg border p-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <Label className="text-xs font-semibold">
+                                                        Permisos asignados al
+                                                        plan (
+                                                        {plan.permisos
+                                                            ?.length ?? 0}
+                                                        )
+                                                    </Label>
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <Input
+                                                            value={
+                                                                permissionFilter
+                                                            }
+                                                            onChange={(e) =>
+                                                                setPermissionFilter(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            placeholder="Filtrar permisos..."
+                                                            className="h-7 w-44 text-xs"
+                                                        />
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="h-7 text-xs"
+                                                            onClick={() => {
+                                                                const filtered =
+                                                                    availablePermissions.filter(
+                                                                        (
+                                                                            perm,
+                                                                        ) =>
+                                                                            perm
+                                                                                .toLowerCase()
+                                                                                .includes(
+                                                                                    permissionFilter.toLowerCase(),
+                                                                                ),
+                                                                    );
+                                                                const merged =
+                                                                    Array.from(
+                                                                        new Set(
+                                                                            [
+                                                                                ...(plan.permisos ??
+                                                                                    []),
+                                                                                ...filtered,
+                                                                            ],
+                                                                        ),
+                                                                    );
+                                                                setPlanPermissions(
+                                                                    planIndex,
+                                                                    merged,
+                                                                );
+                                                            }}
+                                                        >
+                                                            Marcar visibles
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="h-7 text-xs"
+                                                            onClick={() =>
+                                                                setPlanPermissions(
+                                                                    planIndex,
+                                                                    [],
+                                                                )
+                                                            }
+                                                        >
+                                                            Limpiar
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                                {availablePermissions.length ===
+                                                0 ? (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        No hay permisos
+                                                        disponibles.
+                                                    </p>
+                                                ) : (
+                                                    <div className="grid max-h-52 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+                                                        {availablePermissions
+                                                            .filter((perm) =>
+                                                                perm
+                                                                    .toLowerCase()
+                                                                    .includes(
+                                                                        permissionFilter.toLowerCase(),
+                                                                    ),
+                                                            )
+                                                            .map((perm) => {
+                                                                const checked =
+                                                                    (
+                                                                        plan.permisos ??
+                                                                        []
+                                                                    ).includes(
+                                                                        perm,
+                                                                    );
+                                                                const id = `plan-${planIndex}-perm-${perm}`;
+                                                                return (
+                                                                    <label
+                                                                        key={
+                                                                            perm
+                                                                        }
+                                                                        htmlFor={
+                                                                            id
+                                                                        }
+                                                                        className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1.5 text-xs hover:bg-muted/50"
+                                                                    >
+                                                                        <Checkbox
+                                                                            id={
+                                                                                id
+                                                                            }
+                                                                            checked={
+                                                                                checked
+                                                                            }
+                                                                            onCheckedChange={() =>
+                                                                                togglePlanPermission(
+                                                                                    planIndex,
+                                                                                    perm,
+                                                                                )
+                                                                            }
+                                                                        />
+                                                                        <span className="truncate font-mono">
+                                                                            {
+                                                                                perm
+                                                                            }
+                                                                        </span>
+                                                                    </label>
+                                                                );
+                                                            })}
+                                                    </div>
+                                                )}
                                             </div>
                                         </CardContent>
                                     </Card>

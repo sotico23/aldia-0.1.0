@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\Permission\Models\Permission;
 
 class WebSettingController extends Controller implements HasMiddleware
 {
@@ -189,6 +190,7 @@ class WebSettingController extends Controller implements HasMiddleware
             'onlineUsers' => $onlineUsers,
             'templates' => $allTemplates,
             'countries' => $countries,
+            'availablePermissions' => Permission::orderBy('name')->pluck('name')->values()->all(),
             'type' => 'system',
         ], $defaults));
     }
@@ -233,10 +235,14 @@ class WebSettingController extends Controller implements HasMiddleware
             'planes.*.nombre' => 'required|string|max:255',
             'planes.*.precio' => 'required|string|max:50',
             'planes.*.periodo' => 'nullable|string|max:50',
+            'planes.*.duracion_valor' => 'nullable|integer|min:1|max:3650',
+            'planes.*.duracion_unidad' => 'nullable|string|in:days,months,years',
             'planes.*.descripcion' => 'nullable|string|max:500',
             'planes.*.popular' => 'boolean',
             'planes.*.caracteristicas' => 'nullable|array',
             'planes.*.caracteristicas.*' => 'string|max:500',
+            'planes.*.permisos' => 'nullable|array',
+            'planes.*.permisos.*' => 'string|exists:permissions,name',
 
             'cta.titulo' => 'nullable|string|max:255',
             'cta.descripcion' => 'nullable|string|max:500',
@@ -320,7 +326,23 @@ class WebSettingController extends Controller implements HasMiddleware
 
         $planes = $request->input('planes');
         if (is_array($planes)) {
-            $validated['planes'] = $planes;
+            $validated['planes'] = array_map(function (array $plan): array {
+                $unit = in_array($plan['duracion_unidad'] ?? null, ['days', 'months', 'years'], true)
+                    ? $plan['duracion_unidad']
+                    : 'months';
+                $value = max(1, (int) ($plan['duracion_valor'] ?? 1));
+                $permisos = array_values(array_unique(array_filter(
+                    is_array($plan['permisos'] ?? null) ? $plan['permisos'] : [],
+                    'is_string'
+                )));
+
+                return [
+                    ...$plan,
+                    'duracion_valor' => $value,
+                    'duracion_unidad' => $unit,
+                    'permisos' => $permisos,
+                ];
+            }, $planes);
         }
 
         $cta = $request->input('cta');
