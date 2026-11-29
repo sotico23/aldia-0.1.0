@@ -2,6 +2,7 @@
     $materiales = $form['materiales'] ?? [];
     $costoTotal = collect($materiales)->sum(fn ($m) => (float) ($m['costo_total'] ?? 0));
     $precioSugerido = $costoTotal * (1 + $margen / 100);
+    $ganancia = $precioSugerido - $costoTotal;
     $tiposCanvas = \App\Livewire\Boms\Index::TIPOS;
     $configTipo = $tiposCanvas[$form['tipo'] ?? 'bom'] ?? $tiposCanvas['bom'];
     $circunferencia = 2 * 3.14159 * 42;
@@ -17,43 +18,23 @@
             </button>
             <span class="inline-flex rounded-full bg-white/20 px-3 py-1 text-[10px] font-bold uppercase tracking-widest">Lienzo de composición</span>
             <h2 id="bom-canvas-titulo" class="mt-3 text-2xl font-black uppercase tracking-tight sm:text-3xl">{{ $form['nombre'] ?: 'Nueva composición' }}</h2>
-            <p class="mt-1 text-sm text-white/80">{{ $configTipo[0] }} · arrastra materiales al lienzo para construir el producto final.</p>
+            <p class="mt-1 text-sm text-white/80">{{ $configTipo[0] }} · agrega materiales, distribúyelos en el lienzo y construye el producto final.</p>
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-            <div class="grid grid-cols-1 gap-4 lg:grid-cols-[240px_minmax(0,1fr)_260px]">
-                {{-- Paleta de materiales --}}
-                <aside class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">Materiales disponibles</p>
-                    <p class="mb-3 text-xs text-slate-500">Arrastra al lienzo</p>
-                    <div class="max-h-[520px] space-y-2 overflow-y-auto pr-1">
-                        @forelse($materialesDisponibles as $materialDisponible)
-                            <div draggable="true"
-                                 x-on:dragstart="$event.dataTransfer.setData('productoId', '{{ $materialDisponible->id }}'); $event.dataTransfer.effectAllowed = 'copy'"
-                                 class="cursor-grab rounded-lg border border-slate-200 bg-white p-2.5 shadow-sm transition hover:border-violet-300 active:cursor-grabbing">
-                                <p class="truncate text-xs font-semibold text-slate-800">{{ $materialDisponible->nombre }}</p>
-                                <p class="mt-0.5 text-[10px] text-slate-500">{{ $materialDisponible->codigo ?: 'Sin código' }} · {{ $materialDisponible->unidad_medida }}</p>
-                                <p class="mt-1 text-xs font-bold text-emerald-700">
-                                    {{ number_format((float) ($materialDisponible->precio_compra ?: $materialDisponible->precio_venta), 0, ',', '.') }}
-                                </p>
-                            </div>
-                        @empty
-                            <p class="text-xs text-slate-500">No hay productos activos para usar como materiales.</p>
-                        @endforelse
-                    </div>
-                </aside>
-
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
                 {{-- Lienzo --}}
                 <div class="rounded-xl border border-dashed border-violet-300 bg-violet-50/40">
-                    <div class="flex items-center justify-between border-b border-violet-200 px-3 py-2">
-                        <p class="text-[10px] font-bold uppercase tracking-widest text-violet-600">Lienzo · {{ count($materiales) }} materiales</p>
-                        <button type="button" class="text-xs font-semibold text-violet-700 hover:underline" wire:click="agregarMaterial">+ Material manual</button>
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-violet-200 px-3 py-2">
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-violet-600">
+                            Lienzo · {{ count($materiales) }} {{ count($materiales) === 1 ? 'material' : 'materiales' }}
+                        </p>
+                        <button type="button" class="rounded-md bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700" wire:click="agregarMaterial">
+                            + Agregar material
+                        </button>
                     </div>
                     <div class="h-[520px] overflow-auto">
-                        <div class="relative min-h-[520px] min-w-[640px]"
-                             x-on:dragover.prevent="$event.dataTransfer.dropEffect = 'copy'"
-                             x-on:drop.prevent="const id = $event.dataTransfer.getData('productoId'); if (id) $wire.agregarMaterialProducto(Number(id))">
-
+                        <div class="relative min-h-[520px] min-w-[640px]">
                             @foreach($materiales as $i => $material)
                                 <div class="absolute w-60 rounded-xl border bg-white p-3 shadow-lg"
                                      style="left: {{ (int) ($material['x'] ?? 40) }}px; top: {{ (int) ($material['y'] ?? 40) }}px; border-color: {{ $this->colorMaterial($i) }}"
@@ -61,7 +42,7 @@
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="min-w-0">
                                             <p class="truncate text-xs font-bold text-slate-800">{{ $material['nombre'] ?: 'Material' }}</p>
-                                            <p class="text-[10px] text-slate-500">{{ $this->colorMaterial($i) }}</p>
+                                            <p class="text-[10px] text-slate-400">Material {{ $i + 1 }}</p>
                                         </div>
                                         <div class="flex items-center gap-1">
                                             <span draggable="true"
@@ -72,7 +53,7 @@
                                         </div>
                                     </div>
                                     <div class="mt-2 grid grid-cols-2 gap-2">
-                                        <label class="grid gap-0.5 text-[10px] text-slate-500">Cantidad
+                                        <label class="grid gap-0.5 text-[10px] text-slate-500">Cantidad usada
                                             <input class="h-8 rounded-md border border-slate-200 px-2 text-xs" type="number" min="0" step="0.01"
                                                    wire:model.blur="form.materiales.{{ $i }}.cantidad" wire:change="actualizarMaterial({{ $i }})">
                                         </label>
@@ -85,31 +66,45 @@
                                             </select>
                                         </label>
                                     </div>
-                                    <div class="mt-2 flex items-center justify-between text-xs">
-                                        <span class="text-slate-500">Costo u. {{ number_format((float) ($material['costo_unitario'] ?? 0), 0, ',', '.') }}</span>
-                                        <span class="font-black text-emerald-700">{{ number_format((float) ($material['costo_total'] ?? 0), 0, ',', '.') }}</span>
+                                    <div class="mt-2 grid grid-cols-2 gap-2">
+                                        <label class="grid gap-0.5 text-[10px] text-slate-500">Costo por medida
+                                            <input class="h-8 rounded-md border border-slate-200 px-2 text-xs" type="number" min="0" step="0.01"
+                                                   wire:model.blur="form.materiales.{{ $i }}.costo_unitario" wire:change="actualizarMaterial({{ $i }})">
+                                        </label>
+                                        <div class="grid gap-0.5 text-[10px] text-slate-500">Subtotal
+                                            <span class="flex h-8 items-center rounded-md bg-emerald-50 px-2 text-xs font-black text-emerald-700">
+                                                {{ number_format((float) ($material['costo_total'] ?? 0), 0, ',', '.') }}
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
                             @endforeach
 
                             @if(empty($materiales))
-                                <div class="flex h-full items-center justify-center px-6 text-center text-sm text-violet-500">
-                                    Arrastra materiales desde la izquierda para empezar.
+                                <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+                                    <p class="text-sm text-violet-600">Aún no hay materiales en el lienzo.</p>
+                                    <button type="button" class="rounded-md bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700" wire:click="agregarMaterial">
+                                        + Agregar primer material
+                                    </button>
                                 </div>
                             @endif
-
-                            <div class="absolute bottom-4 right-4 w-64 rounded-xl bg-slate-900 p-3 text-white shadow-xl">
-                                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-300">{{ $configTipo[1] }}</p>
-                                <p class="mt-1 truncate text-sm font-bold">{{ $form['producto_final'] ?: $form['nombre'] ?: 'Producto final' }}</p>
-                                <div class="mt-2 flex justify-between text-xs"><span class="text-slate-300">Costo real</span><span>{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
-                                <div class="mt-1 flex justify-between text-xs font-bold"><span>Estimado ({{ $margen }}%)</span><span class="text-emerald-300">{{ number_format($precioSugerido, 0, ',', '.') }}</span></div>
-                            </div>
                         </div>
                     </div>
                 </div>
 
-                {{-- Gráficos y resumen --}}
+                {{-- Producto final, gráficos y resumen --}}
                 <aside class="space-y-4">
+                    <div class="rounded-xl bg-slate-900 p-4 text-white shadow-lg">
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-slate-300">{{ $configTipo[1] }}</p>
+                        <p class="mt-1 text-base font-bold">{{ $form['producto_final'] ?: ($form['nombre'] ?: 'Producto final') }}</p>
+                        <p class="mt-0.5 text-xs text-slate-400">Cantidad a producir: {{ $form['cantidad'] ?? 1 }}</p>
+                        <div class="mt-3 space-y-1 border-t border-slate-700 pt-3 text-xs">
+                            <div class="flex justify-between"><span class="text-slate-300">Costo real</span><span class="font-semibold">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
+                            <div class="flex justify-between"><span class="text-slate-300">Ganancia ({{ $margen }}%)</span><span class="font-semibold text-emerald-300">{{ number_format($ganancia, 0, ',', '.') }}</span></div>
+                            <div class="flex justify-between border-t border-slate-700 pt-2 text-sm"><span class="font-bold">Precio estimado</span><span class="font-black text-emerald-300">{{ number_format($precioSugerido, 0, ',', '.') }}</span></div>
+                        </div>
+                    </div>
+
                     <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                         <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Distribución de costos</p>
                         <div class="flex items-center gap-4">
@@ -167,9 +162,7 @@
                         <label class="grid gap-1 text-xs text-emerald-900">Margen de ganancia (%)
                             <input class="h-9 rounded-md border border-emerald-200 bg-white px-2 text-sm" type="number" min="0" max="1000" wire:model.live="margen">
                         </label>
-                        <div class="mt-3 flex justify-between text-sm"><span class="text-emerald-700">Costo real</span><span class="font-bold text-emerald-900">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
-                        <div class="mt-1 flex justify-between text-sm"><span class="text-emerald-700">Ganancia</span><span class="font-bold text-emerald-900">{{ number_format($precioSugerido - $costoTotal, 0, ',', '.') }}</span></div>
-                        <div class="mt-2 flex justify-between border-t border-emerald-200 pt-2 text-base"><span class="font-bold text-emerald-800">Precio estimado</span><span class="font-black text-emerald-900">{{ number_format($precioSugerido, 0, ',', '.') }}</span></div>
+                        <p class="mt-2 text-[11px] text-emerald-700">El precio estimado se recalcula al cambiar cantidades, costos o margen.</p>
                     </div>
                 </aside>
             </div>

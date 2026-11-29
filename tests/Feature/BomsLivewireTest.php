@@ -2,7 +2,6 @@
 
 use App\Livewire\Boms\Index;
 use App\Models\Bom;
-use App\Models\Producto;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Livewire\Livewire;
@@ -89,34 +88,27 @@ test('filtra por búsqueda, tipo y estado', function () {
             && $boms->first()->nombre === 'BOM Inactiva');
 });
 
-test('el lienzo convierte medidas y calcula el costo del material arrastrado', function () {
-    $producto = Producto::factory()->create([
-        'owner_id' => $this->user->getOwnerId(),
-        'user_id' => $this->user->id,
-        'nombre' => 'Harina especial',
-        'precio_compra' => 5000,
-        'precio_venta' => 7000,
-        'unidad_medida' => 'kg',
-        'activo' => true,
-    ]);
-
+test('el lienzo permite agregar materiales, medir su uso y calcular ganancia', function () {
     Livewire::test(Index::class)
+        ->set('form.nombre', 'BOM Lienzo')
+        ->set('form.producto_final', 'Producto final')
         ->call('abrirCanvas')
         ->assertSet('canvasOpen', true)
-        ->assertViewHas('materialesDisponibles', fn ($materiales): bool => $materiales->contains('id', $producto->id))
-        ->call('agregarMaterialProducto', $producto->id)
-        ->assertSet('form.materiales.0.nombre', 'Harina especial')
-        ->assertSet('form.materiales.0.unidad', 'kg')
-        ->assertSet('form.materiales.0.costo_unitario', 5000.0)
-        ->call('cambiarUnidad', 0, 'gr')
-        ->assertSet('form.materiales.0.unidad', 'gr')
-        ->assertSet('form.materiales.0.costo_unitario', 5.0)
+        ->assertDontSee('MATERIALES DISPONIBLES')
+        ->call('agregarMaterial')
+        ->set('form.materiales.0.nombre', 'Harina')
+        ->set('form.materiales.0.unidad', 'gr')
+        ->set('form.materiales.0.costo_unitario', 5)
         ->set('form.materiales.0.cantidad', 200)
         ->call('actualizarMaterial', 0)
         ->assertSet('form.materiales.0.costo_total', 1000.0)
+        ->call('cambiarUnidad', 0, 'kg')
+        ->assertSet('form.materiales.0.unidad', 'kg')
+        ->assertSet('form.materiales.0.costo_total', 1000.0)
         ->call('moverMaterial', 0, 120, 90)
         ->assertSet('form.materiales.0.x', 120)
-        ->assertSet('form.materiales.0.y', 90);
+        ->assertSet('form.materiales.0.y', 90)
+        ->assertSee('Precio estimado');
 });
 
 test('edita, ve y elimina una composición', function () {

@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\InternalAutomationController;
 use App\Http\Controllers\Api\InternalAutomationSendController;
 use App\Http\Controllers\Api\MarketplaceApiController;
 use App\Http\Controllers\Api\Pos\PosApiController;
+use App\Http\Controllers\Api\ShopBootstrapController;
 use App\Http\Controllers\Api\TenantDataController;
 use App\Http\Controllers\Api\TrackingController;
 use App\Http\Controllers\Api\V1\MasterConfigController;
@@ -294,6 +295,9 @@ Route::prefix('v1/marketplace')->middleware('throttle:60,1')->group(function () 
 });
 
 // Configuración de marca y registro de la aplicación
+Route::get('app/config', ShopBootstrapController::class)
+    ->middleware('throttle:api')->name('api.shop.bootstrap');
+
 Route::get('v1/app/config', [MasterConfigController::class, 'publicConfig']);
 
 Route::get('v1/shop/master/marketplace', [MarketplaceApiController::class, 'masterOverview'])

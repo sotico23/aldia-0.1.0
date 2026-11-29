@@ -11,12 +11,22 @@ use App\Http\Controllers\Backend\MarketplaceSettingsController;
 use App\Http\Controllers\Backend\PaisController;
 use App\Http\Controllers\Backend\RepartidorSolicitudesController;
 use App\Http\Controllers\Backend\ReporteController;
+use App\Http\Controllers\Backend\ShopAuthSettingsController;
 use App\Http\Controllers\Backend\UsuarioRolController;
 use App\Http\Controllers\Backend\WalletSettingsController;
 use App\Http\Controllers\Backend\WebhookSettingsController;
 use App\Http\Controllers\Backend\WebSettingController;
 use App\Livewire\SystemSettingsPage;
 use Illuminate\Support\Facades\Route;
+use Spatie\Permission\Middleware\RoleMiddleware;
+
+Route::middleware(['auth', RoleMiddleware::using('Master'), 'throttle:60,1'])
+    ->prefix('configuracion-web/login-y-apk')->name('configuracion-web.shop-auth.')
+    ->group(function () {
+        Route::get('/', [ShopAuthSettingsController::class, 'index'])->name('index');
+        Route::put('/', [ShopAuthSettingsController::class, 'update'])->name('update');
+        Route::get('/validar', [ShopAuthSettingsController::class, 'check'])->name('check');
+    });
 
 Route::middleware(['permission:admin.reportes.viewAny'])->group(function () {
     Route::get('reportes', [ReporteController::class, 'index'])->name('reportes.index');
@@ -40,7 +50,7 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
         Route::post('{id}/rechazar', [RepartidorSolicitudesController::class, 'rechazar'])->name('rechazar');
     });
 
-    Route::post('configuracion-web/test-social', [WebSettingController::class, 'testSocialConnection'])->name('configuracion-web.test-social');
+    Route::post('configuracion-web/test-social', [WebSettingController::class, 'testSocialConnection'])->name('configuracion-web.test-social')->middleware(RoleMiddleware::using('Master'));
     Route::post('web-settings/telegram-login/test', [WebSettingController::class, 'testTelegramLogin'])->name('web-settings.telegram-login.test');
     Route::post('web-settings/telegram-login/disconnect', [WebSettingController::class, 'disconnectTelegramLogin'])->name('web-settings.telegram-login.disconnect');
 

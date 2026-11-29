@@ -6,6 +6,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Models\Country;
 use App\Models\User;
+use App\Support\ShopAuthSettings;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -17,6 +18,7 @@ class CreateNewUser implements CreatesNewUsers
 
     public function create(array $input): User
     {
+        abort_unless(ShopAuthSettings::values()['registration_open'], 403);
         try {
             Validator::make($input, [
                 'name' => ['required', 'string', 'max:255'],

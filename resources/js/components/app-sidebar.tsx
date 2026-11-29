@@ -20,7 +20,7 @@ import AppLogo from './app-logo';
 
 export function AppSidebar() {
     const { auth } = usePage().props as {
-        auth: { user: { permissions?: string[]; is_trial_active?: boolean } };
+        auth: { user: { permissions?: string[]; is_trial_active?: boolean; roles?: string[] } };
     };
 
     const canViewWebConfig =
@@ -60,6 +60,16 @@ export function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
+                    {auth.user.roles?.includes('Master') && (
+                        <SidebarMenuItem>
+                            <SidebarMenuButton asChild>
+                                <Link href="/configuracion-web/login-y-apk">
+                                    <Settings className="size-4" />
+                                    <span>Login y APK</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    )}
                     {canViewWebConfig && (
                         <SidebarMenuItem>
                             <SidebarMenuButton asChild>

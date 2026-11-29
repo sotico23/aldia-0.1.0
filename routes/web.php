@@ -382,7 +382,7 @@ Route::prefix('/auth/telegram')->name('telegram.')->middleware('guest')->group(f
     Route::post('/email', [TelegramAuthController::class, 'completeTelegramEmail'])->name('email-store');
 });
 
-Route::group(['prefix' => 'auth/{provider}'], function () {
+Route::group(['prefix' => 'auth/{provider}', 'where' => ['provider' => 'google|facebook']], function () {
     Route::get('/redirect', [SocialiteController::class, 'redirect'])->name('socialite.redirect');
     Route::get('/callback', [SocialiteController::class, 'callback'])->name('socialite.callback');
 });

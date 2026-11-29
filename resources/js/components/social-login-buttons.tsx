@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { usePage } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
 
 const GoogleIcon = () => (
@@ -63,6 +64,7 @@ export function SocialLoginButtons({
     className,
     telegramBotUsername,
 }: SocialLoginButtonsProps) {
+    const { socialLoginProviders } = usePage<{ socialLoginProviders?: { google: boolean; facebook: boolean } }>().props;
     const containerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -130,7 +132,7 @@ export function SocialLoginButtons({
             </div>
 
             <div className="flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-3">
-                <a
+                {socialLoginProviders?.google !== false && <a
                     href="/auth/google/redirect"
                     className={cn(
                         'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-[>svg]:px-3 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
@@ -138,8 +140,8 @@ export function SocialLoginButtons({
                 >
                     <GoogleIcon />
                     Google
-                </a>
-                <a
+                </a>}
+                {socialLoginProviders?.facebook !== false && <a
                     href="/auth/facebook/redirect"
                     className={cn(
                         'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium whitespace-nowrap text-[#1877F2] shadow-xs transition-[color,box-shadow] outline-none hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-[>svg]:px-3 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
@@ -147,7 +149,7 @@ export function SocialLoginButtons({
                 >
                     <FacebookIcon />
                     Facebook
-                </a>
+                </a>}
                 {renderTelegramButton()}
             </div>
         </div>

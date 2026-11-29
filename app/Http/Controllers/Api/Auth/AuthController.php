@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ApiTokenService;
 use App\Services\Auth\ApiAuthService;
 use App\Services\Auth\TwoFactorChallengeService;
+use App\Support\ShopAuthSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -63,12 +64,18 @@ class AuthController extends Controller
 
     public function exchangeShopLogin(Request $request): JsonResponse
     {
+        if (! ShopAuthSettings::mobileAvailable()) {
+            return $this->error('El inicio de sesión social móvil está deshabilitado.', 403);
+        }
         $data = $request->validate([
             'code' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
-            'verifier' => ['required', 'string', 'regex:/\A[A-Za-z0-9_-]{43}\z/'],
+            'verifier' => ['required_without:code_verifier', 'prohibits:code_verifier', 'string', 'regex:/\A[A-Za-z0-9_-]{43}\z/'],
+            'code_verifier' => ['required_without:verifier', 'prohibits:verifier', 'string', 'regex:/\A[A-Za-z0-9._~-]{43,128}\z/'],
         ]);
 
-        $challenge = hash('sha256', $data['verifier']);
+        $challenge = isset($data['code_verifier'])
+            ? rtrim(strtr(base64_encode(hash('sha256', $data['code_verifier'], true)), '+/', '-_'), '=')
+            : hash('sha256', $data['verifier']);
         $key = 'shop-login:'.hash('sha256', $data['code']).':'.$challenge;
         $userId = Cache::lock($key.':lock', 10)->get(fn () => Cache::pull($key));
         $user = $userId ? User::find($userId) : null;

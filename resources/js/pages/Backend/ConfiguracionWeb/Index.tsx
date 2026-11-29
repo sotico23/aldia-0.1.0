@@ -137,12 +137,6 @@ interface WebSetting {
     nav_fundacion_subtitle?: string;
     nav_fundacion_content?: string;
     nav_fundacion_image?: string;
-    google_client_id?: string;
-    google_client_secret?: string;
-    google_redirect_uri?: string;
-    facebook_client_id?: string;
-    facebook_client_secret?: string;
-    facebook_redirect_uri?: string;
     telegram_login_bot_name?: string;
     telegram_login_bot_token?: string;
     telegram_login_redirect_uri?: string;
@@ -203,12 +197,6 @@ interface FormFields {
         fundacion_image: string;
         fundacion_image_file: File | null;
     };
-    google_client_id: string;
-    google_client_secret: string;
-    google_redirect_uri: string;
-    facebook_client_id: string;
-    facebook_client_secret: string;
-    facebook_redirect_uri: string;
     telegram_login_bot_name: string;
     telegram_login_bot_token: string;
     telegram_login_redirect_uri: string;
@@ -593,20 +581,12 @@ export default function Index({
             fundacion_image: settings.nav_fundacion_image || '',
             fundacion_image_file: null as File | null,
         },
-        google_client_id: settings.google_client_id || '',
-        google_client_secret: settings.google_client_secret || '',
-        google_redirect_uri: settings.google_redirect_uri || '',
-        facebook_client_id: settings.facebook_client_id || '',
-        facebook_client_secret: settings.facebook_client_secret || '',
-        facebook_redirect_uri: settings.facebook_redirect_uri || '',
         telegram_login_bot_name: settings.telegram_login_bot_name || '',
         telegram_login_bot_token: settings.telegram_login_bot_token || '',
         telegram_login_redirect_uri: settings.telegram_login_redirect_uri || '',
     });
 
     const [activeSection, setActiveSection] = useState('general');
-    const [testingGoogle, setTestingGoogle] = useState(false);
-    const [testingFacebook, setTestingFacebook] = useState(false);
     const [testingTelegramLogin, setTestingTelegramLogin] = useState(false);
     const [disconnectingTelegramLogin, setDisconnectingTelegramLogin] =
         useState(false);
@@ -646,60 +626,6 @@ export default function Index({
         }
     }, [activeSection, n8nLoaded]);
 
-    const testSocialConnection = async (provider: 'google' | 'facebook') => {
-        const setTesting =
-            provider === 'google' ? setTestingGoogle : setTestingFacebook;
-        setTesting(true);
-
-        const clientId =
-            provider === 'google'
-                ? data.google_client_id
-                : data.facebook_client_id;
-        const clientSecret =
-            provider === 'google'
-                ? data.google_client_secret
-                : data.facebook_client_secret;
-        const redirectUri =
-            provider === 'google'
-                ? data.google_redirect_uri
-                : data.facebook_redirect_uri;
-
-        if (!clientId || !clientSecret || !redirectUri) {
-            toast.error(
-                'Completa todos los campos de ' +
-                    (provider === 'google' ? 'Google' : 'Facebook') +
-                    ' antes de probar.',
-            );
-            setTesting(false);
-            return;
-        }
-
-        try {
-            const response = await axios.post(
-                '/configuracion-web/test-social',
-                {
-                    provider,
-                    client_id: clientId,
-                    client_secret: clientSecret,
-                    redirect_uri: redirectUri,
-                },
-            );
-
-            if (response.data.success) {
-                toast.success(response.data.message);
-            } else {
-                toast.error(response.data.message);
-            }
-        } catch (error: any) {
-            const msg =
-                error.response?.data?.message ||
-                'Error al conectar con ' +
-                    (provider === 'google' ? 'Google' : 'Facebook');
-            toast.error(msg);
-        } finally {
-            setTesting(false);
-        }
-    };
 
     const testTelegramLoginConnection = async () => {
         setTestingTelegramLogin(true);
@@ -2237,178 +2163,11 @@ export default function Index({
                                 <div className="grid gap-6 md:grid-cols-2">
                                     <Card>
                                         <CardHeader>
-                                            <CardTitle className="flex items-center gap-2">
-                                                <span>🔵 Google</span>
-                                            </CardTitle>
+                                            <CardTitle>Google y Facebook</CardTitle>
                                             <CardDescription>
-                                                Credenciales de Google OAuth
-                                                para inicio de sesión con Google
+                                                Los accesos de Google y Facebook se administran en Login y APK con el rol Master.
                                             </CardDescription>
                                         </CardHeader>
-                                        <CardContent className="space-y-4">
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="google_client_id">
-                                                    Google Client ID
-                                                </Label>
-                                                <Input
-                                                    id="google_client_id"
-                                                    value={
-                                                        data.google_client_id
-                                                    }
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            'google_client_id',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="515936358278-xxxxx.apps.googleusercontent.com"
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="google_client_secret">
-                                                    Google Client Secret
-                                                </Label>
-                                                <Input
-                                                    id="google_client_secret"
-                                                    value={
-                                                        data.google_client_secret
-                                                    }
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            'google_client_secret',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="GOCSPX-xxxxx"
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="google_redirect_uri">
-                                                    Google Redirect URI
-                                                </Label>
-                                                <Input
-                                                    id="google_redirect_uri"
-                                                    value={
-                                                        data.google_redirect_uri
-                                                    }
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            'google_redirect_uri',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="http://localhost:8000/auth/google/callback"
-                                                />
-                                            </div>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                onClick={() =>
-                                                    testSocialConnection(
-                                                        'google',
-                                                    )
-                                                }
-                                                disabled={testingGoogle}
-                                                className="w-full gap-2"
-                                            >
-                                                {testingGoogle ? (
-                                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                ) : (
-                                                    <RefreshCw className="h-4 w-4" />
-                                                )}
-                                                {testingGoogle
-                                                    ? 'Probando conexión...'
-                                                    : 'Probar Conexión con Google'}
-                                            </Button>
-                                        </CardContent>
-                                    </Card>
-                                    <Card>
-                                        <CardHeader>
-                                            <CardTitle className="flex items-center gap-2">
-                                                <span>📘 Facebook</span>
-                                            </CardTitle>
-                                            <CardDescription>
-                                                Credenciales de Facebook OAuth
-                                                para inicio de sesión con
-                                                Facebook
-                                            </CardDescription>
-                                        </CardHeader>
-                                        <CardContent className="space-y-4">
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="facebook_client_id">
-                                                    Facebook Client ID
-                                                </Label>
-                                                <Input
-                                                    id="facebook_client_id"
-                                                    value={
-                                                        data.facebook_client_id
-                                                    }
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            'facebook_client_id',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="1320052013408272"
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="facebook_client_secret">
-                                                    Facebook Client Secret
-                                                </Label>
-                                                <Input
-                                                    id="facebook_client_secret"
-                                                    value={
-                                                        data.facebook_client_secret
-                                                    }
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            'facebook_client_secret',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="Ingresa tu Facebook Client Secret"
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="facebook_redirect_uri">
-                                                    Facebook Redirect URI
-                                                </Label>
-                                                <Input
-                                                    id="facebook_redirect_uri"
-                                                    value={
-                                                        data.facebook_redirect_uri
-                                                    }
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            'facebook_redirect_uri',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="http://localhost:8000/auth/facebook/callback"
-                                                />
-                                            </div>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                onClick={() =>
-                                                    testSocialConnection(
-                                                        'facebook',
-                                                    )
-                                                }
-                                                disabled={testingFacebook}
-                                                className="w-full gap-2"
-                                            >
-                                                {testingFacebook ? (
-                                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                ) : (
-                                                    <RefreshCw className="h-4 w-4" />
-                                                )}
-                                                {testingFacebook
-                                                    ? 'Probando conexión...'
-                                                    : 'Probar Conexión con Facebook'}
-                                            </Button>
-                                        </CardContent>
                                     </Card>
                                     <Card>
                                         <CardHeader>

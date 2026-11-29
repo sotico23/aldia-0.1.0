@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\ShopAuthSettings;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
@@ -78,7 +79,12 @@ class ApiTokenService
     ): array {
         $deviceName = $this->normalizeDeviceName($deviceName);
         $abilities = $this->normalizeAbilities($abilities);
-        $expiresAt = $expiresAt ?? $this->defaultExpiration();
+        if ($expiresAt === null && in_array($deviceName, ['aldia_eats', 'RedClienteShop'], true)) {
+            $minutes = (int) ShopAuthSettings::values()['mobile_token_minutes'];
+            $global = (int) config('sanctum.expiration');
+            $expiresAt = CarbonImmutable::now()->addMinutes($global > 0 ? min($global, $minutes) : $minutes);
+        }
+        $expiresAt ??= $this->defaultExpiration();
 
         $newAccessToken = $user->createToken($deviceName, $abilities, $expiresAt);
 
@@ -114,7 +120,7 @@ class ApiTokenService
         // refresh tardio) recibe una ventana nueva.
         $expiresAt = $current->expires_at !== null && $current->expires_at->isFuture()
             ? $current->expires_at
-            : $this->defaultExpiration();
+            : null;
 
         $new = $this->issue($user, $current->name, $abilities, $expiresAt);
 

@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\Pedido;
 use App\Models\WebSetting;
 use App\Scopes\OwnerScope;
+use App\Support\ShopAuthSettings;
 use App\Support\SystemSettings;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -82,6 +83,10 @@ class HandleInertiaRequests extends Middleware
                 ],
             ],
             'web_settings' => $webSettings,
+            'socialLoginProviders' => fn () => [
+                'google' => ShopAuthSettings::enabled('google') && ShopAuthSettings::configured('google'),
+                'facebook' => ShopAuthSettings::enabled('facebook') && ShopAuthSettings::configured('facebook'),
+            ],
             'auth' => ['user' => $authData],
             'country_settings' => $countrySettings,
             'flash' => [

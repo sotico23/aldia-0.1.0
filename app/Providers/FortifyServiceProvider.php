@@ -7,6 +7,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Responses\LoginResponse;
 use App\Models\Country;
 use App\Models\WebSetting;
+use App\Support\ShopAuthSettings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -67,7 +68,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Inertia::render('auth/login', [
                 'canResetPassword' => Features::enabled(Features::resetPasswords()),
-                'canRegister' => Features::enabled(Features::registration()),
+                'canRegister' => Features::enabled(Features::registration()) && ShopAuthSettings::values()['registration_open'],
                 'status' => $request->session()->get('status'),
                 'telegramBotUsername' => $telegramBotUsername,
             ]);
@@ -86,15 +87,19 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/register', [
-            'countries' => Country::getActive()->map(fn (Country $c) => [
-                'code' => $c->code,
-                'name' => $c->name,
-                'currency_code' => $c->currency_code,
-                'currency_symbol' => $c->currency_symbol,
-                'phone_code' => $c->phone_code,
-            ])->values(),
-        ]));
+        Fortify::registerView(function () {
+            abort_unless(ShopAuthSettings::values()['registration_open'], 403);
+
+            return Inertia::render('auth/register', [
+                'countries' => Country::getActive()->map(fn (Country $c) => [
+                    'code' => $c->code,
+                    'name' => $c->name,
+                    'currency_code' => $c->currency_code,
+                    'currency_symbol' => $c->currency_symbol,
+                    'phone_code' => $c->phone_code,
+                ])->values(),
+            ]);
+        });
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 

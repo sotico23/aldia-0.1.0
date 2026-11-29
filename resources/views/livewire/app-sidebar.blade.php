@@ -22,6 +22,9 @@
     @auth
         <footer class="border-t border-sidebar-border p-2">
             <x-sidebar-menu-item :item="['title' => 'Mi Información', 'href' => route('mi-informacion.show'), 'icon' => 'User']" />
+            @role('Master')
+                <x-sidebar-menu-item :item="['title' => 'Login y APK', 'href' => route('configuracion-web.shop-auth.index'), 'icon' => 'Settings']" />
+            @endrole
             @if ($canConfigureWeb)
                 <x-sidebar-menu-item :item="['title' => 'Configuración Web', 'href' => url('/configuracion-web'), 'icon' => 'Settings']" />
             @endif

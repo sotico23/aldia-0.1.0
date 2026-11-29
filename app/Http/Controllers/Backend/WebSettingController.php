@@ -184,7 +184,7 @@ class WebSettingController extends Controller implements HasMiddleware
         $countries = Country::all();
 
         return Inertia::render('Backend/ConfiguracionWeb/Index', array_merge([
-            'settings' => $settings,
+            'settings' => $settings->makeHidden(['google_client_secret', 'facebook_client_secret']),
             'logs' => $parsedLogs,
             'onlineUsers' => $onlineUsers,
             'templates' => $allTemplates,
@@ -214,12 +214,6 @@ class WebSettingController extends Controller implements HasMiddleware
             'currency' => 'required|string|max:10',
             'currency_symbol' => 'required|string|max:5',
             'maintenance_mode' => 'boolean',
-            'google_client_id' => 'nullable|string|max:255',
-            'google_client_secret' => 'nullable|string',
-            'google_redirect_uri' => 'nullable|string|max:255',
-            'facebook_client_id' => 'nullable|string|max:255',
-            'facebook_client_secret' => 'nullable|string',
-            'facebook_redirect_uri' => 'nullable|string|max:255',
             'telegram_login_bot_name' => 'nullable|string|max:255|required_with:telegram_login_bot_token,telegram_login_redirect_uri',
             'telegram_login_bot_token' => 'nullable|string|required_with:telegram_login_bot_name,telegram_login_redirect_uri',
             'telegram_login_redirect_uri' => 'nullable|string|max:255|required_with:telegram_login_bot_name,telegram_login_bot_token',

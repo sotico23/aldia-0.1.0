@@ -255,11 +255,11 @@ test('telegram callback completes registration with a valid email', function () 
     expect($user)->not->toBeNull();
     expect($user->email)->toBe('telegram@example.com');
     expect($user->telegram_username)->toBe('telegramuser');
-    expect($user->email_verified_at)->not->toBeNull();
+    expect($user->email_verified_at)->toBeNull();
     expect(Hash::check('', $user->password))->toBeFalse();
 });
 
-test('telegram email completion links the telegram id to an existing account', function () {
+test('telegram email completion cannot attach an unverified email to an existing account', function () {
     $user = User::factory()->create(['email' => 'existing@example.com']);
 
     $query = telegramSignedQuery([
@@ -272,11 +272,11 @@ test('telegram email completion links the telegram id to an existing account', f
     $this->get('/auth/telegram/callback?'.http_build_query($query));
 
     $this->post('/auth/telegram/email', ['email' => 'existing@example.com'])
-        ->assertRedirect(route('dashboard'));
+        ->assertSessionHasErrors('email');
 
     expect(User::count())->toBe(1);
-    expect($user->fresh()->telegram_id)->toBe('987654321');
-    expect($user->fresh()->telegram_username)->toBe('telegramuser');
+    expect($user->fresh()->telegram_id)->toBeNull();
+    expect($user->fresh()->telegram_username)->toBeNull();
 });
 
 test('telegram email form requires a pending telegram session', function () {

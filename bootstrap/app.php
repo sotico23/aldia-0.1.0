@@ -16,6 +16,7 @@ use App\Http\Middleware\EnsureCanDeleteUsers;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HandleRegionalSettings;
 use App\Http\Middleware\MarkApiRequest;
+use App\Http\Middleware\OmitShopOAuthSessionCookie;
 use App\Http\Middleware\RedirectIfClient;
 use App\Http\Middleware\RedirectIfProveedor;
 use App\Http\Middleware\SecurityHeaders;
@@ -51,6 +52,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ],
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(prepend: [OmitShopOAuthSessionCookie::class]);
+
         $middleware->encryptCookies(except: ['sidebar_state']);
 
         $middleware->validateCsrfTokens(except: [
@@ -115,6 +118,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['google_client_secret', 'facebook_client_secret']);
         // Rutas con contrato JSON propio (Bot API + API de agente + Auth API).
         $jsonApiRoutes = [
             'api/v1/bot/*',

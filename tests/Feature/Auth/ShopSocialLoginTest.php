@@ -1,36 +1,103 @@
 <?php
 
 use App\Models\User;
+use App\Support\ShopAuthSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\FacebookProvider;
+use Laravel\Socialite\Two\GoogleProvider;
 
 uses(RefreshDatabase::class);
 
-test('Shop social login binds the browser callback to a single exchange in the app', function () {
+test('mobile OAuth returns through the APK without a web session', function (string $name, string $driver) {
     $user = User::factory()->create();
-    $verifier = str_repeat('a', 43);
-    $challenge = hash('sha256', $verifier);
-    $provider = Mockery::mock(SocialiteUser::class);
-    $provider->shouldReceive('getEmail')->andReturn($user->email);
-    $provider->shouldReceive('getName')->andReturn($user->name);
-    $provider->shouldReceive('getNickName')->andReturn(null);
-    $provider->shouldReceive('getAvatar')->andReturn(null);
-    Socialite::shouldReceive('driver->redirect')->once()->andReturn(redirect()->away('https://example.com/oauth'));
-    Socialite::shouldReceive('driver->user')->once()->andReturn($provider);
+    ShopAuthSettings::save(['mobile_token_minutes' => 30], $user->id);
+    config(["services.{$name}" => [
+        'client_id' => 'testing-client',
+        'client_secret' => 'testing-secret',
+        'redirect' => url("/auth/{$name}/callback"),
+    ]]);
 
-    $this->get('/shop/auth/google?challenge='.$challenge)->assertRedirect('https://example.com/oauth');
-    $response = $this->get('/auth/google/callback')->assertRedirect();
-    $callback = parse_url($response->headers->get('Location'));
-    expect($callback['scheme'])->toBe('cl.redcliente.shop');
-    expect($callback['host'])->toBe('auth');
-    parse_str($callback['query'], $query);
-    expect($query['state'])->toBe($challenge);
+    $verifier = str_repeat('a', 43);
+    $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+    $mobileState = str_repeat('b', 43);
+    $start = $this->get('/shop/auth/'.$name.'?'.http_build_query([
+        'code_challenge' => $challenge,
+        'code_challenge_method' => 'S256',
+        'state' => $mobileState,
+    ]))->assertRedirect()->assertCookieMissing(config('session.cookie'));
+
+    parse_str(parse_url($start->headers->get('Location'), PHP_URL_QUERY), $oauth);
+    expect($oauth['state'])->toStartWith('mobile_shop_')->not->toBe($mobileState);
+    expect($oauth['redirect_uri'])->toBe(url("/auth/{$name}/callback"));
+    $this->flushSession();
+
+    $otherProvider = $name === 'google' ? 'facebook' : 'google';
+    $this->get("/auth/{$otherProvider}/callback?state=".$oauth['state'])->assertStatus(400);
+
+    $identity = Mockery::mock(SocialiteUser::class);
+    $identity->shouldReceive('getEmail')->andReturn($user->email);
+    $identity->shouldReceive('getName')->andReturn($user->name);
+    $identity->shouldReceive('getNickName')->andReturn(null);
+    $identity->shouldReceive('getAvatar')->andReturn(null);
+    $mock = Mockery::mock($driver);
+    $mock->shouldReceive('stateless')->once()->andReturnSelf();
+    $mock->shouldReceive('user')->once()->andReturn($identity);
+    Socialite::shouldReceive('buildProvider')->with($driver, Mockery::type('array'))->once()->andReturn($mock);
+
+    $callback = "/auth/{$name}/callback?state=".$oauth['state'].'&code=provider-code';
+    $response = $this->get($callback)->assertRedirect()->assertCookieMissing(config('session.cookie'));
+    $this->assertGuest();
+    $this->get($callback)->assertStatus(400);
+    $location = parse_url($response->headers->get('Location'));
+    expect($location['scheme'])->toBe('cl.redcliente.shop');
+    expect($location['host'])->toBe('auth');
+    parse_str($location['query'], $query);
+    expect($query['state'])->toBe($mobileState);
 
     $endpoint = '/api/v1/auth/shop/exchange';
-    $credentials = ['code' => $query['code'], 'verifier' => $verifier];
-    $this->postJson($endpoint, array_replace($credentials, ['verifier' => str_repeat('b', 43)]))
-        ->assertUnauthorized();
-    $this->postJson($endpoint, $credentials)->assertOk()->assertJsonPath('data.user.id', $user->id);
-    $this->postJson($endpoint, $credentials)->assertUnauthorized();
+    $input = ['code' => $query['code'], 'code_verifier' => $verifier];
+    $this->postJson($endpoint, array_replace($input, ['code_verifier' => str_repeat('c', 43)]))->assertUnauthorized();
+    $token = $this->postJson($endpoint, $input)->assertOk()->assertJsonPath('data.user.id', $user->id);
+    expect(now()->diffInMinutes(Carbon::parse($token->json('data.expires_at'))))->toBeGreaterThan(29)->toBeLessThanOrEqual(30);
+    $this->postJson($endpoint, $input)->assertUnauthorized();
+})->with([
+    'google' => ['google', GoogleProvider::class],
+    'facebook' => ['facebook', FacebookProvider::class],
+]);
+
+test('mobile start ignores a callback supplied by the client', function () {
+    config(['services.google' => [
+        'client_id' => 'testing-client', 'client_secret' => 'testing-secret', 'redirect' => url('/auth/google/callback'),
+    ]]);
+    $challenge = rtrim(strtr(base64_encode(hash('sha256', str_repeat('a', 43), true)), '+/', '-_'), '=');
+    $start = $this->get('/shop/auth/google?'.http_build_query([
+        'code_challenge' => $challenge,
+        'code_challenge_method' => 'S256',
+        'state' => str_repeat('b', 43),
+        'callback' => 'https://evil.example/auth',
+        'redirect_uri' => 'https://evil.example/auth',
+    ]))->assertRedirect();
+    parse_str(parse_url($start->headers->get('Location'), PHP_URL_QUERY), $oauth);
+
+    $this->get('/auth/google/callback?error=access_denied&state='.$oauth['state'])
+        ->assertRedirect()
+        ->assertCookieMissing(config('session.cookie'))
+        ->assertHeader('Location', 'cl.redcliente.shop://auth?error=provider_failed&state='.str_repeat('b', 43));
+});
+
+test('a cancellation returns to older APKs and consumes OAuth state', function () {
+    config(['services.google' => [
+        'client_id' => 'testing-client', 'client_secret' => 'testing-secret', 'redirect' => url('/auth/google/callback'),
+    ]]);
+    $challenge = hash('sha256', str_repeat('a', 43));
+    $start = $this->get('/shop/auth/google?challenge='.$challenge)->assertRedirect();
+    parse_str(parse_url($start->headers->get('Location'), PHP_URL_QUERY), $oauth);
+    $callback = '/auth/google/callback?error=access_denied&state='.$oauth['state'];
+    $this->get($callback)->assertRedirect('cl.redcliente.shop://auth?error=provider_failed&state='.$challenge)
+        ->assertCookieMissing(config('session.cookie'));
+    $this->get($callback)->assertStatus(400);
+    $this->assertGuest();
 });

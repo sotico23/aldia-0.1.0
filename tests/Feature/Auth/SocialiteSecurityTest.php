@@ -23,6 +23,7 @@ test('Socialite callback does not send temp password notification', function () 
     $response = $this->get('/auth/google/callback');
 
     $response->assertRedirect(route('dashboard'));
+    $this->assertAuthenticated();
 
     $user = User::where('email', 'social@example.com')->first();
     expect($user)->not->toBeNull();
@@ -49,6 +50,7 @@ test('Socialite existing user without password gets random hash not sent via ema
     $response = $this->get('/auth/google/callback');
 
     $response->assertRedirect(route('dashboard'));
+    $this->assertAuthenticated();
 
     $user->refresh();
     expect($user->password)->not->toBeNull();
@@ -71,6 +73,7 @@ test('Socialite new user created with random password hash, no notification', fu
     $response = $this->get('/auth/google/callback');
 
     $response->assertRedirect(route('dashboard'));
+    $this->assertAuthenticated();
 
     $user = User::where('email', 'newuser@example.com')->first();
     expect($user)->not->toBeNull();

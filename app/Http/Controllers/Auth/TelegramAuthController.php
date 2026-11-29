@@ -6,10 +6,10 @@ use App\Exceptions\TelegramAuthException;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\TelegramAuthService;
+use App\Support\ShopAuthSettings;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -72,19 +72,17 @@ class TelegramAuthController extends Controller
         $existing = User::where('telegram_id', $payload['id'])->first();
 
         if ($existing) {
-            Auth::login($existing);
+            return app(ShopSocialLoginController::class)->finish(request(), 'telegram', $existing);
+        }
 
-            return app(ShopSocialLoginController::class)->complete(request(), 'telegram')
-                ?? redirect()->intended(route('dashboard'));
+        if (! ShopAuthSettings::values()['registration_open']) {
+            return redirect()->route('login')->with('error', 'El registro de nuevas cuentas está cerrado.');
         }
 
         if ($payload['email']) {
             $user = $this->findOrCreateUserWithEmail($payload);
 
-            Auth::login($user);
-
-            return app(ShopSocialLoginController::class)->complete(request(), 'telegram')
-                ?? redirect()->intended(route('dashboard'));
+            return app(ShopSocialLoginController::class)->finish(request(), 'telegram', $user);
         }
 
         session()->put('telegram_pending', [
@@ -155,6 +153,8 @@ class TelegramAuthController extends Controller
                 ->with('error', 'Tu sesión de Telegram expiró. Vuelve a intentarlo.');
         }
 
+        abort_unless(ShopAuthSettings::values()['registration_open'], 403);
+
         $validated = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
         ]);
@@ -162,30 +162,23 @@ class TelegramAuthController extends Controller
         $user = User::where('email', $validated['email'])->first();
 
         if ($user) {
-            $user->update([
-                'telegram_id' => $pending['id'],
-                'telegram_username' => $pending['username'],
-            ]);
-        } else {
-            $user = User::create([
-                'name' => $pending['name'] ?? 'Usuario',
-                'email' => $validated['email'],
-                'password' => Hash::make(Str::random(32)),
-                'profile_photo_path' => $pending['avatar'] ?? null,
-                'telegram_id' => $pending['id'],
-                'telegram_username' => $pending['username'],
-                'creator_id' => null,
-                'email_verified_at' => now(),
-            ]);
-
-            event(new Registered($user));
+            return back()->withErrors(['email' => 'Inicia sesión con esa cuenta antes de vincular Telegram.']);
         }
+
+        $user = User::create([
+            'name' => $pending['name'] ?? 'Usuario',
+            'email' => $validated['email'],
+            'password' => Hash::make(Str::random(32)),
+            'profile_photo_path' => $pending['avatar'] ?? null,
+            'telegram_id' => $pending['id'],
+            'telegram_username' => $pending['username'],
+            'creator_id' => null,
+        ]);
+
+        event(new Registered($user));
 
         session()->forget('telegram_pending');
 
-        Auth::login($user);
-
-        return app(ShopSocialLoginController::class)->complete(request(), 'telegram')
-                ?? redirect()->intended(route('dashboard'));
+        return app(ShopSocialLoginController::class)->finish(request(), 'telegram', $user);
     }
 }

@@ -41,6 +41,7 @@ use App\Observers\PedidoPushObserver;
 use App\Observers\WalletSaleObserver;
 use App\Policies\PedidoRecibidoPolicy;
 use App\Support\AgentContext;
+use App\Support\ShopAuthSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -99,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Override OAuth config from database settings (if available)
         $this->overrideOAuthConfig();
+        ShopAuthSettings::applyOAuth();
 
         // Register the Telegram login provider (community Socialite provider)
         Event::listen(SocialiteWasCalled::class, function (SocialiteWasCalled $event) {
