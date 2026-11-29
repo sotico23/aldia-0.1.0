@@ -27,6 +27,7 @@ use App\Http\Controllers\Backend\PlatformPaymentConfigController;
 use App\Http\Controllers\Backend\ProductoController;
 use App\Http\Controllers\Backend\PublicacionController;
 use App\Http\Controllers\Backend\SiiController;
+use App\Http\Controllers\Backend\SubscriptionCheckoutController;
 use App\Http\Controllers\Backend\SystemIntegrationController;
 use App\Http\Controllers\Backend\TareaController;
 use App\Http\Controllers\Backend\TelegramCallbackController;
@@ -228,6 +229,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('planes', [PlanController::class, 'index'])->name('planes.index');
     Route::post('planes/suscribirse', [PlanController::class, 'suscribirse'])->name('planes.subscribe');
+    Route::post('planes/pago', [SubscriptionCheckoutController::class, 'start'])->middleware('throttle:10,1')->name('planes.payment.start');
+    Route::get('planes/pago/{reference}/webpay', [SubscriptionCheckoutController::class, 'webpayRedirect'])->middleware('throttle:30,1')->name('planes.payment.webpay');
+    Route::get('planes/pago/{reference}/cancelar', [SubscriptionCheckoutController::class, 'cancel'])->middleware('throttle:30,1')->name('planes.payment.cancel');
+    Route::match(['get', 'post'], 'planes/pago/{reference}/retorno', [SubscriptionCheckoutController::class, 'return'])->middleware('throttle:30,1')->name('planes.payment.return');
 
     Route::get('tareas', [TareaController::class, 'index'])->name('tareas.index')->middleware('permission:general.tareas.create|general.tareas.edit|general.tareas.delete');
     Route::post('tareas', [TareaController::class, 'store'])->name('tareas.store')->middleware('permission:general.tareas.create');

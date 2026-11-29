@@ -146,18 +146,32 @@ class MercadoPagoController extends Controller
         }
 
         // Verify payment status with MercadoPago API before confirming
-        $paymentId = $request->query('payment_id') ?? $pedido->payment_id;
-        if ($paymentId) {
+        $paymentId = $request->query('payment_id');
+        try {
+            if (! is_string($paymentId) || $paymentId === '') {
+                return $this->redirectWithError($pedido, 'No se recibió un identificador de pago válido.');
+            }
             $payment = $this->fetchPaymentDetails($paymentId, $pedido->owner_id ?? $pedido->user_id);
-            if ($payment && ($payment['status'] ?? '') !== 'approved') {
+            $currency = $pedido->currency ?? $this->resolveCurrencyForPedido($pedido);
+            if (! $payment
+                || ($payment['status'] ?? null) !== 'approved'
+                || (string) ($payment['id'] ?? '') !== $paymentId
+                || (string) ($payment['external_reference'] ?? '') !== (string) $pedido->numero_pedido
+                || ($payment['currency_id'] ?? null) !== $currency
+                || ! is_numeric($payment['transaction_amount'] ?? null)
+                || round((float) $payment['transaction_amount'], 2) !== round((float) $pedido->total, 2)) {
                 Log::warning('MercadoPago success: payment not approved per API', [
                     'pedido_id' => $pedido->id,
                     'payment_id' => $paymentId,
                     'api_status' => $payment['status'] ?? 'unknown',
                 ]);
 
-                return $this->redirectWithError($pedido, 'El pago no fue aprobado por MercadoPago.');
+                return $this->redirectWithError($pedido, 'No se pudo verificar el pago con MercadoPago.');
             }
+        } catch (\Throwable $e) {
+            Log::warning('MercadoPago success: payment verification failed', ['pedido_id' => $pedido->id, 'error' => $e->getMessage()]);
+
+            return $this->redirectWithError($pedido, 'No se pudo verificar el pago con MercadoPago.');
         }
 
         try {
@@ -294,7 +308,7 @@ class MercadoPagoController extends Controller
         }
         $credentials = $this->getCredentials($ownerId);
 
-        $response = Http::withToken($credentials['access_token'])
+        $response = Http::timeout(15)->connectTimeout(5)->withToken($credentials['access_token'])
             ->get("https://api.mercadopago.com/v1/payments/{$paymentId}");
 
         if ($response->failed()) {

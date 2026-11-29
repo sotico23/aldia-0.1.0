@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\PaymentConfig;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\SubscriptionPaymentAttempt;
 use App\Models\User;
 use App\Models\WebSetting;
 use App\Scopes\BusinessScope;
 use App\Scopes\OwnerScope;
+use App\Services\PaymentGatewayResolver;
+use App\Services\SubscriptionPaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,12 +23,26 @@ use Inertia\Response as InertiaResponse;
 
 class PlanController extends Controller
 {
-    public function index(): InertiaResponse
+    public function index(SubscriptionPaymentService $payments, PaymentGatewayResolver $resolver): InertiaResponse
     {
         $settings = WebSetting::getSettings();
+        $currency = $settings->default_currency ?? 'CLP';
+        $master = User::withoutGlobalScope(OwnerScope::class)->role('Master')->first();
+        $masterConfig = $master ? PaymentConfig::withoutGlobalScope(OwnerScope::class)->where('owner_id', $master->id)->first() : null;
+        $states = $resolver->states($masterConfig);
+        $allowedGateways = array_values(array_filter(
+            ['paypal', 'mercadopago', 'webpay'],
+            fn (string $gateway): bool => ($states[$gateway]['available'] ?? false)
+                && ($masterConfig?->platform_gateways === null || in_array($gateway, $masterConfig->platform_gateways, true))
+        ));
+        $defaultGateway = $masterConfig?->platform_default_gateway && in_array($masterConfig->platform_default_gateway, $allowedGateways, true)
+            ? $masterConfig->platform_default_gateway
+            : ($allowedGateways[0] ?? null);
+        $trialActive = Subscription::withoutGlobalScope(BusinessScope::class)->where('business_id', auth()->user()->getOwnerId())
+            ->where('status', 'trial')->where('trial_ends_at', '>', now())->exists();
 
         return Inertia::render('Backend/Planes/Index', [
-            'planes' => $this->planesDeConfiguracion($settings),
+            'planes' => array_map(fn (array $plan): array => [...$plan, 'payment_fingerprint' => $payments->fingerprint($plan, $currency)], $this->planesDeConfiguracion($settings)),
             'config' => [
                 'subscriptions_active' => (bool) ($settings->subscriptions_active ?? false),
                 'default_currency' => $settings->default_currency ?? 'CLP',
@@ -33,8 +50,13 @@ class PlanController extends Controller
                 'grace_days' => (int) ($settings->grace_days ?? 0),
                 'auto_renewal' => (bool) ($settings->auto_renewal ?? false),
             ],
-            'gateway' => $this->resolveGateway(),
+            'gateway' => $defaultGateway ?? $this->resolveGateway(),
             'trial_used' => $this->trialUsed(auth()->user()->getOwnerId()),
+            'trial_active' => $trialActive,
+            'payment_gateways' => $allowedGateways,
+            'default_payment_gateway' => $defaultGateway,
+            'pending_payment' => SubscriptionPaymentAttempt::where('business_id', auth()->user()->getOwnerId())
+                ->where('status', 'pending')->latest()->value('reference'),
         ]);
     }
 

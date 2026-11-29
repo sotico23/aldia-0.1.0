@@ -9,6 +9,7 @@ import {
     Loader2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { start } from '@/actions/App/Http/Controllers/Backend/SubscriptionCheckoutController';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,14 @@ interface Plan {
     descripcion: string;
     popular: boolean;
     caracteristicas: string[];
+    payment_fingerprint: string;
 }
+
+const gatewayLabels: Record<string, string> = {
+    paypal: 'PayPal',
+    mercadopago: 'Mercado Pago',
+    webpay: 'Webpay',
+};
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/dashboard' },
@@ -35,13 +43,24 @@ export default function PlanesIndex({
     config,
     gateway,
     trial_used,
+    trial_active,
+    payment_gateways,
+    default_payment_gateway,
+    pending_payment,
 }: {
     planes: Plan[];
     config: { subscriptions_active: boolean; default_currency: string };
     gateway: string;
     trial_used: boolean;
+    trial_active: boolean;
+    payment_gateways: string[];
+    default_payment_gateway?: string | null;
+    pending_payment?: string | null;
 }) {
     const [suscribiendo, setSuscribiendo] = useState<number | null>(null);
+    const [selectedGateway, setSelectedGateway] = useState<string>(
+        default_payment_gateway ?? payment_gateways[0] ?? '',
+    );
 
     const suscribirse = (index: number, nombre: string) => {
         setSuscribiendo(index);
@@ -60,6 +79,31 @@ export default function PlanesIndex({
                         errores.plan || 'No se pudo completar la suscripción.',
                     );
                 },
+                onFinish: () => setSuscribiendo(null),
+            },
+        );
+    };
+
+    const pagar = (index: number, plan: Plan) => {
+        if (!selectedGateway) {
+            toast.error('No hay una pasarela de pago disponible.');
+            return;
+        }
+        setSuscribiendo(index);
+        router.post(
+            start.url(),
+            {
+                plan: index,
+                fingerprint: plan.payment_fingerprint,
+                gateway: selectedGateway,
+            },
+            {
+                onError: (errors) =>
+                    toast.error(
+                        errors.plan ||
+                            errors.gateway ||
+                            'No se pudo iniciar el pago.',
+                    ),
                 onFinish: () => setSuscribiendo(null),
             },
         );
@@ -118,11 +162,58 @@ export default function PlanesIndex({
                             </h1>
                             <p className="mt-1 text-xs text-muted-foreground">
                                 {config.subscriptions_active
-                                    ? `Suscripciones activas · Pasarela: ${gateway} · Moneda: ${config.default_currency}`
+                                    ? `Suscripciones activas · Pasarela: ${gatewayLabels[gateway] ?? gateway} · Moneda: ${config.default_currency}`
                                     : 'Las suscripciones están desactivadas en Configuración de Pagos Globales.'}
                             </p>
                         </div>
                     </div>
+
+                    {trial_used && !trial_active && payment_gateways.length > 1 && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
+                            <span className="text-sm font-medium">
+                                Método de pago:
+                            </span>
+                            <div className="flex flex-wrap gap-2">
+                                {payment_gateways.map((gw) => (
+                                    <Button
+                                        key={gw}
+                                        type="button"
+                                        size="sm"
+                                        variant={
+                                            selectedGateway === gw
+                                                ? 'default'
+                                                : 'outline'
+                                        }
+                                        onClick={() => setSelectedGateway(gw)}
+                                    >
+                                        {gatewayLabels[gw] ?? gw}
+                                    </Button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {pending_payment && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                            <span>
+                                Tienes un intento de pago pendiente. Si cerraste
+                                la ventana antes de completar el pago, puedes
+                                cancelarlo para intentar nuevamente.
+                            </span>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    router.get(
+                                        `/planes/pago/${pending_payment}/cancelar`,
+                                    )
+                                }
+                            >
+                                Cancelar intento pendiente
+                            </Button>
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                         <Card className="border-emerald-200 bg-emerald-50/50">
@@ -229,11 +320,20 @@ export default function PlanesIndex({
                                             className={`w-full ${styles.button}`}
                                             disabled={
                                                 !config.subscriptions_active ||
-                                                trial_used ||
+                                                (trial_used &&
+                                                    (trial_active ||
+                                                        payment_gateways.length ===
+                                                            0 ||
+                                                        !selectedGateway)) ||
                                                 suscribiendo !== null
                                             }
                                             onClick={() =>
-                                                suscribirse(index, plan.nombre)
+                                                trial_used
+                                                    ? pagar(index, plan)
+                                                    : suscribirse(
+                                                          index,
+                                                          plan.nombre,
+                                                      )
                                             }
                                         >
                                             {suscribiendo === index ? (
@@ -243,7 +343,12 @@ export default function PlanesIndex({
                                             )}
                                             {suscribiendo === index
                                                 ? 'Procesando...'
-                                                : 'Suscribirse'}
+                                                : trial_used
+                                                  ? payment_gateways.length ===
+                                                    0
+                                                      ? 'Sin pasarela disponible'
+                                                      : `Pagar con ${gatewayLabels[selectedGateway] ?? selectedGateway}`
+                                                  : 'Iniciar prueba gratuita'}
                                         </Button>
                                     )}
                                 </div>

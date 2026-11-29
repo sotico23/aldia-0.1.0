@@ -62,6 +62,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // El widget de Telegram Login envía su payload firmado (HMAC) por
             // POST al callback; la firma reemplaza la protección CSRF.
             'auth/telegram/callback',
+            // Transbank Webpay Plus retorna vía POST sin token CSRF; el retorno
+            // valida sesión autenticada, pertenencia y commit con Transbank.
+            'planes/pago/*/retorno',
         ]);
 
         $middleware->alias([

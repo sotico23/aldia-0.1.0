@@ -294,6 +294,36 @@ test('MercadoPago success verifies payment with API before confirming', function
     $response->assertSessionHas('error');
 });
 
+test('MercadoPago never confirms an unverifiable or mismatched payment', function (array $response, int $status) {
+    PaymentConfig::create([
+        'owner_id' => $this->vendor->id,
+        'mercadopago_public_key' => 'test-public',
+        'mercadopago_access_token' => 'test-access',
+        'mercadopago_mode' => 'sandbox',
+        'mercadopago_active' => true,
+    ]);
+    $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->create([
+        'owner_id' => $this->vendor->id, 'user_id' => $this->vendor->id,
+        'public_profile_id' => $this->publicProfile->id, 'cliente_id' => $this->buyer->id,
+        'numero_pedido' => 'PED-VERIFY-SAFE', 'estado' => 'pendiente',
+        'nombre_cliente' => 'Test', 'total' => 20000, 'subtotal' => 16807,
+        'impuesto' => 3193, 'currency' => 'CLP', 'metodo_pago' => 'mercadopago',
+        'payment_status' => 'created',
+    ]);
+    Http::fake(['api.mercadopago.com/v1/payments/*' => Http::response($response, $status)]);
+
+    $this->actingAs($this->buyer)->get(route('mercadopago.success', [
+        'pedidoId' => $pedido->id, 'payment_id' => '123', 'status' => 'approved',
+    ]))->assertSessionHas('error');
+
+    expect($pedido->fresh()->payment_status->value)->toBe('created');
+})->with([
+    'API unavailable' => [[], 503],
+    'wrong reference' => [['id' => 123, 'status' => 'approved', 'external_reference' => 'OTHER', 'currency_id' => 'CLP', 'transaction_amount' => 20000], 200],
+    'wrong amount' => [['id' => 123, 'status' => 'approved', 'external_reference' => 'PED-VERIFY-SAFE', 'currency_id' => 'CLP', 'transaction_amount' => 100], 200],
+    'wrong currency' => [['id' => 123, 'status' => 'approved', 'external_reference' => 'PED-VERIFY-SAFE', 'currency_id' => 'USD', 'transaction_amount' => 20000], 200],
+]);
+
 test('PayPal cancel verifies with API before marking cancelled', function () {
     PaymentConfig::create([
         'owner_id' => $this->vendor->id,

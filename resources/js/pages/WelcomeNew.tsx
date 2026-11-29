@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { PublicHeader } from '@/components/public-header';
 import { useCountry } from '@/hooks/use-country';
 
@@ -104,6 +104,7 @@ export default function WelcomeNew({
     cta,
     nav,
 }: WelcomeProps) {
+    const { auth } = usePage<{ auth?: { user?: unknown } }>().props;
     const { currency } = useCountry();
     const appName = web_settings?.app_name || 'GrowERP';
     const appLogo = web_settings?.app_logo || null;
@@ -379,15 +380,24 @@ export default function WelcomeNew({
                                             ),
                                         )}
                                     </ul>
-                                    <button
-                                        className={`w-full rounded-xl ${styles.boton} py-3 font-bold text-white transition-all hover:shadow-lg`}
+                                    <Link
+                                        href={
+                                            auth?.user
+                                                ? plan.nombre === 'Corporativo'
+                                                    ? '/mensajes'
+                                                    : '/planes'
+                                                : canRegister
+                                                  ? '/register'
+                                                  : '/login'
+                                        }
+                                        className={`block w-full rounded-xl text-center ${styles.boton} py-3 font-bold text-white transition-all hover:shadow-lg`}
                                     >
                                         {plan.nombre === 'Corporativo'
                                             ? 'Contactar ventas'
                                             : plan.nombre === 'Gratuito'
                                               ? 'Comenzar gratis'
                                               : 'Suscribirse'}
-                                    </button>
+                                    </Link>
                                 </div>
                             );
                         })}

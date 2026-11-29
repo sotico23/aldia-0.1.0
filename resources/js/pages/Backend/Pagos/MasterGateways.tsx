@@ -77,8 +77,8 @@ export default function MasterGateways({
                         <CardTitle>Métodos disponibles</CardTitle>
                         <CardDescription>
                             Selecciona uno o varios métodos activos y el
-                            predeterminado. La conexión de esta selección con
-                            los cobros de planes sigue pendiente.
+                            predeterminado para los cobros de suscripciones y
+                            planes.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
