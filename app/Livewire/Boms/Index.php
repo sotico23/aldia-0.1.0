@@ -32,6 +32,28 @@ class Index extends Component
 
     private const COLORES = ['#8b5cf6', '#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#14b8a6', '#ec4899', '#6366f1'];
 
+    /** Unidades canónicas por familia (gramo, ml, cm y unidad suelta). */
+    private const FACTORES = [
+        'gr' => ['familia' => 'peso', 'factor' => 1],
+        'kg' => ['familia' => 'peso', 'factor' => 1000],
+        'ml' => ['familia' => 'volumen', 'factor' => 1],
+        'litro' => ['familia' => 'volumen', 'factor' => 1000],
+        'cm' => ['familia' => 'longitud', 'factor' => 1],
+        'm' => ['familia' => 'longitud', 'factor' => 100],
+        'm²' => ['familia' => 'area', 'factor' => 1],
+        'unid' => ['familia' => 'unidad', 'factor' => 1],
+        'pieza' => ['familia' => 'unidad', 'factor' => 1],
+        'porción' => ['familia' => 'unidad', 'factor' => 1],
+        'paq' => ['familia' => 'unidad', 'factor' => 1],
+        'docena' => ['familia' => 'unidad', 'factor' => 12],
+        'caja' => ['familia' => 'unidad', 'factor' => 12],
+    ];
+
+    public function factores(): array
+    {
+        return self::FACTORES;
+    }
+
     public string $busqueda = '';
 
     public string $activo = '';
@@ -142,8 +164,11 @@ class Index extends Component
         $this->form['materiales'][] = [
             'producto_id' => null,
             'nombre' => '',
+            'base_cantidad' => 1,
+            'base_unidad' => 'kg',
+            'base_costo' => 0,
             'cantidad' => 1,
-            'unidad' => 'unid',
+            'unidad' => 'kg',
             'costo_unitario' => 0,
             'costo_total' => 0,
             'x' => 40 + (count($this->form['materiales'] ?? []) % 4) * 190,
@@ -157,7 +182,7 @@ class Index extends Component
         $this->form['materiales'] = array_values($this->form['materiales']);
     }
 
-    /** Recalcula el costo total de una fila al cambiar cantidad o costo unitario. */
+    /** Recalcula el costo unitario y el costo total según presentación base y cantidad usada. */
     public function actualizarMaterial(int $index): void
     {
         if (! isset($this->form['materiales'][$index])) {
@@ -165,10 +190,16 @@ class Index extends Component
         }
 
         $material = &$this->form['materiales'][$index];
+        $material['costo_unitario'] = $this->calcularCostoUnitario($material);
         $material['costo_total'] = round(
             (float) ($material['cantidad'] ?? 0) * (float) ($material['costo_unitario'] ?? 0),
             2,
         );
+    }
+
+    public function cambiarBase(int $index): void
+    {
+        $this->actualizarMaterial($index);
     }
 
     public function abrirCanvas(): void
@@ -212,12 +243,8 @@ class Index extends Component
             return;
         }
 
-        $material = &$this->form['materiales'][$index];
-        $material['unidad'] = $unidad;
-        $material['costo_total'] = round(
-            (float) ($material['cantidad'] ?? 0) * (float) ($material['costo_unitario'] ?? 0),
-            2,
-        );
+        $this->form['materiales'][$index]['unidad'] = $unidad;
+        $this->actualizarMaterial($index);
     }
 
     public function colorMaterial(int $index): string
@@ -244,6 +271,9 @@ class Index extends Component
             $materiales[] = [
                 'producto_id' => $material['producto_id'] ?? null,
                 'nombre' => trim((string) $material['nombre']),
+                'base_cantidad' => (float) ($material['base_cantidad'] ?? 1),
+                'base_unidad' => $material['base_unidad'] ?: 'unid',
+                'base_costo' => (float) ($material['base_costo'] ?? 0),
                 'cantidad' => $cantidad,
                 'unidad' => $material['unidad'] ?: 'unid',
                 'costo_unitario' => $costoUnitario,
@@ -331,6 +361,33 @@ class Index extends Component
         return Bom::where('owner_id', auth()->user()->getOwnerId());
     }
 
+    /** Costo de una unidad usada a partir de la presentación base (ej.: 1 kg = 1000 → 100 g = 100). */
+    private function calcularCostoUnitario(array $material): float
+    {
+        $baseCantidad = (float) ($material['base_cantidad'] ?? 0);
+        $baseCosto = (float) ($material['base_costo'] ?? 0);
+        $baseUnidad = (string) ($material['base_unidad'] ?? 'unid');
+        $unidad = (string) ($material['unidad'] ?? $baseUnidad);
+
+        if ($baseCosto <= 0 || $baseCantidad <= 0) {
+            return (float) ($material['costo_unitario'] ?? 0);
+        }
+
+        $base = self::FACTORES[$baseUnidad] ?? ['familia' => 'unidad', 'factor' => 1];
+        $usada = self::FACTORES[$unidad] ?? ['familia' => 'unidad', 'factor' => 1];
+
+        if ($base['familia'] !== $usada['familia']) {
+            return (float) ($material['costo_unitario'] ?? 0);
+        }
+
+        $cantidadBase = $baseCantidad * $base['factor'];
+        if ($cantidadBase <= 0) {
+            return 0.0;
+        }
+
+        return round(($baseCosto / $cantidadBase) * $usada['factor'], 4);
+    }
+
     /** @return array<int, array<string, mixed>> */
     private function materialesComoArray(Bom $bom): array
     {
@@ -338,6 +395,9 @@ class Index extends Component
             ->map(fn ($material): array => [
                 'producto_id' => $material['producto_id'] ?? null,
                 'nombre' => (string) ($material['nombre'] ?? ''),
+                'base_cantidad' => (float) ($material['base_cantidad'] ?? 1),
+                'base_unidad' => (string) ($material['base_unidad'] ?? 'unid'),
+                'base_costo' => (float) ($material['base_costo'] ?? 0),
                 'cantidad' => (float) ($material['cantidad'] ?? 0),
                 'unidad' => (string) ($material['unidad'] ?? 'unid'),
                 'costo_unitario' => (float) ($material['costo_unitario'] ?? 0),

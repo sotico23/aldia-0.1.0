@@ -40,16 +40,19 @@
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[620px] text-left text-sm">
                             <thead class="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
-                                <tr><th class="p-2">Material</th><th class="p-2">Cantidad</th><th class="p-2">Unidad</th><th class="p-2 text-right">Costo unitario</th><th class="p-2 text-right">Costo total</th></tr>
+                                <tr><th class="p-2">Material</th><th class="p-2">Presentación base</th><th class="p-2">Usado</th><th class="p-2 text-right">Costo usado</th><th class="p-2 text-right">Subtotal</th></tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 @foreach($materiales as $material)
                                     <tr>
                                         <td class="p-2 font-medium text-slate-800">{{ $material['nombre'] ?? '—' }}</td>
-                                        <td class="p-2 tabular-nums">{{ $material['cantidad'] ?? 0 }}</td>
-                                        <td class="p-2 text-slate-600">{{ $material['unidad'] ?? 'unid' }}</td>
-                                        <td class="p-2 text-right tabular-nums">{{ number_format((float) ($material['costo_unitario'] ?? 0), 0, ',', '.') }}</td>
-                                        <td class="p-2 text-right font-semibold tabular-nums">{{ number_format((float) ($material['cantidad'] ?? 0) * (float) ($material['costo_unitario'] ?? 0), 0, ',', '.') }}</td>
+                                        <td class="p-2 text-slate-600">
+                                            {{ number_format((float) ($material['base_cantidad'] ?? 1), 0, ',', '.') }} {{ $material['base_unidad'] ?? 'kg' }} =
+                                            {{ number_format((float) ($material['base_costo'] ?? 0), 0, ',', '.') }}
+                                        </td>
+                                        <td class="p-2 tabular-nums">{{ number_format((float) ($material['cantidad'] ?? 0), 0, ',', '.') }} {{ $material['unidad'] ?? 'kg' }}</td>
+                                        <td class="p-2 text-right tabular-nums">{{ number_format((float) ($material['costo_unitario'] ?? 0), 2, ',', '.') }}</td>
+                                        <td class="p-2 text-right font-semibold tabular-nums">{{ number_format((float) ($material['costo_total'] ?? 0), 0, ',', '.') }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

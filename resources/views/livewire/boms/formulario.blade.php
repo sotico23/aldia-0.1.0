@@ -63,6 +63,11 @@
                         <div class="space-y-2">
                             @foreach($form['materiales'] as $i => $material)
                                 <div class="grid grid-cols-1 gap-2 rounded-lg border border-emerald-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-[2fr_0.7fr_0.9fr_1fr_1fr_auto]" wire:key="material-{{ $i }}">
+                                    <input type="hidden" wire:model="form.materiales.{{ $i }}.base_cantidad">
+                                    <input type="hidden" wire:model="form.materiales.{{ $i }}.base_unidad">
+                                    <input type="hidden" wire:model="form.materiales.{{ $i }}.base_costo">
+                                    <input type="hidden" wire:model="form.materiales.{{ $i }}.x">
+                                    <input type="hidden" wire:model="form.materiales.{{ $i }}.y">
                                     <label class="grid gap-1 text-xs text-emerald-900">Nombre
                                         <input class="{{ $control }}" wire:model.blur="form.materiales.{{ $i }}.nombre" placeholder="Nombre del material">
                                         @error('form.materiales.'.$i.'.nombre') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
