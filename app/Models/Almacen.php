@@ -22,6 +22,10 @@ class Almacen extends Model
         'nombre',
         'codigo',
         'direccion',
+        'region',
+        'comuna',
+        'latitud',
+        'longitud',
         'telefono',
         'responsable',
         'capacidad',
@@ -36,6 +40,8 @@ class Almacen extends Model
     {
         return [
             'capacidad' => 'integer',
+            'latitud' => 'float',
+            'longitud' => 'float',
             'activo' => 'boolean',
             'imagenes' => 'array',
         ];

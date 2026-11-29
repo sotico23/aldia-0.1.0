@@ -1,0 +1,298 @@
+<?php
+
+namespace App\Livewire\Boms;
+
+use App\Helpers\SearchHelper;
+use App\Http\Controllers\Backend\BomController;
+use App\Models\Bom;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+#[Title('Composiciones')]
+class Index extends Component
+{
+    use WithPagination;
+
+    public const TIPOS = [
+        'bom' => ['Listas de Materiales (BOM)', 'Producto Final', 'Material'],
+        'recipe' => ['Recetas', 'Plato / Producto', 'Ingrediente'],
+        'kit' => ['Kits y Paquetes', 'Kit / Paquete', 'Componente'],
+        'formula' => ['Fórmulas', 'Producto Base', 'Insumo'],
+        'custom' => ['Composiciones', 'Producto', 'Componente'],
+    ];
+
+    public const UNIDADES = ['unid', 'kg', 'gr', 'litro', 'ml', 'm', 'm²', 'paq', 'caja', 'docena', 'porción', 'pieza'];
+
+    public string $busqueda = '';
+
+    public string $activo = '';
+
+    public string $tipo = '';
+
+    public string $orden = 'nombre';
+
+    public string $direccion = 'asc';
+
+    public string $vista = 'tabla';
+
+    public bool $formOpen = false;
+
+    public string $mensaje = '';
+
+    public float $margen = 30;
+
+    #[Locked]
+    public ?int $editando = null;
+
+    #[Locked]
+    public ?int $detalle = null;
+
+    public array $form = [];
+
+    public function boot(): void
+    {
+        Gate::authorize('mrp.boms.viewAny');
+    }
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['busqueda', 'activo', 'tipo'], true)) {
+            $this->resetPage();
+        }
+    }
+
+    public function setTipo(string $tipo): void
+    {
+        $this->tipo = $this->tipo === $tipo ? '' : $tipo;
+        $this->resetPage();
+    }
+
+    public function limpiarFiltros(): void
+    {
+        $this->reset('busqueda', 'activo', 'tipo');
+        $this->resetPage();
+    }
+
+    public function ordenar(string $campo): void
+    {
+        if (! in_array($campo, ['nombre', 'tipo', 'producto_final', 'cantidad'], true)) {
+            return;
+        }
+
+        $this->direccion = $this->orden === $campo && $this->direccion === 'asc' ? 'desc' : 'asc';
+        $this->orden = $campo;
+        $this->resetPage();
+    }
+
+    public function nueva(): void
+    {
+        Gate::authorize('mrp.boms.create');
+        $this->cerrar();
+        $this->form = $this->formPorDefecto();
+        $this->formOpen = true;
+    }
+
+    public function editar(int $id): void
+    {
+        Gate::authorize('mrp.boms.edit');
+        $bom = $this->boms()->findOrFail($id);
+        $this->cerrar();
+        $this->editando = $bom->id;
+        $this->form = [
+            'nombre' => $bom->nombre,
+            'tipo' => $bom->tipo ?: 'bom',
+            'producto_final' => $bom->producto_final ?? '',
+            'cantidad' => $bom->cantidad ?? 1,
+            'activo' => (bool) $bom->activo,
+            'notas' => $bom->notas ?? '',
+            'materiales' => $this->materialesComoArray($bom),
+        ];
+        $this->formOpen = true;
+    }
+
+    public function ver(int $id): void
+    {
+        $this->detalle = $this->boms()->findOrFail($id)->id;
+    }
+
+    public function cerrarDetalle(): void
+    {
+        $this->reset('detalle');
+    }
+
+    public function cerrar(): void
+    {
+        $this->reset('formOpen', 'form', 'editando', 'detalle');
+        $this->resetValidation();
+    }
+
+    public function agregarMaterial(): void
+    {
+        $this->form['materiales'][] = [
+            'nombre' => '',
+            'cantidad' => 1,
+            'unidad' => 'unid',
+            'costo_unitario' => 0,
+            'costo_total' => 0,
+        ];
+    }
+
+    public function quitarMaterial(int $index): void
+    {
+        unset($this->form['materiales'][$index]);
+        $this->form['materiales'] = array_values($this->form['materiales']);
+    }
+
+    /** Recalcula el costo total de una fila al cambiar cantidad o costo unitario. */
+    public function actualizarMaterial(int $index): void
+    {
+        if (! isset($this->form['materiales'][$index])) {
+            return;
+        }
+
+        $material = &$this->form['materiales'][$index];
+        $material['costo_total'] = round(
+            (float) ($material['cantidad'] ?? 0) * (float) ($material['costo_unitario'] ?? 0),
+            2,
+        );
+    }
+
+    public function guardar(BomController $controller): void
+    {
+        Gate::authorize($this->editando === null ? 'mrp.boms.create' : 'mrp.boms.edit');
+
+        $datos = $this->form;
+        $datos['activo'] = ! empty($datos['activo']) ? '1' : '0';
+        $datos['producto_final'] = ($datos['producto_final'] ?? '') === '' ? null : $datos['producto_final'];
+        $datos['notas'] = ($datos['notas'] ?? '') === '' ? null : $datos['notas'];
+
+        $materiales = [];
+        foreach ($datos['materiales'] ?? [] as $material) {
+            if (trim((string) ($material['nombre'] ?? '')) === '') {
+                continue;
+            }
+            $cantidad = (float) ($material['cantidad'] ?? 0);
+            $costoUnitario = (float) ($material['costo_unitario'] ?? 0);
+            $materiales[] = [
+                'nombre' => trim((string) $material['nombre']),
+                'cantidad' => $cantidad,
+                'unidad' => $material['unidad'] ?: 'unid',
+                'costo_unitario' => $costoUnitario,
+                'costo_total' => round($cantidad * $costoUnitario, 2),
+            ];
+        }
+        $datos['materiales'] = $materiales;
+
+        $request = Request::create('/boms', 'POST', $datos);
+        try {
+            if ($this->editando === null) {
+                $controller->crearBom($request);
+                $this->mensaje = 'Composición creada correctamente.';
+            } else {
+                $controller->actualizarBom($request, $this->boms()->findOrFail($this->editando));
+                $this->mensaje = 'Composición actualizada correctamente.';
+            }
+        } catch (ValidationException $error) {
+            foreach ($error->errors() as $campo => $mensajes) {
+                $this->addError('form.'.$campo, $mensajes);
+            }
+
+            return;
+        }
+
+        $this->cerrar();
+        $this->resetPage();
+    }
+
+    public function eliminar(int $id, BomController $controller): void
+    {
+        Gate::authorize('mrp.boms.delete');
+        $controller->eliminarBom($this->boms()->findOrFail($id));
+        $this->mensaje = 'Composición eliminada correctamente.';
+        $this->resetPage();
+    }
+
+    public function costoMateriales(Bom $bom): float
+    {
+        return collect($bom->materiales ?? [])
+            ->sum(fn (array $material): float =>
+                (float) ($material['cantidad'] ?? 0) * (float) ($material['costo_unitario'] ?? 0));
+    }
+
+    public function precioSugerido(Bom $bom): float
+    {
+        return $this->costoMateriales($bom) * (1 + $this->margen / 100);
+    }
+
+    public function render(): View
+    {
+        $termino = mb_substr(trim($this->busqueda), 0, 120);
+        $like = '%'.SearchHelper::escapeLike($termino).'%';
+
+        $orden = in_array($this->orden, ['nombre', 'tipo', 'producto_final', 'cantidad'], true)
+            ? $this->orden
+            : 'nombre';
+        $direccion = $this->direccion === 'desc' ? 'desc' : 'asc';
+
+        $boms = $this->boms()
+            ->when($termino !== '', function (Builder $query) use ($like): void {
+                $query->where(function (Builder $query) use ($like): void {
+                    $query->where('nombre', 'like', $like)
+                        ->orWhere('producto_final', 'like', $like);
+                });
+            })
+            ->when($this->activo !== '', fn (Builder $query): Builder => $query->where('activo', $this->activo === '1'))
+            ->when($this->tipo !== '', fn (Builder $query): Builder => $query->where('tipo', $this->tipo))
+            ->orderBy($orden, $direccion)
+            ->orderBy('id')
+            ->paginate(15);
+
+        return view('livewire.boms.index', [
+            'boms' => $boms,
+            'bomDetalle' => $this->detalle === null ? null : $this->boms()->find($this->detalle),
+        ])->layout('components.app-layout', [
+            'breadcrumbs' => [['title' => 'Composiciones', 'href' => route('boms.index')]],
+        ]);
+    }
+
+    private function boms(): Builder
+    {
+        return Bom::where('owner_id', auth()->user()->getOwnerId());
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function materialesComoArray(Bom $bom): array
+    {
+        return collect($bom->materiales ?? [])
+            ->map(fn ($material): array => [
+                'nombre' => (string) ($material['nombre'] ?? ''),
+                'cantidad' => (float) ($material['cantidad'] ?? 0),
+                'unidad' => (string) ($material['unidad'] ?? 'unid'),
+                'costo_unitario' => (float) ($material['costo_unitario'] ?? 0),
+                'costo_total' => (float) ($material['costo_total'] ?? 0),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function formPorDefecto(): array
+    {
+        return [
+            'nombre' => '',
+            'tipo' => 'bom',
+            'producto_final' => '',
+            'cantidad' => 1,
+            'activo' => true,
+            'notas' => '',
+            'materiales' => [],
+        ];
+    }
+}

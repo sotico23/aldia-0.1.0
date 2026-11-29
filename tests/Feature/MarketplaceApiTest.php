@@ -242,3 +242,50 @@ test('marketplace charges shipping once and applies free shipping only in the co
             ->assertJsonPath('order.total', 30000 + $expected);
     }
 });
+
+test('warehouse location filters and nearby ordering apply before product pagination', function () {
+    $store = eatsStore();
+    $near = Almacen::factory()->create([
+        'owner_id' => $store->owner_id, 'user_id' => $store->user_id, 'activo' => true,
+        'region' => 'Región Metropolitana', 'comuna' => 'Santiago',
+        'latitud' => -33.45, 'longitud' => -70.66,
+    ]);
+    $far = Almacen::factory()->create([
+        'owner_id' => $store->owner_id, 'user_id' => $store->user_id, 'activo' => true,
+        'region' => 'Valparaíso', 'comuna' => 'Viña del Mar',
+        'latitud' => -33.02, 'longitud' => -71.55,
+    ]);
+    $nearProduct = eatsProduct($store, ['nombre' => 'Z producto cercano']);
+    $farProduct = eatsProduct($store, ['nombre' => 'A producto lejano']);
+    $outOfStock = eatsProduct($store, ['nombre' => 'B producto agotado']);
+    foreach ([[$nearProduct, $near, 2], [$nearProduct, $far, 4], [$farProduct, $far, 10], [$outOfStock, $near, 0]] as [$product, $warehouse, $stock]) {
+        Inventario::factory()->create([
+            'producto_id' => $product->id,
+            'owner_id' => $store->owner_id,
+            'almacen_id' => $warehouse->id,
+            'cantidad' => $stock,
+        ]);
+    }
+
+    $endpoint = '/api/v1/marketplace/stores/'.$store->slug;
+    $this->getJson($endpoint)->assertOk()->assertJsonFragment([
+        'region' => 'Valparaíso', 'comuna' => 'Viña del Mar', 'latitud' => -33.02,
+    ]);
+
+    $query = http_build_query(['nearby_warehouse_ids' => [$near->id, $far->id], 'per_page' => 1]);
+    $this->getJson($endpoint.'/products?'.$query)->assertOk()
+        ->assertJsonPath('productos.0.id', $nearProduct->id);
+    $this->getJson($endpoint.'/products?'.$query.'&page=2')->assertOk()
+        ->assertJsonPath('productos.0.id', $farProduct->id);
+
+    $query = http_build_query(['region' => 'Región Metropolitana', 'comuna' => 'Santiago', 'almacen_id' => $near->id]);
+    $this->getJson($endpoint.'/products?'.$query)->assertOk()
+        ->assertJsonCount(1, 'productos')
+        ->assertJsonPath('productos.0.id', $nearProduct->id)
+        ->assertJsonPath('productos.0.stock', 2);
+
+    $query = http_build_query(['region' => 'Valparaíso', 'comuna' => 'Viña del Mar']);
+    $this->getJson($endpoint.'/products?'.$query)->assertOk()
+        ->assertJsonCount(2, 'productos')
+        ->assertJsonPath('productos.0.id', $farProduct->id);
+});

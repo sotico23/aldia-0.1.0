@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
+use App\Livewire\Boms\Index as BomsIndex;
 use App\Models\Bom;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -10,7 +11,7 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
-use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response;
 
 class BomController extends Controller implements HasMiddleware
 {
@@ -23,14 +24,25 @@ class BomController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $boms = Bom::orderBy('nombre')->where('owner_id', Auth::user()->getOwnerId())->paginate(15);
+        if ($request->header('X-Inertia')) {
+            return Inertia::location(route('boms.index'));
+        }
 
-        return Inertia::render('Backend/Boms/Index', ['boms' => $boms]);
+        config(['livewire.csp_safe' => true]);
+
+        return app(BomsIndex::class)();
     }
 
     public function store(Request $request): RedirectResponse
+    {
+        $this->crearBom($request);
+
+        return redirect()->route('boms.index')->with('success', 'Composición creada correctamente.');
+    }
+
+    public function crearBom(Request $request): Bom
     {
         $validated = $request->validate([
             'nombre' => 'required|string|max:255',
@@ -47,13 +59,23 @@ class BomController extends Controller implements HasMiddleware
             'tipo' => 'nullable|string|in:bom,recipe,kit,formula,custom|max:50',
         ]);
         $validated['owner_id'] = Auth::user()->getOwnerId();
-        Bom::create($validated);
 
-        return redirect()->route('boms.index');
+        return Bom::create($validated);
     }
 
     public function update(Request $request, Bom $bom): RedirectResponse
     {
+        $this->actualizarBom($request, $bom);
+
+        return redirect()->route('boms.index')->with('success', 'Composición actualizada correctamente.');
+    }
+
+    public function actualizarBom(Request $request, Bom $bom): void
+    {
+        if ($bom->owner_id !== Auth::user()->getOwnerId()) {
+            abort(403, 'No tienes permiso para editar esta composición.');
+        }
+
         $validated = $request->validate([
             'nombre' => 'required|string|max:255',
             'producto_final' => 'nullable|string|max:255',
@@ -69,14 +91,21 @@ class BomController extends Controller implements HasMiddleware
             'tipo' => 'nullable|string|in:bom,recipe,kit,formula,custom|max:50',
         ]);
         $bom->update($validated);
-
-        return redirect()->route('boms.index');
     }
 
     public function destroy(Bom $bom): RedirectResponse
     {
-        $bom->delete();
+        $this->eliminarBom($bom);
 
-        return redirect()->route('boms.index');
+        return redirect()->route('boms.index')->with('success', 'Composición eliminada correctamente.');
+    }
+
+    public function eliminarBom(Bom $bom): void
+    {
+        if ($bom->owner_id !== Auth::user()->getOwnerId()) {
+            abort(403, 'No tienes permiso para eliminar esta composición.');
+        }
+
+        $bom->delete();
     }
 }

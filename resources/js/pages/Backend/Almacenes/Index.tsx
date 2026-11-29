@@ -64,6 +64,10 @@ interface Almacen {
     nombre: string;
     codigo: string;
     direccion: string | null;
+    region: string | null;
+    comuna: string | null;
+    latitud: number | null;
+    longitud: number | null;
     telefono: string | null;
     responsable: string | null;
     capacidad: number | null;
@@ -79,6 +83,10 @@ interface AlmacenFormData {
     nombre: string;
     codigo: string;
     direccion: string;
+    region: string;
+    comuna: string;
+    latitud: string;
+    longitud: string;
     telefono: string;
     responsable_id: string | number;
     capacidad: number;
@@ -142,10 +150,17 @@ export default function Index({
         setData,
         delete: destroy,
         reset,
+        errors,
+        setError,
+        clearErrors,
     } = useForm<AlmacenFormData>({
         nombre: '',
         codigo: '',
         direccion: '',
+        region: '',
+        comuna: '',
+        latitud: '',
+        longitud: '',
         telefono: '',
         responsable_id: '' as string | number,
         capacidad: 0,
@@ -231,6 +246,10 @@ export default function Index({
         formData.append('nombre', data.nombre);
         formData.append('codigo', data.codigo);
         formData.append('direccion', data.direccion);
+        formData.append('region', data.region);
+        formData.append('comuna', data.comuna);
+        formData.append('latitud', data.latitud);
+        formData.append('longitud', data.longitud);
         formData.append('telefono', data.telefono);
         formData.append('capacidad', data.capacidad.toString());
         formData.append('tipo', data.tipo);
@@ -267,7 +286,9 @@ export default function Index({
                     setData('video', null);
                     alert('Almacén actualizado correctamente');
                 },
-                onError: (errors: any) => {
+                onError: (errors) => {
+                    setError(errors);
+                    if (errors.region || errors.comuna || errors.latitud || errors.longitud) return;
                     if (errors.codigo) {
                         alert('Error: ' + errors.codigo);
                     } else {
@@ -285,7 +306,9 @@ export default function Index({
                     setData('video', null);
                     alert('Almacén creado correctamente');
                 },
-                onError: (errors: any) => {
+                onError: (errors) => {
+                    setError(errors);
+                    if (errors.region || errors.comuna || errors.latitud || errors.longitud) return;
                     if (errors.codigo) {
                         alert('Error: ' + errors.codigo);
                     } else {
@@ -297,6 +320,7 @@ export default function Index({
     };
 
     const handleEdit = (almacen: Almacen) => {
+        clearErrors();
         setEditando(almacen);
         let respId: string | number = '';
         if (almacen.empleados && almacen.empleados.length > 0) {
@@ -306,6 +330,10 @@ export default function Index({
             nombre: almacen.nombre,
             codigo: almacen.codigo,
             direccion: almacen.direccion || '',
+            region: String(almacen.region ?? ''),
+            comuna: String(almacen.comuna ?? ''),
+            latitud: String(almacen.latitud ?? ''),
+            longitud: String(almacen.longitud ?? ''),
             telefono: almacen.telefono || '',
             responsable_id: respId,
             capacidad: almacen.capacidad || 0,
@@ -327,11 +355,16 @@ export default function Index({
     };
 
     const handleNew = () => {
+        clearErrors();
         reset();
         setData({
             nombre: '',
             codigo: '',
             direccion: '',
+            region: '',
+            comuna: '',
+            latitud: '',
+            longitud: '',
             telefono: '',
             responsable_id: '',
             capacidad: 0,
@@ -1162,6 +1195,28 @@ export default function Index({
                                     }
                                 />
                             </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                {([
+                                    ['region', 'Región'],
+                                    ['comuna', 'Comuna'],
+                                    ['latitud', 'Latitud'],
+                                    ['longitud', 'Longitud'],
+                                ] as const).map(([field, label]) => (
+                                    <label key={field} className="space-y-1 text-xs">
+                                        <span>{label}</span>
+                                        <Input
+                                            value={data[field]}
+                                            onChange={(e) => setData(field, e.target.value)}
+                                            inputMode={field === 'latitud' || field === 'longitud' ? 'decimal' : 'text'}
+                                            maxLength={100}
+                                        />
+                                        {errors[field] && <span className="text-red-600">{errors[field]}</span>}
+                                    </label>
+                                ))}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Usa coordenadas decimales para ordenar el stock por cercanía en RedClienteShop.
+                            </p>
                             <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3">
                                 <div className="col-span-1 space-y-1">
                                     <Label className="text-xs">Capacidad</Label>

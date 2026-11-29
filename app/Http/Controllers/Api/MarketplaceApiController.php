@@ -177,7 +177,20 @@ class MarketplaceApiController extends Controller
         $perPage = min(max($request->integer('per_page', 24), 1), 100);
         $search = trim((string) $request->query('search', ''));
 
-        $paginator = $this->productsQuery($store)
+        $filters = $request->validate([
+            'almacen_id' => ['nullable', 'integer', 'min:1'],
+            'region' => ['nullable', 'string', 'max:100'],
+            'comuna' => ['nullable', 'string', 'max:100'],
+            'nearby_warehouse_ids' => ['nullable', 'array', 'max:100'],
+            'nearby_warehouse_ids.*' => ['integer', 'min:1', 'distinct'],
+        ]);
+        $filterByWarehouse = array_filter(array_intersect_key($filters, array_flip(['almacen_id', 'region', 'comuna']))) !== [];
+        $warehouses = $this->warehouseQuery($store)
+            ->when($filters['almacen_id'] ?? null, fn ($query, $id) => $query->whereKey($id))
+            ->when($filters['region'] ?? null, fn ($query, $region) => $query->where('region', $region))
+            ->when($filters['comuna'] ?? null, fn ($query, $comuna) => $query->where('comuna', $comuna));
+
+        $products = $this->productsQuery($store)
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $query) use ($search): void {
                     $query->where('nombre', 'like', "%{$search}%")
@@ -187,13 +200,34 @@ class MarketplaceApiController extends Controller
             ->when($request->filled('category_id'), function (Builder $query) use ($request): void {
                 $query->where('categoria_id', (int) $request->integer('category_id'));
             })
-            ->when($request->filled('almacen_id'), function (Builder $query) use ($request): void {
-                $query->whereHas('inventarios', function (Builder $query) use ($request): void {
-                    $query->withoutGlobalScope(OwnerScope::class)
-                        ->where('almacen_id', (int) $request->integer('almacen_id'));
-                });
-            })
-            ->paginate($perPage);
+            ->when($filterByWarehouse, function (Builder $query) use ($warehouses): void {
+                $inventory = fn ($query) => $query->withoutGlobalScope(OwnerScope::class)
+                    ->whereIn('almacen_id', (clone $warehouses)->select('id'))
+                    ->where('cantidad', '>', 0);
+
+                $query->whereHas('inventarios', $inventory)->with(['inventarios' => $inventory]);
+            });
+
+        $nearbyIds = $filters['nearby_warehouse_ids'] ?? [];
+        if ($nearbyIds !== []) {
+            $ranked = (clone $warehouses)->whereKey($nearbyIds)->pluck('id')->flip();
+            $rankIds = array_values(array_filter($nearbyIds, fn ($id) => $ranked->has($id)));
+            if ($rankIds !== []) {
+                $cases = [];
+                foreach ($rankIds as $rank => $id) {
+                    $cases[] = 'WHEN '.(int) $id.' THEN '.$rank;
+                }
+
+                $nearby = DB::table('inventarios')
+                    ->whereColumn('inventarios.producto_id', 'productos.id')
+                    ->whereIn('almacen_id', $rankIds)
+                    ->where('cantidad', '>', 0)
+                    ->selectRaw('COALESCE(MIN(CASE almacen_id '.implode(' ', $cases).' END), 100)');
+                $products->select('productos.*')->selectSub($nearby, 'warehouse_rank')->orderBy('warehouse_rank');
+            }
+        }
+
+        $paginator = $products->orderBy('nombre')->orderBy('productos.id')->paginate($perPage);
 
         return response()->json([
             'success' => true,
@@ -376,8 +410,7 @@ class MarketplaceApiController extends Controller
             ->with([
                 'categoria' => fn ($query) => $query->withoutGlobalScope(OwnerScope::class),
                 'inventarios' => fn ($query) => $query->withoutGlobalScope(OwnerScope::class),
-            ])
-            ->orderBy('nombre');
+            ]);
     }
 
     private function categoriesFor(PublicProfile $store): array
@@ -401,13 +434,18 @@ class MarketplaceApiController extends Controller
 
     private function warehouses(PublicProfile $store): array
     {
-        return Almacen::withoutGlobalScope(OwnerScope::class)
-            ->where('owner_id', $store->owner_id)
-            ->where('activo', true)
+        return $this->warehouseQuery($store)
             ->orderBy('nombre')
-            ->get(['id', 'nombre', 'direccion'])
+            ->get(['id', 'nombre', 'direccion', 'region', 'comuna', 'latitud', 'longitud'])
             ->values()
             ->all();
+    }
+
+    private function warehouseQuery(PublicProfile $store): Builder
+    {
+        return Almacen::withoutGlobalScope(OwnerScope::class)
+            ->where('owner_id', $store->owner_id)
+            ->where('activo', true);
     }
 
     private function ordersQuery(Request $request): Builder
