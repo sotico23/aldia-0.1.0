@@ -74,6 +74,8 @@ class Index extends Component
 
     public float $margen = 30;
 
+    public float $precioFinal = 0;
+
     #[Locked]
     public ?int $editando = null;
 
@@ -250,6 +252,51 @@ class Index extends Component
     public function colorMaterial(int $index): string
     {
         return self::COLORES[$index % count(self::COLORES)];
+    }
+
+    /** Costo del material calculado en el momento, aunque no se haya guardado. */
+    public function costoMaterial(int $index): float
+    {
+        $material = $this->form['materiales'][$index] ?? [];
+
+        return round(
+            (float) ($material['cantidad'] ?? 0) * $this->calcularCostoUnitario($material),
+            2,
+        );
+    }
+
+    public function costoTotalMateriales(): float
+    {
+        $total = 0.0;
+        foreach ($this->form['materiales'] ?? [] as $index => $material) {
+            $total += $this->costoMaterial($index);
+        }
+
+        return round($total, 2);
+    }
+
+    /** Porcentaje del precio final que se gasta en materiales. */
+    public function porcentajeCosto(): float
+    {
+        if ($this->precioFinal <= 0) {
+            return 0.0;
+        }
+
+        return round($this->costoTotalMateriales() / $this->precioFinal * 100, 1);
+    }
+
+    public function porcentajeGanancia(): float
+    {
+        if ($this->precioFinal <= 0) {
+            return 0.0;
+        }
+
+        return round(($this->precioFinal - $this->costoTotalMateriales()) / $this->precioFinal * 100, 1);
+    }
+
+    public function gananciaFinal(): float
+    {
+        return round(max(0, $this->precioFinal - $this->costoTotalMateriales()), 2);
     }
 
     public function guardar(BomController $controller): void

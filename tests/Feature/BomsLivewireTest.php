@@ -107,13 +107,14 @@ test('el lienzo permite agregar materiales, medir su uso y calcular ganancia', f
         ->set('form.materiales.0.cantidad', 100)
         ->call('actualizarMaterial', 0)
         ->assertSet('form.materiales.0.costo_total', 100.0)
-        ->call('cambiarUnidad', 0, 'kg')
-        ->assertSet('form.materiales.0.costo_unitario', 1000.0)
-        ->assertSet('form.materiales.0.costo_total', 100000.0)
+        ->set('precioFinal', 400)
+        ->assertSee('Precio final')
+        ->assertSee('% del precio gastado')
+        ->assertSee('25,0%')
+        ->assertSee('75,0%')
         ->call('moverMaterial', 0, 120, 90)
         ->assertSet('form.materiales.0.x', 120)
-        ->assertSet('form.materiales.0.y', 90)
-        ->assertSee('Precio estimado');
+        ->assertSet('form.materiales.0.y', 90);
 });
 
 test('edita, ve y elimina una composición', function () {

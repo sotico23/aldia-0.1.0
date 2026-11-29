@@ -1,8 +1,9 @@
 @php
     $materiales = $form['materiales'] ?? [];
-    $costoTotal = collect($materiales)->sum(fn ($m) => (float) ($m['costo_total'] ?? 0));
-    $precioSugerido = $costoTotal * (1 + $margen / 100);
-    $ganancia = $precioSugerido - $costoTotal;
+    $costoTotal = $this->costoTotalMateriales();
+    $ganancia = $this->gananciaFinal();
+    $porcentajeCosto = $this->porcentajeCosto();
+    $porcentajeGanancia = $this->porcentajeGanancia();
     $tiposCanvas = \App\Livewire\Boms\Index::TIPOS;
     $configTipo = $tiposCanvas[$form['tipo'] ?? 'bom'] ?? $tiposCanvas['bom'];
     $circunferencia = 2 * 3.14159 * 42;
@@ -85,7 +86,7 @@
                                     </div>
                                     <div class="mt-2 flex items-center justify-between rounded-md bg-emerald-50 px-2 py-1.5 text-xs">
                                         <span class="text-emerald-800">Costo usado</span>
-                                        <span class="font-black text-emerald-700">{{ number_format((float) ($material['costo_total'] ?? 0), 0, ',', '.') }}</span>
+                                        <span class="font-black text-emerald-700">{{ number_format($this->costoMaterial($i), 0, ',', '.') }}</span>
                                     </div>
                                     <p class="mt-1 text-[9px] text-slate-400">
                                         {{ number_format((float) ($material['base_cantidad'] ?? 1), 0, ',', '.') }} {{ $material['base_unidad'] ?? 'kg' }} =
@@ -114,9 +115,10 @@
                         <p class="mt-1 text-base font-bold">{{ $form['producto_final'] ?: ($form['nombre'] ?: 'Producto final') }}</p>
                         <p class="mt-0.5 text-xs text-slate-400">Cantidad a producir: {{ $form['cantidad'] ?? 1 }}</p>
                         <div class="mt-3 space-y-1 border-t border-slate-700 pt-3 text-xs">
-                            <div class="flex justify-between"><span class="text-slate-300">Costo real</span><span class="font-semibold">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
-                            <div class="flex justify-between"><span class="text-slate-300">Ganancia ({{ $margen }}%)</span><span class="font-semibold text-emerald-300">{{ number_format($ganancia, 0, ',', '.') }}</span></div>
-                            <div class="flex justify-between border-t border-slate-700 pt-2 text-sm"><span class="font-bold">Precio estimado</span><span class="font-black text-emerald-300">{{ number_format($precioSugerido, 0, ',', '.') }}</span></div>
+                            <div class="flex justify-between"><span class="text-slate-300">Costo de materiales</span><span class="font-semibold">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
+                            <div class="flex justify-between"><span class="text-slate-300">% gastado en materiales</span><span class="font-semibold text-amber-300">{{ number_format($porcentajeCosto, 1, ',', '.') }}%</span></div>
+                            <div class="flex justify-between"><span class="text-slate-300">Ganancia</span><span class="font-semibold text-emerald-300">{{ number_format($ganancia, 0, ',', '.') }} ({{ number_format($porcentajeGanancia, 1, ',', '.') }}%)</span></div>
+                            <div class="flex justify-between border-t border-slate-700 pt-2 text-sm"><span class="font-bold">Precio final</span><span class="font-black text-emerald-300">{{ number_format($precioFinal, 0, ',', '.') }}</span></div>
                         </div>
                     </div>
 
@@ -127,7 +129,7 @@
                                 <circle cx="60" cy="60" r="42" fill="none" stroke="#f1f5f9" stroke-width="16"></circle>
                                 @foreach($materiales as $i => $material)
                                     @php
-                                        $monto = (float) ($material['costo_total'] ?? 0);
+                                        $monto = $this->costoMaterial($i);
                                         $porcentaje = $costoTotal > 0 ? $monto / $costoTotal : 0;
                                         $dash = $porcentaje * $circunferencia;
                                     @endphp
@@ -144,7 +146,7 @@
                             </svg>
                             <div class="min-w-0 flex-1 space-y-1">
                                 @foreach($materiales as $i => $material)
-                                    @php($porcentaje = $costoTotal > 0 ? ((float) ($material['costo_total'] ?? 0)) / $costoTotal * 100 : 0)
+                                    @php($porcentaje = $costoTotal > 0 ? $this->costoMaterial($i) / $costoTotal * 100 : 0)
                                     <div class="flex items-center gap-1.5 text-[10px]">
                                         <span class="h-2 w-2 shrink-0 rounded-full" style="background: {{ $this->colorMaterial($i) }}"></span>
                                         <span class="truncate text-slate-600">{{ $material['nombre'] ?: 'Material' }}</span>
@@ -159,11 +161,11 @@
                         <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Costo por material</p>
                         <div class="space-y-2">
                             @foreach($materiales as $i => $material)
-                                @php($porcentaje = $costoTotal > 0 ? ((float) ($material['costo_total'] ?? 0)) / $costoTotal * 100 : 0)
+                                @php($porcentaje = $costoTotal > 0 ? $this->costoMaterial($i) / $costoTotal * 100 : 0)
                                 <div>
                                     <div class="flex justify-between text-[10px] text-slate-600">
                                         <span class="truncate">{{ $material['nombre'] ?: 'Material' }}</span>
-                                        <span>{{ number_format((float) ($material['costo_total'] ?? 0), 0, ',', '.') }}</span>
+                                        <span>{{ number_format($this->costoMaterial($i), 0, ',', '.') }}</span>
                                     </div>
                                     <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
                                         <div class="h-full rounded-full" style="width: {{ max(2, $porcentaje) }}%; background: {{ $this->colorMaterial($i) }}"></div>
@@ -174,10 +176,15 @@
                     </div>
 
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                        <label class="grid gap-1 text-xs text-emerald-900">Margen de ganancia (%)
-                            <input class="h-9 rounded-md border border-emerald-200 bg-white px-2 text-sm" type="number" min="0" max="1000" wire:model.live="margen">
+                        <label class="grid gap-1 text-xs text-emerald-900">Precio de venta del producto final
+                            <input class="h-9 rounded-md border border-emerald-200 bg-white px-2 text-sm font-bold" type="number" min="0" step="0.01" wire:model.live="precioFinal" placeholder="Ej: 3500">
                         </label>
-                        <p class="mt-2 text-[11px] text-emerald-700">El precio estimado se recalcula al cambiar cantidades, costos o margen.</p>
+                        <div class="mt-3 space-y-1 border-t border-emerald-200 pt-3 text-xs">
+                            <div class="flex justify-between"><span class="text-emerald-700">Costo de materiales usados</span><span class="font-bold text-emerald-900">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>
+                            <div class="flex justify-between"><span class="text-emerald-700">% del precio gastado</span><span class="font-bold text-amber-700">{{ number_format($porcentajeCosto, 1, ',', '.') }}%</span></div>
+                            <div class="flex justify-between"><span class="text-emerald-700">% de ganancia</span><span class="font-bold text-emerald-900">{{ number_format($porcentajeGanancia, 1, ',', '.') }}%</span></div>
+                        </div>
+                        <p class="mt-2 text-[11px] text-emerald-700">El porcentaje se recalcula al cambiar materiales o el precio final.</p>
                     </div>
                 </aside>
             </div>
