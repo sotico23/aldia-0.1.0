@@ -5,6 +5,7 @@ namespace App\Livewire\Boms;
 use App\Helpers\SearchHelper;
 use App\Http\Controllers\Backend\BomController;
 use App\Models\Bom;
+use App\Models\Producto;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -30,6 +31,8 @@ class Index extends Component
 
     public const UNIDADES = ['unid', 'kg', 'gr', 'litro', 'ml', 'm', 'm²', 'paq', 'caja', 'docena', 'porción', 'pieza'];
 
+    private const COLORES = ['#8b5cf6', '#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#14b8a6', '#ec4899', '#6366f1'];
+
     public string $busqueda = '';
 
     public string $activo = '';
@@ -43,6 +46,8 @@ class Index extends Component
     public string $vista = 'tabla';
 
     public bool $formOpen = false;
+
+    public bool $canvasOpen = false;
 
     public string $mensaje = '';
 
@@ -136,11 +141,14 @@ class Index extends Component
     public function agregarMaterial(): void
     {
         $this->form['materiales'][] = [
+            'producto_id' => null,
             'nombre' => '',
             'cantidad' => 1,
             'unidad' => 'unid',
             'costo_unitario' => 0,
             'costo_total' => 0,
+            'x' => 40 + (count($this->form['materiales'] ?? []) % 4) * 190,
+            'y' => 40 + intdiv(count($this->form['materiales'] ?? []), 4) * 96,
         ];
     }
 
@@ -164,6 +172,92 @@ class Index extends Component
         );
     }
 
+    public function abrirCanvas(): void
+    {
+        if (! $this->formOpen) {
+            $this->nueva();
+        }
+        $this->canvasOpen = true;
+    }
+
+    public function cerrarCanvas(): void
+    {
+        $this->canvasOpen = false;
+    }
+
+    public function guardarDesdeCanvas(BomController $controller): void
+    {
+        $this->guardar($controller);
+        if (! $this->getErrorBag()->isEmpty()) {
+            return;
+        }
+        $this->canvasOpen = false;
+    }
+
+    /** Agrega un producto del catálogo como material arrastrado al lienzo. */
+    public function agregarMaterialProducto(int $productoId): void
+    {
+        Gate::authorize('mrp.boms.create');
+        $producto = Producto::where('owner_id', auth()->user()->getOwnerId())->findOrFail($productoId);
+        $unidad = match ($producto->unidad_medida) {
+            'kg' => 'kg',
+            'lt' => 'litro',
+            default => 'unid',
+        };
+        $total = count($this->form['materiales'] ?? []);
+
+        $this->form['materiales'][] = [
+            'producto_id' => $producto->id,
+            'nombre' => $producto->nombre,
+            'cantidad' => 1,
+            'unidad' => $unidad,
+            'costo_unitario' => $this->costoPorUnidad($producto, $unidad),
+            'costo_total' => $this->costoPorUnidad($producto, $unidad),
+            'x' => 40 + ($total % 4) * 190,
+            'y' => 40 + intdiv($total, 4) * 96,
+        ];
+        $this->resetValidation();
+    }
+
+    public function moverMaterial(int $index, int $x, int $y): void
+    {
+        if (! isset($this->form['materiales'][$index])) {
+            return;
+        }
+        $this->form['materiales'][$index]['x'] = max(0, $x);
+        $this->form['materiales'][$index]['y'] = max(0, $y);
+    }
+
+    /** Recalcula el costo unitario al elegir otra medida (gramos, cm, docena...). */
+    public function cambiarUnidad(int $index, string $unidad): void
+    {
+        if (! isset($this->form['materiales'][$index])) {
+            return;
+        }
+        if (! in_array($unidad, self::UNIDADES, true)) {
+            return;
+        }
+
+        $material = &$this->form['materiales'][$index];
+        $material['unidad'] = $unidad;
+        if (! empty($material['producto_id'])) {
+            $producto = Producto::where('owner_id', auth()->user()->getOwnerId())
+                ->find($material['producto_id']);
+            if ($producto !== null) {
+                $material['costo_unitario'] = $this->costoPorUnidad($producto, $unidad);
+            }
+        }
+        $material['costo_total'] = round(
+            (float) ($material['cantidad'] ?? 0) * (float) ($material['costo_unitario'] ?? 0),
+            2,
+        );
+    }
+
+    public function colorMaterial(int $index): string
+    {
+        return self::COLORES[$index % count(self::COLORES)];
+    }
+
     public function guardar(BomController $controller): void
     {
         Gate::authorize($this->editando === null ? 'mrp.boms.create' : 'mrp.boms.edit');
@@ -181,11 +275,14 @@ class Index extends Component
             $cantidad = (float) ($material['cantidad'] ?? 0);
             $costoUnitario = (float) ($material['costo_unitario'] ?? 0);
             $materiales[] = [
+                'producto_id' => $material['producto_id'] ?? null,
                 'nombre' => trim((string) $material['nombre']),
                 'cantidad' => $cantidad,
                 'unidad' => $material['unidad'] ?: 'unid',
                 'costo_unitario' => $costoUnitario,
                 'costo_total' => round($cantidad * $costoUnitario, 2),
+                'x' => (int) ($material['x'] ?? 40),
+                'y' => (int) ($material['y'] ?? 40),
             ];
         }
         $datos['materiales'] = $materiales;
@@ -257,6 +354,12 @@ class Index extends Component
         return view('livewire.boms.index', [
             'boms' => $boms,
             'bomDetalle' => $this->detalle === null ? null : $this->boms()->find($this->detalle),
+            'materialesDisponibles' => Producto::where('owner_id', auth()->user()->getOwnerId())
+                ->where('activo', true)
+                ->whereNull('parent_id')
+                ->orderBy('nombre')
+                ->limit(200)
+                ->get(['id', 'nombre', 'codigo', 'precio_compra', 'precio_venta', 'unidad_medida']),
         ])->layout('components.app-layout', [
             'breadcrumbs' => [['title' => 'Composiciones', 'href' => route('boms.index')]],
         ]);
@@ -272,14 +375,32 @@ class Index extends Component
     {
         return collect($bom->materiales ?? [])
             ->map(fn ($material): array => [
+                'producto_id' => $material['producto_id'] ?? null,
                 'nombre' => (string) ($material['nombre'] ?? ''),
                 'cantidad' => (float) ($material['cantidad'] ?? 0),
                 'unidad' => (string) ($material['unidad'] ?? 'unid'),
                 'costo_unitario' => (float) ($material['costo_unitario'] ?? 0),
                 'costo_total' => (float) ($material['costo_total'] ?? 0),
+                'x' => (int) ($material['x'] ?? 40),
+                'y' => (int) ($material['y'] ?? 40),
             ])
             ->values()
             ->all();
+    }
+
+    /** Costo de una unidad de medida a partir del precio base del producto. */
+    private function costoPorUnidad(Producto $producto, string $unidad): float
+    {
+        $precio = (float) ($producto->precio_compra ?: $producto->precio_venta);
+        $base = $producto->unidad_medida ?: 'unidad';
+
+        return match (true) {
+            $base === 'kg' && $unidad === 'gr' => round($precio / 1000, 2),
+            $base === 'lt' && $unidad === 'ml' => round($precio / 1000, 2),
+            $base === 'unidad' && $unidad === 'docena' => round($precio * 12, 2),
+            $base === 'unidad' && $unidad === 'caja' => round($precio * 12, 2),
+            default => $precio,
+        };
     }
 
     /** @return array<string, mixed> */

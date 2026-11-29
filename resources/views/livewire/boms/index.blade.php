@@ -14,6 +14,7 @@
         </div>
         <div class="flex w-full flex-wrap gap-2 sm:w-auto">
             @can('mrp.boms.create')
+                <button type="button" class="{{ $button }} w-full justify-center sm:w-auto" wire:click="abrirCanvas">🧩 Lienzo de materiales</button>
                 <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nueva">Nueva composición</button>
             @endcan
         </div>
@@ -134,6 +135,10 @@
 
     @if($formOpen)
         @include('livewire.boms.formulario')
+    @endif
+
+    @if($canvasOpen)
+        @include('livewire.boms.canvas')
     @endif
 
     @if($detalle && $bomDetalle)

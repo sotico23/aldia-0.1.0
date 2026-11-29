@@ -2,6 +2,7 @@
 
 use App\Livewire\Boms\Index;
 use App\Models\Bom;
+use App\Models\Producto;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Livewire\Livewire;
@@ -86,6 +87,36 @@ test('filtra por búsqueda, tipo y estado', function () {
         ->set('activo', '0')
         ->assertViewHas('boms', fn ($boms): bool => $boms->total() === 1
             && $boms->first()->nombre === 'BOM Inactiva');
+});
+
+test('el lienzo convierte medidas y calcula el costo del material arrastrado', function () {
+    $producto = Producto::factory()->create([
+        'owner_id' => $this->user->getOwnerId(),
+        'user_id' => $this->user->id,
+        'nombre' => 'Harina especial',
+        'precio_compra' => 5000,
+        'precio_venta' => 7000,
+        'unidad_medida' => 'kg',
+        'activo' => true,
+    ]);
+
+    Livewire::test(Index::class)
+        ->call('abrirCanvas')
+        ->assertSet('canvasOpen', true)
+        ->assertViewHas('materialesDisponibles', fn ($materiales): bool => $materiales->contains('id', $producto->id))
+        ->call('agregarMaterialProducto', $producto->id)
+        ->assertSet('form.materiales.0.nombre', 'Harina especial')
+        ->assertSet('form.materiales.0.unidad', 'kg')
+        ->assertSet('form.materiales.0.costo_unitario', 5000.0)
+        ->call('cambiarUnidad', 0, 'gr')
+        ->assertSet('form.materiales.0.unidad', 'gr')
+        ->assertSet('form.materiales.0.costo_unitario', 5.0)
+        ->set('form.materiales.0.cantidad', 200)
+        ->call('actualizarMaterial', 0)
+        ->assertSet('form.materiales.0.costo_total', 1000.0)
+        ->call('moverMaterial', 0, 120, 90)
+        ->assertSet('form.materiales.0.x', 120)
+        ->assertSet('form.materiales.0.y', 90);
 });
 
 test('edita, ve y elimina una composición', function () {
