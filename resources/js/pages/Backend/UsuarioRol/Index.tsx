@@ -803,6 +803,14 @@ export default function Index({
                                 <Globe className="h-4 w-4" /> Panel Master
                             </TabsTrigger>
                         )}
+                        {is_master && (
+                            <TabsTrigger
+                                value="suscripciones"
+                                className="gap-2 rounded-lg data-[state=active]:shadow-sm"
+                            >
+                                <CalendarDays className="h-4 w-4" /> Suscripciones
+                            </TabsTrigger>
+                        )}
                     </TabsList>
 
                     {/* === ASIGNACIONES TAB === */}
@@ -2524,6 +2532,16 @@ export default function Index({
                                         </div>
                                     )}
                             </div>
+                        </TabsContent>
+                    )}
+                    {is_master && (
+                        <TabsContent value="suscripciones" className="mt-4">
+                            <iframe
+                                src="/usuarios-roles/suscripciones?embedded=1"
+                                className="w-full rounded-xl border-0"
+                                style={{ minHeight: '700px' }}
+                                title="Pruebas y Suscripciones"
+                            />
                         </TabsContent>
                     )}
                 </Tabs>

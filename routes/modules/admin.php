@@ -18,6 +18,7 @@ use App\Http\Controllers\Backend\WalletSettingsController;
 use App\Http\Controllers\Backend\WebhookSettingsController;
 use App\Http\Controllers\Backend\WebSettingController;
 use App\Livewire\SystemSettingsPage;
+use App\Livewire\UsuariosSuscripciones;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\RoleMiddleware;
 
@@ -138,5 +139,8 @@ Route::middleware(['permission:admin.usuarios.viewAny'])->group(function () {
 
     Route::patch('usuarios-roles/public-profile/{publicProfile}/toggle-official', [UsuarioRolController::class, 'toggleOfficial'])->name('usuarios-roles.toggle-official')->middleware('ownership:publicProfile');
     Route::patch('usuarios-roles/public-profile/{publicProfile}/toggle-status', [UsuarioRolController::class, 'toggleStatus'])->name('usuarios-roles.toggle-status')->middleware('ownership:publicProfile');
+    Route::get('usuarios-roles/suscripciones', UsuariosSuscripciones::class)
+        ->name('usuarios-roles.subscriptions')
+        ->middleware(RoleMiddleware::using('Master'));
     Route::resource('usuarios-roles', UsuarioRolController::class)->except(['create', 'show', 'edit', 'update'])->middleware('ownership:usuarioRol');
 });
