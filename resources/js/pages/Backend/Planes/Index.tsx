@@ -9,12 +9,13 @@ import {
     Loader2,
 } from 'lucide-react';
 import { useState } from 'react';
-import { start } from '@/actions/App/Http/Controllers/Backend/SubscriptionCheckoutController';
+import { cancel, start } from '@/actions/App/Http/Controllers/Backend/SubscriptionCheckoutController';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { contacto } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 
 interface Plan {
@@ -215,19 +216,14 @@ export default function PlanesIndex({
                     )}
 
                     {pending_payment && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                            <span>
-                                Tienes un intento de pago pendiente. Si cerraste
-                                la ventana antes de completar el pago, puedes
-                                cancelarlo para intentar nuevamente.
-                            </span>
+                        <div className="flex justify-end">
                             <Button
                                 type="button"
                                 size="sm"
                                 variant="outline"
                                 onClick={() =>
                                     router.get(
-                                        `/planes/pago/${pending_payment}/cancelar`,
+                                        cancel.url(pending_payment),
                                     )
                                 }
                             >
@@ -333,7 +329,7 @@ export default function PlanesIndex({
 
                                     {plan.nombre === 'Corporativo' ? (
                                         <Button className="w-full" asChild>
-                                            <Link href="/mensajes">
+                                            <Link href={contacto.url()}>
                                                 <Info className="mr-1 h-4 w-4" />
                                                 Contactar ventas
                                             </Link>
@@ -387,7 +383,7 @@ export default function PlanesIndex({
                         <p className="text-xs text-muted-foreground">
                             ¿Necesitas ayuda para elegir un plan?{' '}
                             <Link
-                                href="/mensajes"
+                                href={contacto.url()}
                                 className="font-medium text-primary hover:underline"
                             >
                                 Contáctanos

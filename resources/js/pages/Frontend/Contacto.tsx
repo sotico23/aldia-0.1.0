@@ -37,7 +37,6 @@ export default function Contacto({
                 appName={appName}
                 appLogo={appLogo}
                 nav={nav}
-                activePage="contacto"
                 canRegister
             />
 

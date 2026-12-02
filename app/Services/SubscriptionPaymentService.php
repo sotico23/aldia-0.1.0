@@ -81,7 +81,22 @@ class SubscriptionPaymentService
             if ($hasActiveTrial) {
                 throw ValidationException::withMessages(['plan' => 'La prueba gratuita sigue vigente; podrás pagar cuando finalice.']);
             }
-            if (SubscriptionPaymentAttempt::where('business_id', $ownerId)->where('status', 'pending')->exists()) {
+            $snapshot = [
+                'name' => $name,
+                'billing_cycle' => $billingCycle,
+                'duration_value' => $durationValue,
+                'duration_unit' => $durationUnit,
+                'permissions' => $permissions,
+                'features' => array_values((array) ($plan['caracteristicas'] ?? [])),
+            ];
+            $pending = SubscriptionPaymentAttempt::where('business_id', $ownerId)->where('status', 'pending')->first();
+            if ($pending) {
+                if ($gateway === 'paypal' && $pending->gateway === $gateway && $pending->provider_order_id
+                    && $pending->payment_config_id === $config->id && $pending->amount === $amount
+                    && $pending->currency === $currency && array_intersect_key($pending->plan_snapshot, $snapshot) == $snapshot) {
+                    return $pending;
+                }
+
                 throw ValidationException::withMessages(['plan' => 'Ya existe un intento de pago pendiente.']);
             }
 
@@ -92,14 +107,7 @@ class SubscriptionPaymentService
                 'gateway' => $gateway,
                 'amount' => $amount,
                 'currency' => $currency,
-                'plan_snapshot' => [
-                    'name' => $name,
-                    'billing_cycle' => $billingCycle,
-                    'duration_value' => $durationValue,
-                    'duration_unit' => $durationUnit,
-                    'permissions' => $permissions,
-                    'features' => array_values((array) ($plan['caracteristicas'] ?? [])),
-                ],
+                'plan_snapshot' => $snapshot,
             ]);
         });
     }

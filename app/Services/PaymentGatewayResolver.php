@@ -70,14 +70,9 @@ class PaymentGatewayResolver
             $available = array_values(array_intersect($available, $config->platform_gateways));
         }
 
-        // Si el modo es single y el default no está disponible, usar el primero disponible
-        if ($mode === 'single' && $default && ! in_array($default, $available, true)) {
-            $default = $available[0] ?? null;
-        }
-
-        // Si el modo es multiple y el default no está disponible, usar el primero disponible
-        if ($mode === 'multiple' && $default && ! in_array($default, $available, true)) {
-            $default = $available[0] ?? null;
+        if (($mode === 'single' || $default !== null) && ! in_array($default, $available, true)) {
+            $platformDefault = $config?->platform_default_gateway;
+            $default = in_array($platformDefault, $available, true) ? $platformDefault : ($available[0] ?? null);
         }
 
         return [

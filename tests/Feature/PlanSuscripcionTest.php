@@ -69,6 +69,14 @@ test('la página de planes usa el tag planes y la configuración global', functi
             ->where('gateway', 'manual'));
 });
 
+test('la página pública de contacto está disponible para el usuario de planes', function () {
+    configurarPlanesDePrueba(true);
+
+    $this->get(route('contacto'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Frontend/Contacto'));
+});
+
 test('registra la suscripción al plan elegido', function () {
     configurarPlanesDePrueba(true);
 

@@ -346,6 +346,7 @@ test('subscription checkout verifies Mercado Pago before activating a custom pla
     $plan = ['nombre' => 'Plan mensual', 'precio' => '$1.000', 'periodo' => '/mes'];
     $settings->update(['subscriptions_active' => true, 'default_currency' => 'CLP', 'planes' => [$plan]]);
     WebSetting::clearCache();
+    $this->masterConfig->update(['payment_default_gateway' => 'mercadopago']);
     Http::fake(['api.mercadopago.com/checkout/preferences' => Http::response([
         'id' => 'PREF-1', 'sandbox_init_point' => 'https://sandbox.mercadopago.com/checkout',
     ])]);
@@ -448,12 +449,18 @@ test('subscription checkout verifies PayPal before activating a custom plan', fu
             'id' => 'PP-ORDER-1',
             'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=PP-ORDER-1']],
         ]),
+        'api-m.sandbox.paypal.com/v2/checkout/orders/PP-ORDER-1' => Http::response([
+            'id' => 'PP-ORDER-1',
+            'status' => 'CREATED',
+            'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=PP-ORDER-1']],
+        ]),
         'api-m.sandbox.paypal.com/v2/checkout/orders/PP-ORDER-1/capture' => Http::response([
             'status' => 'COMPLETED',
             'purchase_units' => [[
                 'payments' => [
                     'captures' => [[
                         'id' => 'PP-CAP-1',
+                        'status' => 'COMPLETED',
                         'amount' => ['value' => '19.99', 'currency_code' => 'USD'],
                     ]],
                 ],
@@ -461,12 +468,18 @@ test('subscription checkout verifies PayPal before activating a custom plan', fu
         ]),
     ]);
 
-    $this->actingAs($this->user)->withHeader('X-Inertia', 'true')->post(route('planes.payment.start'), [
+    $payload = [
         'plan' => 0, 'fingerprint' => app(SubscriptionPaymentService::class)->fingerprint($plan, 'USD'), 'gateway' => 'paypal',
-    ])->assertStatus(409);
+    ];
+    $this->actingAs($this->user)->withHeader('X-Inertia', 'true')->post(route('planes.payment.start'), $payload)->assertStatus(409);
 
     $attempt = SubscriptionPaymentAttempt::firstOrFail();
     expect($attempt->provider_order_id)->toBe('PP-ORDER-1');
+
+    $this->post(route('planes.payment.start'), $payload)
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', 'https://www.sandbox.paypal.com/checkoutnow?token=PP-ORDER-1');
+    expect(SubscriptionPaymentAttempt::count())->toBe(1);
 
     $this->actingAs($this->user)->get(route('planes.payment.return', ['reference' => $attempt->reference, 'token' => 'PP-ORDER-1']))
         ->assertSessionHas('success');
@@ -475,7 +488,7 @@ test('subscription checkout verifies PayPal before activating a custom plan', fu
         ->and(Subscription::withoutGlobalScopes()->where('business_id', $this->user->id)->where('status', 'active')->count())->toBe(1);
 });
 
-test('subscription activation applies custom duration and syncs plan permissions', function () {
+test('subscription activation records the configured duration and permissions', function () {
     Permission::firstOrCreate(['name' => 'ventas.ventas.viewAny', 'guard_name' => 'web']);
     Permission::firstOrCreate(['name' => 'inventario.productos.viewAny', 'guard_name' => 'web']);
 
@@ -562,7 +575,7 @@ test('subscription checkout verifies Webpay before activating a custom plan and 
     $attempt = SubscriptionPaymentAttempt::firstOrFail();
     expect($attempt->provider_order_id)->toBe('WP-TOKEN-1');
 
-    $this->actingAs($this->user)->get(route('planes.payment.webpay', $attempt->reference))
+    $this->withoutHeader('X-Inertia')->get(route('planes.payment.webpay', $attempt->reference))
         ->assertSuccessful()
         ->assertSee('WP-TOKEN-1');
 
@@ -574,7 +587,7 @@ test('subscription checkout verifies Webpay before activating a custom plan and 
         ->and(Subscription::withoutGlobalScopes()->where('business_id', $this->user->id)->where('status', 'active')->count())->toBe(1);
 });
 
-test('subscription activation applies custom duration and syncs plan permissions', function () {
+test('subscription activation grants permissions for a ninety-day plan', function () {
     Permission::firstOrCreate(['name' => 'ventas.ventas.viewAny', 'guard_name' => 'web']);
     Permission::firstOrCreate(['name' => 'inventario.productos.viewAny', 'guard_name' => 'web']);
 

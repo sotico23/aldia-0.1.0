@@ -28,18 +28,20 @@ class SubscriptionCheckoutController extends Controller
         $attempt = $service->createAttempt($request->user(), $data['plan'], $data['fingerprint'], $data['gateway']);
         $config = PaymentConfig::withoutGlobalScope(OwnerScope::class)->findOrFail($attempt->payment_config_id);
 
-        $capture = $resolver->captureStates($config);
-        if (! in_array($data['gateway'], $capture['available'], true)) {
-            throw new \DomainException('La pasarela seleccionada no está disponible para captación.');
-        }
-        if ($capture['mode'] === 'single' && $data['gateway'] !== ($capture['default'] ?? null)) {
-            throw new \DomainException('El modo de captación está configurado en método único. Use la pasarela predeterminada.');
-        }
-
         try {
+            $capture = $resolver->captureStates($config);
+            if (! in_array($data['gateway'], $capture['available'], true)) {
+                throw new \DomainException('La pasarela seleccionada no está disponible para captación.');
+            }
+            if ($capture['mode'] === 'single' && $data['gateway'] !== $capture['default']) {
+                throw new \DomainException('El modo de captación está configurado en método único. Usa la pasarela predeterminada.');
+            }
+
             return match ($attempt->gateway) {
                 'mercadopago' => $this->startMercadoPago($attempt, $config),
-                'paypal' => $this->startPayPal($attempt, $config),
+                'paypal' => $attempt->provider_order_id
+                    ? $this->resumePayPal($attempt, $config, $service)
+                    : $this->startPayPal($attempt, $config),
                 'webpay' => $this->startWebpay($request, $attempt, $config, $webpay),
             };
         } catch (\Throwable $exception) {
@@ -81,11 +83,9 @@ class SubscriptionCheckoutController extends Controller
         $attempt = SubscriptionPaymentAttempt::where('reference', $reference)->firstOrFail();
         abort_unless($attempt->business_id === $request->user()->getOwnerId(), 403);
 
-        if ($attempt->status === 'pending') {
-            $attempt->update(['status' => 'cancelled']);
-        }
+        SubscriptionPaymentAttempt::whereKey($attempt->id)->where('status', 'pending')->update(['status' => 'cancelled']);
 
-        return redirect()->route('planes.index')->withErrors(['plan' => 'El pago fue cancelado. Puedes intentarlo nuevamente.']);
+        return redirect()->route('planes.index')->with('success', 'El pago fue cancelado. Puedes intentarlo nuevamente.');
     }
 
     public function return(Request $request, string $reference, SubscriptionPaymentService $service, WebpayService $webpay): RedirectResponse
@@ -165,10 +165,8 @@ class SubscriptionCheckoutController extends Controller
                 ],
             ])->throw()->json();
 
-        $approveUrl = collect($order['links'] ?? [])->firstWhere('rel', 'approve')['href'] ?? null;
-        $host = is_string($approveUrl) ? parse_url($approveUrl, PHP_URL_HOST) : null;
-        if (! is_string($approveUrl) || parse_url($approveUrl, PHP_URL_SCHEME) !== 'https' || ! is_string($host)
-            || ! preg_match('/(^|\.)paypal\.com$/', $host) || empty($order['id'])) {
+        $approveUrl = $this->paypalApprovalUrl($order);
+        if (empty($order['id'])) {
             throw new \RuntimeException('Respuesta incompleta de PayPal.');
         }
 
@@ -182,6 +180,44 @@ class SubscriptionCheckoutController extends Controller
         ]);
 
         return Inertia::location($approveUrl);
+    }
+
+    private function resumePayPal(SubscriptionPaymentAttempt $attempt, PaymentConfig $config, SubscriptionPaymentService $service): Response
+    {
+        $baseUrl = $this->paypalBaseUrl($config);
+        $orderId = rawurlencode($attempt->provider_order_id);
+        $response = Http::timeout(15)->connectTimeout(5)->withToken($this->paypalAccessToken($config, $baseUrl))
+            ->get("{$baseUrl}/v2/checkout/orders/{$orderId}");
+
+        if ($response->notFound() || $response->json('status') === 'VOIDED') {
+            SubscriptionPaymentAttempt::whereKey($attempt->id)->where('status', 'pending')->update(['status' => 'failed']);
+
+            throw new \DomainException('La orden de PayPal ya no está disponible. Puedes volver a pagar.');
+        }
+
+        $order = $response->throw()->json();
+        if (($order['status'] ?? null) === 'COMPLETED') {
+            $this->completePayPal($attempt, $order, $service);
+
+            return redirect()->route('planes.index')->with('success', 'Pago confirmado y plan activado.');
+        }
+        if (($order['status'] ?? null) === 'APPROVED') {
+            return Inertia::location(route('planes.payment.return', $attempt->reference));
+        }
+
+        return Inertia::location($this->paypalApprovalUrl($order));
+    }
+
+    /** @param array<string, mixed> $order */
+    private function paypalApprovalUrl(array $order): string
+    {
+        $url = collect($order['links'] ?? [])->first(fn (array $link): bool => in_array($link['rel'] ?? null, ['approve', 'payer-action'], true))['href'] ?? null;
+        $host = is_string($url) ? parse_url($url, PHP_URL_HOST) : null;
+        if (! is_string($url) || parse_url($url, PHP_URL_SCHEME) !== 'https' || ! is_string($host) || ! preg_match('/(^|\.)paypal\.com$/', $host)) {
+            throw new \RuntimeException('Respuesta incompleta de PayPal.');
+        }
+
+        return $url;
     }
 
     private function startWebpay(Request $request, SubscriptionPaymentAttempt $attempt, PaymentConfig $config, WebpayService $webpay): Response
@@ -268,19 +304,7 @@ class SubscriptionCheckoutController extends Controller
                 ->post("{$baseUrl}/v2/checkout/orders/{$orderId}/capture")
                 ->throw()->json();
 
-            $captureUnit = $capture['purchase_units'][0]['payments']['captures'][0] ?? null;
-            $captureId = (string) ($captureUnit['id'] ?? '');
-            $capturedAmount = number_format((float) ($captureUnit['amount']['value'] ?? 0), 2, '.', '');
-            $capturedCurrency = (string) ($captureUnit['amount']['currency_code'] ?? '');
-            $expectedAmount = (string) ($attempt->plan_snapshot['paypal_amount'] ?? $attempt->amount);
-            $expectedCurrency = (string) ($attempt->plan_snapshot['paypal_currency'] ?? $attempt->currency);
-
-            if (($capture['status'] ?? null) !== 'COMPLETED' || $captureId === ''
-                || $capturedAmount !== $expectedAmount || $capturedCurrency !== $expectedCurrency) {
-                throw new \DomainException('Captura de PayPal incompleta o monto incorrecto.');
-            }
-
-            $service->completeVerifiedPayment($attempt, $attempt->provider_order_id, $captureId, $attempt->amount, $attempt->currency);
+            $this->completePayPal($attempt, $capture, $service);
 
             return redirect()->route('planes.index')->with('success', 'Pago confirmado y plan activado.');
         } catch (\Throwable $exception) {
@@ -288,6 +312,24 @@ class SubscriptionCheckoutController extends Controller
 
             return redirect()->route('planes.index')->withErrors(['plan' => 'No se pudo confirmar el pago con PayPal.']);
         }
+    }
+
+    /** @param array<string, mixed> $order */
+    private function completePayPal(SubscriptionPaymentAttempt $attempt, array $order, SubscriptionPaymentService $service): void
+    {
+        $capture = $order['purchase_units'][0]['payments']['captures'][0] ?? null;
+        $captureId = (string) ($capture['id'] ?? '');
+        $amount = number_format((float) ($capture['amount']['value'] ?? 0), 2, '.', '');
+        $currency = $capture['amount']['currency_code'] ?? null;
+        $expectedAmount = (string) ($attempt->plan_snapshot['paypal_amount'] ?? $attempt->amount);
+        $expectedCurrency = $attempt->plan_snapshot['paypal_currency'] ?? $attempt->currency;
+
+        if (($order['status'] ?? null) !== 'COMPLETED' || ($capture['status'] ?? null) !== 'COMPLETED'
+            || $captureId === '' || $amount !== $expectedAmount || $currency !== $expectedCurrency) {
+            throw new \DomainException('Captura de PayPal incompleta o monto incorrecto.');
+        }
+
+        $service->completeVerifiedPayment($attempt, $attempt->provider_order_id, $captureId, $attempt->amount, $attempt->currency);
     }
 
     private function returnWebpay(Request $request, SubscriptionPaymentAttempt $attempt, PaymentConfig $config, SubscriptionPaymentService $service, WebpayService $webpay): RedirectResponse
