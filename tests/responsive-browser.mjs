@@ -160,6 +160,13 @@ export async function startFixtureServer() {
             }
             if (request.method !== 'GET' && request.method !== 'HEAD') {
                 writeRequests.push({ method: request.method, path: url.pathname });
+                if (request.method === 'PATCH' && url.pathname === '/configuracion-web/whatsapp-contact') {
+                    let body = '';
+                    for await (const chunk of request) body += chunk;
+                    writeRequests.at(-1).body = JSON.parse(body);
+                    response.writeHead(303, { Location: '/configuracion-web' }).end();
+                    return;
+                }
                 if (request.method === 'POST' && url.pathname === '/pos') {
                     response.writeHead(303, { Location: '/pos?sale-completed' }).end();
                     return;

@@ -105,6 +105,9 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
         ->name('configuracion-web.system-settings')
         ->middleware('permission:admin.web-settings.edit');
 
+    Route::patch('configuracion-web/whatsapp-contact', [WebSettingController::class, 'updateWhatsAppContact'])
+        ->name('configuracion-web.whatsapp-contact.update')
+        ->middleware(RoleMiddleware::using('Master'));
     Route::resource('configuracion-web', WebSettingController::class)->only(['index', 'update']);
 });
 

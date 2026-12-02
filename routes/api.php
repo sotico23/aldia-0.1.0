@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Bot\OpenApiController;
 use App\Http\Controllers\Api\Bot\ResourceBotController;
 use App\Http\Controllers\Api\Bot\TransversalBotController;
 use App\Http\Controllers\Api\Bot\VentaBotController;
+use App\Http\Controllers\Api\Bot\VentaRapidaBotController;
 use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\Delivery\DeliveryOrdenController;
 use App\Http\Controllers\Api\Delivery\PushDeviceController;
@@ -149,6 +150,11 @@ Route::prefix('v1/bot')->middleware(['agent-api', 'ability:agent:write', 'thrott
     Route::post('clientes', [ClienteBotController::class, 'store']);
     Route::put('clientes/{cliente}', [ClienteBotController::class, 'update']);
     Route::delete('clientes/{cliente}', [ClienteBotController::class, 'destroy']);
+
+    // Venta en lenguaje natural desde Telegram/n8n. Identifica al usuario por
+    // `telegram_id`/`sender_id` y calcula precios, IVA, total y stock en el
+    // servidor (nunca confía en totales externos).
+    Route::post('ventas-rapidas', [VentaRapidaBotController::class, 'store']);
 
     Route::post('ventas', [VentaBotController::class, 'store']);
     Route::put('ventas/{venta}', [VentaBotController::class, 'update']);

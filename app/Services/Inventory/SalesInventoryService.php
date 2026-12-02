@@ -26,18 +26,20 @@ class SalesInventoryService
         array $items,
         int $ownerId,
         int $userId,
-        array $almacenIds
+        array $almacenIds,
+        bool $decrementMainStock = true
     ): void {
         Log::info('SalesInventoryService::processSaleInventory START', [
             'venta_id' => $venta->id,
             'items_count' => count($items),
             'items' => $items,
             'almacenIds' => $almacenIds,
+            'decrementMainStock' => $decrementMainStock,
         ]);
 
-        DB::transaction(function () use ($venta, $items, $ownerId, $userId, $almacenIds) {
+        DB::transaction(function () use ($venta, $items, $ownerId, $userId, $almacenIds, $decrementMainStock) {
             foreach ($items as $item) {
-                $this->processItem($venta, $item, $ownerId, $userId, $almacenIds);
+                $this->processItem($venta, $item, $ownerId, $userId, $almacenIds, $decrementMainStock);
             }
         });
     }
@@ -50,7 +52,8 @@ class SalesInventoryService
         array $item,
         int $ownerId,
         int $userId,
-        array $almacenIds
+        array $almacenIds,
+        bool $decrementMainStock = true
     ): void {
         $producto = Producto::findOrFail($item['producto_id']);
         $cantidadVendida = (float) $item['cantidad'];
@@ -62,16 +65,20 @@ class SalesInventoryService
             $almacenId = $almacenIds[0] ?? 0;
         }
 
-        // 1. DESCUENTO DE RECARGAS (Cilindros llenos) - EGRESO con lockForUpdate
-        $this->decrementProductStock(
-            productoId: $producto->id,
-            cantidad: $cantidadVendida,
-            almacenId: $almacenId,
-            userId: $userId,
-            tipoMovimiento: 'EGRESO',
-            descripcion: "Venta POS #{$venta->id}",
-            ownerId: $ownerId,
-        );
+        // 1. DESCUENTO DE RECARGAS (Cilindros llenos) - EGRESO con lockForUpdate.
+        // Las ventas del bot ya descontaron el stock principal en su propia
+        // transacción y usan este servicio solo para los envases.
+        if ($decrementMainStock) {
+            $this->decrementProductStock(
+                productoId: $producto->id,
+                cantidad: $cantidadVendida,
+                almacenId: $almacenId,
+                userId: $userId,
+                tipoMovimiento: 'EGRESO',
+                descripcion: "Venta POS #{$venta->id}",
+                ownerId: $ownerId,
+            );
+        }
 
         // 2. MANEJO DE ENVASES RETORNABLES
         if ($producto->envase_retornable && $producto->envase_producto_id && $producto->envase_producto_id != $producto->id) {
@@ -155,14 +162,19 @@ class SalesInventoryService
         int $userId,
         int $ownerId
     ): void {
-        // Crear DetalleVenta para el envase (visible en ticket/factura)
-        DetalleVenta::create([
+        // Crear DetalleVenta para el envase (visible en ticket/factura).
+        // `owner_id` no es fillable: se asigna explícitamente para que el
+        // detalle quede en el tenant de la venta y no en el del token técnico.
+        $detalleEnvase = new DetalleVenta([
             'venta_id' => $venta->id,
             'producto_id' => $envaseProducto->id,
             'cantidad' => $cantidad,
             'precio_unitario' => $envaseProducto->precio_venta,
             'subtotal' => (int) round($cantidad * $envaseProducto->precio_venta),
         ]);
+        $detalleEnvase->owner_id = $venta->owner_id;
+        $detalleEnvase->setRelation('producto', $envaseProducto);
+        $detalleEnvase->save();
 
         // EGRESO: Envase entregado al cliente
         InventoryMovement::registrarMovimiento(

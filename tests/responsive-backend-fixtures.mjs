@@ -50,7 +50,7 @@ export default [
             ]),
         },
     },
-    {path: '/configuracion-web', component: 'Backend/ConfiguracionWeb/Index', props: {settings: {app_name: 'RedCliente', app_logo: null, theme_preset: 'emerald'}, countries: countryFixtures}, countryManagement: true, setup: "[...document.querySelectorAll('button')].find(button => button.innerText.trim().endsWith('Países'))?.click()"},
+    {path: '/configuracion-web', component: 'Backend/ConfiguracionWeb/Index', roles: ['Master'], props: {settings: {id: 1, app_name: 'RedCliente', app_logo: null, theme_preset: 'emerald'}, countries: countryFixtures}, countryManagement: true, setup: "[...document.querySelectorAll('button')].find(button => button.innerText.trim().endsWith('Países'))?.click()"},
     {
         path: '/usuarios-roles',
         component: 'Backend/UsuarioRol/Index',

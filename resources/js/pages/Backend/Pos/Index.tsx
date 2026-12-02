@@ -3752,16 +3752,33 @@ export default function PosIndex({
                                         <a
                                             href={`${whatsapp_contact_url}?text=${encodeURIComponent([
                                                 `Ticket ${ultimaVenta.numero}`,
-                                                ...ultimaVenta.items.map((item) => `${item.cantidad} × ${item.nombre}`),
+                                                `Documento: ${ultimaVenta.tipoDocumento}`,
+                                                ...ultimaVenta.items.map((item) => `${item.nombre}\n${item.cantidad} × ${formatCurrency(item.precio_venta)}`),
+                                                `Subtotal: ${formatCurrency(ultimaVenta.subtotal)}`,
+                                                ...(ultimaVenta.hasDelivery ? [`Despacho: ${formatCurrency(ultimaVenta.deliveryCost)}`] : []),
+                                                ...(ultimaVenta.descuento > 0 ? [`Descuento: ${formatCurrency(ultimaVenta.descuento)}`] : []),
+                                                `IVA: ${formatCurrency(ultimaVenta.iva)}`,
                                                 `Total: ${formatCurrency(ultimaVenta.total)}`,
+                                                `Método de pago: ${ultimaVenta.metodoPago}`,
                                             ].join('\n'))}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                         >
                                             <MessageCircle aria-hidden="true" className="size-4" />
-                                            Enviar por WhatsApp
+                                            Enviar ticket por WhatsApp
                                         </a>
                                     </Button>
+                                )}
+                                {!whatsapp_contact_url && (
+                                    <div className="space-y-1">
+                                        <Button type="button" variant="outline" className="w-full" disabled>
+                                            <MessageCircle aria-hidden="true" className="size-4" />
+                                            Enviar ticket por WhatsApp
+                                        </Button>
+                                        <p className="text-center text-xs text-muted-foreground">
+                                            Configura y guarda el WhatsApp de contacto para habilitar el envío.
+                                        </p>
+                                    </div>
                                 )}
                                 <div className="flex flex-col gap-2 pt-2 sm:flex-row">
                                     <Button

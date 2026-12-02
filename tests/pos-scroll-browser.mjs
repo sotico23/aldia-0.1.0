@@ -102,6 +102,7 @@ try {
     const shareUrl = new URL(await evaluate('document.querySelector("a[href^=\'https://wa.me/\']").href'));
     assert.equal(shareUrl.origin + shareUrl.pathname, 'https://wa.me/56912345678');
     assert.match(shareUrl.searchParams.get('text'), /POS-PRUEBA-42[\s\S]*Producto de prueba 1[\s\S]*14\.990/);
+    assert.match(shareUrl.searchParams.get('text'), /Documento: boleta[\s\S]*IVA:[\s\S]*Método de pago: efectivo/);
     assert.equal(browser.exceptions.length, 0, browser.exceptions.join('\n'));
     console.log('PASS resumen de venta para el WhatsApp configurado');
 } finally {

@@ -25,6 +25,10 @@ use Spatie\Permission\Models\Permission;
 
 class WebSettingController extends Controller implements HasMiddleware
 {
+    private const WHATSAPP_CONTACT_RULE = 'regex:~\Ahttps://wa\.me/[1-9][0-9]{7,14}/?\z~';
+
+    private const WHATSAPP_CONTACT_ERROR = 'Ingresa un enlace https://wa.me/ seguido del número internacional sin espacios ni signo +.';
+
     public static function middleware(): array
     {
         return [
@@ -195,6 +199,19 @@ class WebSettingController extends Controller implements HasMiddleware
         ], $defaults));
     }
 
+    public function updateWhatsAppContact(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'whatsapp_contact_url' => ['present', 'nullable', 'string', self::WHATSAPP_CONTACT_RULE],
+        ], [
+            'whatsapp_contact_url.regex' => self::WHATSAPP_CONTACT_ERROR,
+        ]);
+
+        WebSetting::getSettings()->update($validated);
+
+        return back()->with('success', 'WhatsApp de contacto guardado.');
+    }
+
     public function update(Request $request, WebSetting $configuracion_web): RedirectResponse
     {
         if ($request->has('whatsapp_contact_url')) {
@@ -220,7 +237,7 @@ class WebSettingController extends Controller implements HasMiddleware
             'currency' => 'required|string|max:10',
             'currency_symbol' => 'required|string|max:5',
             'maintenance_mode' => 'boolean',
-            'whatsapp_contact_url' => ['nullable', 'string', 'regex:~\Ahttps://wa\.me/[1-9][0-9]{7,14}/?\z~'],
+            'whatsapp_contact_url' => ['nullable', 'string', self::WHATSAPP_CONTACT_RULE],
             'telegram_login_bot_name' => 'nullable|string|max:255|required_with:telegram_login_bot_token,telegram_login_redirect_uri',
             'telegram_login_bot_token' => 'nullable|string|required_with:telegram_login_bot_name,telegram_login_redirect_uri',
             'telegram_login_redirect_uri' => 'nullable|string|max:255|required_with:telegram_login_bot_name,telegram_login_bot_token',
@@ -292,7 +309,7 @@ class WebSettingController extends Controller implements HasMiddleware
             'footer' => 'nullable|array',
             'footer.*' => 'nullable|string|max:1000',
         ], [
-            'whatsapp_contact_url.regex' => 'Ingresa un enlace https://wa.me/ seguido del número internacional sin espacios ni signo +.',
+            'whatsapp_contact_url.regex' => self::WHATSAPP_CONTACT_ERROR,
         ]);
 
         // Sanitize Telegram Login credentials: strip the leading @ from the
