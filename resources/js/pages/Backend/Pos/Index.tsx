@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import type { Html5Qrcode } from 'html5-qrcode';
 import {
     Barcode,
@@ -38,10 +38,12 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogFooter,
     DialogHeader,
     DialogTitle,
+    DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -338,17 +340,19 @@ function DeliveryControls({
     onAddressChange: (address: string) => void;
     suffix: string;
 }) {
+    const [open, setOpen] = useState(false);
     const selectedRate = rates.find((rate) => String(rate.id) === rateId);
 
     return (
-        <div className="space-y-2 border-t pt-3">
-            <div className="flex items-center gap-2">
+        <Dialog open={open} onOpenChange={setOpen}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-3">
                 <Checkbox
                     id={`include-delivery-${suffix}`}
                     checked={enabled}
-                    onCheckedChange={(checked) =>
-                        onEnabledChange(checked === true)
-                    }
+                    onCheckedChange={(checked) => {
+                        onEnabledChange(checked === true);
+                        setOpen(checked === true);
+                    }}
                 />
                 <Label
                     htmlFor={`include-delivery-${suffix}`}
@@ -356,9 +360,19 @@ function DeliveryControls({
                 >
                     Incluir Despacho
                 </Label>
+                {enabled && (
+                    <DialogTrigger asChild>
+                        <Button type="button" variant="outline" size="sm" className="ml-auto">
+                            Editar despacho
+                        </Button>
+                    </DialogTrigger>
+                )}
             </div>
-            {enabled && (
-                <div className="space-y-3 rounded-lg bg-muted/30 p-3">
+            <DialogContent aria-describedby={undefined} data-testid="pos-delivery-dialog">
+                <DialogHeader>
+                    <DialogTitle>Datos del despacho</DialogTitle>
+                </DialogHeader>
+                <div className="min-w-0 space-y-3">
                     <div className="space-y-1">
                         <Label htmlFor={`delivery-rate-${suffix}`}>
                             Comuna o regla de kilómetros
@@ -521,8 +535,13 @@ function DeliveryControls({
                         />
                     </div>
                 </div>
-            )}
-        </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button">Listo</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -549,6 +568,7 @@ export default function PosIndex({
     delivery_rates?: DeliveryRate[];
     iva_tasa?: number;
 }) {
+    const { whatsapp_contact_url } = usePage<{ whatsapp_contact_url?: string | null }>().props;
     const [cart, setCart] = useState<CartItem[]>(() => {
         try {
             const saved = localStorage.getItem('pos_cart');
@@ -1603,12 +1623,19 @@ export default function PosIndex({
             onStart: () => setProcesando(true),
             onFinish: () => setProcesando(false),
             onSuccess: (page) => {
-                const flash = (page as any)?.props?.flash ?? {};
-                const ultimaVentaId = flash.ultima_venta_id ?? null;
-                const numeroVenta = 'POS-' + Date.now();
+                const flash = page.props.flash as {
+                    error?: string | null;
+                    ultima_venta_id?: number | null;
+                    ultima_venta_numero?: string | null;
+                    ultima_venta_total?: number | null;
+                } | undefined;
+                if (!flash?.ultima_venta_id || !flash.ultima_venta_numero) {
+                    toast.error(flash?.error || 'No se pudo confirmar la venta.');
+                    return;
+                }
                 setUltimaVenta({
-                    ventaId: ultimaVentaId,
-                    numero: numeroVenta,
+                    ventaId: flash.ultima_venta_id,
+                    numero: flash.ultima_venta_numero,
                     items: [...cart],
                     subtotal: subtotal,
                     descuento: descuento,
@@ -1619,7 +1646,7 @@ export default function PosIndex({
                     deliveryAddress,
                     deliveryCommune,
                     iva: iva,
-                    total: total,
+                    total: flash.ultima_venta_total ?? total,
                     metodoPago: metodo,
                     tipoDocumento: tipoDocumento,
                     cupon:
@@ -1680,7 +1707,7 @@ export default function PosIndex({
         >
             <Head title="Caja POS" />
             <div className="@container/pos flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden border-r p-3 pb-24 sm:p-4 @min-[64rem]/pos:pb-4">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden border-r p-3 pb-24 sm:p-4 sm:pb-24 @min-[64rem]/pos:pb-4">
                     <div className="flex items-center gap-3">
                         <div className="relative flex-1">
                             <Search className="absolute top-3 left-3 h-5 w-5 text-muted-foreground" />
@@ -1844,7 +1871,7 @@ export default function PosIndex({
 
                 <div
                     data-testid="pos-cart"
-                    className="hidden min-h-0 w-80 shrink-0 flex-col overflow-hidden bg-muted/10 @min-[64rem]/pos:flex"
+                    className="hidden min-h-0 w-80 shrink-0 flex-col overflow-y-auto overscroll-contain bg-muted/10 @min-[64rem]/pos:flex"
                 >
                     <div className="shrink-0 space-y-2 border-b bg-background p-3 shadow-xs">
                         <div className="flex items-center gap-2">
@@ -1970,7 +1997,7 @@ export default function PosIndex({
 
                     <div
                         ref={cartListRef}
-                        className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain p-3 shrink"
+                        className="flex min-h-24 shrink flex-col gap-2 overflow-y-auto overscroll-contain p-3"
                     >
                         {cart.length > 0 && (
                             <div className="flex items-center justify-between px-1">
@@ -2635,13 +2662,13 @@ export default function PosIndex({
                     <SheetContent
                         aria-describedby={undefined}
                         side="right"
-                        className="flex w-full flex-col p-0 sm:max-w-md"
+                        className="flex h-dvh w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-md"
                     >
                         <SheetHeader className="border-b px-4 py-3">
                             <SheetTitle>Carrito de Compras</SheetTitle>
                         </SheetHeader>
-                        <div className="flex flex-1 flex-col bg-muted/10">
-                            <div className="space-y-4 border-b bg-background p-4 shadow-sm">
+                        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-muted/10">
+                            <div className="shrink-0 space-y-4 border-b bg-background p-4 shadow-sm">
                                 <div className="flex items-center gap-2">
                                     <UserIcon className="h-4 w-4 text-muted-foreground" />
                                     <Select
@@ -2771,7 +2798,7 @@ export default function PosIndex({
                                 </div>
                             </div>
 
-                            <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-4 shrink">
+                            <div className="flex shrink-0 flex-col gap-2 p-4">
                                 {cart.length > 0 && (
                                     <div className="flex items-center justify-between px-1">
                                         <span className="text-xs font-medium text-muted-foreground">
@@ -3720,7 +3747,23 @@ export default function PosIndex({
                                         </Button>
                                     )}
 
-                                <div className="flex gap-2 pt-4">
+                                {whatsapp_contact_url && (
+                                    <Button asChild variant="outline" className="w-full">
+                                        <a
+                                            href={`${whatsapp_contact_url}?text=${encodeURIComponent([
+                                                `Ticket ${ultimaVenta.numero}`,
+                                                ...ultimaVenta.items.map((item) => `${item.cantidad} × ${item.nombre}`),
+                                                `Total: ${formatCurrency(ultimaVenta.total)}`,
+                                            ].join('\n'))}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            <MessageCircle aria-hidden="true" className="size-4" />
+                                            Enviar por WhatsApp
+                                        </a>
+                                    </Button>
+                                )}
+                                <div className="flex flex-col gap-2 pt-2 sm:flex-row">
                                     <Button
                                         variant="outline"
                                         className="flex-1"

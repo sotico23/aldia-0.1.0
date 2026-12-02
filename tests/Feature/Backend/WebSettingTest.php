@@ -5,7 +5,9 @@ use App\Models\WebSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -15,6 +17,63 @@ beforeEach(function () {
 
     $this->user = User::factory()->create();
     $this->user->givePermissionTo('admin.web-settings.viewAny');
+});
+
+test('master can set and remove the global WhatsApp contact', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
+    $this->user->givePermissionTo('admin.web-settings.edit');
+    $settings = WebSetting::factory()->create();
+    $payload = [
+        'app_name' => 'Redcliente',
+        'app_title' => 'Redcliente',
+        'timezone' => 'UTC',
+        'locale' => 'es_CL',
+        'currency' => 'CLP',
+        'currency_symbol' => '$',
+    ];
+    $updateUrl = route('configuracion-web.update', $settings);
+    $contactUrl = 'https://wa.me/56912345678';
+
+    $this->actingAs($this->user)->putJson($updateUrl, [
+        ...$payload,
+        'whatsapp_contact_url' => 'https://wa.me.example.com/56912345678',
+    ])->assertJsonValidationErrors('whatsapp_contact_url');
+
+    $this->get(route('home'))->assertInertia(
+        fn (Assert $page) => $page->where('whatsapp_contact_url', null),
+    );
+
+    $this->putJson($updateUrl, [
+        ...$payload,
+        'whatsapp_contact_url' => $contactUrl,
+    ])->assertRedirect(route('configuracion-web.index'));
+
+    expect($settings->refresh()->whatsapp_contact_url)->toBe($contactUrl);
+    $this->get(route('home'))->assertInertia(
+        fn (Assert $page) => $page->where('whatsapp_contact_url', $contactUrl),
+    );
+
+    $this->putJson($updateUrl, [
+        ...$payload,
+        'whatsapp_contact_url' => '',
+    ])->assertRedirect(route('configuracion-web.index'));
+
+    $this->get(route('home'))->assertInertia(
+        fn (Assert $page) => $page->where('whatsapp_contact_url', null),
+    );
+});
+
+test('a web settings editor without Master cannot change the WhatsApp contact', function () {
+    $this->user->givePermissionTo('admin.web-settings.edit');
+    $settings = WebSetting::factory()->create([
+        'whatsapp_contact_url' => 'https://wa.me/56912345678',
+    ]);
+
+    $this->actingAs($this->user)->putJson(route('configuracion-web.update', $settings), [
+        'whatsapp_contact_url' => null,
+    ])->assertForbidden();
+
+    expect($settings->refresh()->whatsapp_contact_url)->toBe('https://wa.me/56912345678');
 });
 
 test('telegram-login-credentials can be saved with valid values', function () {

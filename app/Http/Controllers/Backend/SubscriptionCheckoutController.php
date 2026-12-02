@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PaymentConfig;
 use App\Models\SubscriptionPaymentAttempt;
 use App\Scopes\OwnerScope;
+use App\Services\PaymentGatewayResolver;
 use App\Services\SubscriptionPaymentService;
 use App\Services\WebpayService;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SubscriptionCheckoutController extends Controller
 {
-    public function start(Request $request, SubscriptionPaymentService $service, WebpayService $webpay): Response
+    public function start(Request $request, SubscriptionPaymentService $service, WebpayService $webpay, PaymentGatewayResolver $resolver): Response
     {
         $data = $request->validate([
             'plan' => ['required', 'integer', 'min:0'],
@@ -26,6 +27,14 @@ class SubscriptionCheckoutController extends Controller
         ]);
         $attempt = $service->createAttempt($request->user(), $data['plan'], $data['fingerprint'], $data['gateway']);
         $config = PaymentConfig::withoutGlobalScope(OwnerScope::class)->findOrFail($attempt->payment_config_id);
+
+        $capture = $resolver->captureStates($config);
+        if (! in_array($data['gateway'], $capture['available'], true)) {
+            throw new \DomainException('La pasarela seleccionada no está disponible para captación.');
+        }
+        if ($capture['mode'] === 'single' && $data['gateway'] !== ($capture['default'] ?? null)) {
+            throw new \DomainException('El modo de captación está configurado en método único. Use la pasarela predeterminada.');
+        }
 
         try {
             return match ($attempt->gateway) {

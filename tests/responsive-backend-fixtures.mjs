@@ -51,6 +51,21 @@ export default [
         },
     },
     {path: '/configuracion-web', component: 'Backend/ConfiguracionWeb/Index', props: {settings: {app_name: 'RedCliente', app_logo: null, theme_preset: 'emerald'}, countries: countryFixtures}, countryManagement: true, setup: "[...document.querySelectorAll('button')].find(button => button.innerText.trim().endsWith('Países'))?.click()"},
+    {
+        path: '/usuarios-roles',
+        component: 'Backend/UsuarioRol/Index',
+        roles: ['Master'],
+        props: {
+            usuarios: [], roles: [], permisos: [], usuariosRoles: [],
+            grouped_permissions_by_resource: {},
+            is_master: true, user_level: 0,
+            publicProfiles: [{
+                id: 1, title: 'TiendaConNombreLargoSinEspaciosDePrueba',
+                slug: 'tienda-con-un-slug-inusualmente-largo-para-probar-el-espacio-disponible',
+                user: { name: 'Dueño de prueba' }, is_verified: false, is_official: false,
+            }],
+        },
+    },
     {path: '/repartidor-solicitudes-review', component: 'Backend/ConfiguracionWeb/RepartidorSolicitudes', roles: ['Master'], props: {}},
     {path: '/paises', component: 'Backend/Paises/Index', props: {countries: countryFixtures}, countryManagement: true},
     {

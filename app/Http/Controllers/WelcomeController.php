@@ -187,6 +187,78 @@ class WelcomeController extends Controller
         ]);
     }
 
+    public function terminos(): RedirectResponse|Response
+    {
+        $settings = WebSetting::getSettings();
+
+        if (! ($settings->web_terminos_visible ?? true)) {
+            return redirect()->route('home');
+        }
+
+        $nav = $this->buildNav($settings);
+
+        return Inertia::render('Frontend/Terminos', [
+            'title' => $settings->web_terminos_label ?? 'Términos y Condiciones',
+            'subtitle' => $settings->web_terminos_subtitle ?? 'Conoce los términos que rigen el uso de nuestra plataforma.',
+            'content' => $settings->web_terminos_content ?? 'Contenido en construcción.',
+            'image' => null,
+            'nav_extra' => $settings->nav_extra ?? [],
+            'web_settings' => [
+                'app_name' => $settings->app_name,
+                'app_logo' => $settings->app_logo,
+            ],
+            'nav' => $nav,
+        ]);
+    }
+
+    public function privacidad(): RedirectResponse|Response
+    {
+        $settings = WebSetting::getSettings();
+
+        if (! ($settings->web_privacidad_visible ?? true)) {
+            return redirect()->route('home');
+        }
+
+        $nav = $this->buildNav($settings);
+
+        return Inertia::render('Frontend/Privacidad', [
+            'title' => $settings->web_privacidad_label ?? 'Política de Privacidad',
+            'subtitle' => $settings->web_privacidad_subtitle ?? 'Conoce cómo protegemos y tratamos tu información personal.',
+            'content' => $settings->web_privacidad_content ?? 'Contenido en construcción.',
+            'image' => null,
+            'nav_extra' => $settings->nav_extra ?? [],
+            'web_settings' => [
+                'app_name' => $settings->app_name,
+                'app_logo' => $settings->app_logo,
+            ],
+            'nav' => $nav,
+        ]);
+    }
+
+    public function contacto(): RedirectResponse|Response
+    {
+        $settings = WebSetting::getSettings();
+
+        if (! ($settings->web_contacto_visible ?? true)) {
+            return redirect()->route('home');
+        }
+
+        $nav = $this->buildNav($settings);
+
+        return Inertia::render('Frontend/Contacto', [
+            'title' => $settings->web_contacto_label ?? 'Contáctanos',
+            'subtitle' => $settings->web_contacto_subtitle ?? 'Estamos aquí para ayudarte. Escríbenos y te responderemos a la brevedad.',
+            'content' => $settings->web_contacto_content ?? 'Contenido en construcción.',
+            'image' => null,
+            'nav_extra' => $settings->nav_extra ?? [],
+            'web_settings' => [
+                'app_name' => $settings->app_name,
+                'app_logo' => $settings->app_logo,
+            ],
+            'nav' => $nav,
+        ]);
+    }
+
     private function buildNav(WebSetting $settings): array
     {
         return [
@@ -197,6 +269,12 @@ class WelcomeController extends Controller
             'feedback' => $settings->nav_feedback_label ?? 'Feedback',
             'fundacion_visible' => $settings->nav_fundacion_visible ?? true,
             'fundacion' => $settings->nav_fundacion_label ?? 'Nuestra Fundación',
+            'terminos_visible' => $settings->web_terminos_visible ?? true,
+            'terminos' => $settings->web_terminos_label ?? 'Términos',
+            'privacidad_visible' => $settings->web_privacidad_visible ?? true,
+            'privacidad' => $settings->web_privacidad_label ?? 'Privacidad',
+            'contacto_visible' => $settings->web_contacto_visible ?? true,
+            'contacto' => $settings->web_contacto_label ?? 'Contacto',
         ];
     }
 }

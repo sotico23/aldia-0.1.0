@@ -8,6 +8,7 @@ use App\Models\PaymentConfig;
 use App\Models\User;
 use App\Services\OfficialChannelService;
 use App\Support\SystemSettings;
+use App\Services\PaymentGatewayResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -93,6 +94,8 @@ class GatewaySettingsController extends Controller implements HasMiddleware
                     'mercadopago_active' => (bool) ($config?->mercadopago_active ?? false),
                     'mercadopago_webhook_secret' => $config?->mercadopago_webhook_secret ? '••••••••••••••••' : '',
                 ],
+                'payment_capture_mode' => $config?->payment_capture_mode ?? 'single',
+                'payment_default_gateway' => $config?->payment_default_gateway ?? null,
                 'telegram' => $this->officialChannels->telegramPayload(),
                 'whatsapp' => $this->officialChannels->whatsAppPayload(),
                 'system_settings' => $this->serviceSettingsPayload(),
@@ -272,6 +275,55 @@ class GatewaySettingsController extends Controller implements HasMiddleware
             'success' => true,
             'message' => 'Configuración de MercadoPago guardada.',
             'connection_status' => $this->testMercadopagoConnection($config) ? 'connected' : 'error',
+        ]);
+    }
+
+    public function updateCaptureSettings(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'payment_capture_mode' => ['required', 'string', 'in:single,multiple'],
+            'payment_default_gateway' => ['nullable', 'string', 'in:paypal,mercadopago,webpay'],
+        ]);
+
+        $config = $this->getMasterConfig();
+        if (! $config) {
+            return response()->json(['success' => false, 'message' => 'No se encontró el usuario Master.'], 404);
+        }
+
+        $states = app(PaymentGatewayResolver::class)->states($config);
+        $available = array_keys(array_filter($states, fn (array $state): bool => $state['available']));
+
+        if ($config->platform_gateways !== null) {
+            $available = array_values(array_intersect($available, $config->platform_gateways));
+        }
+
+        $mode = $validated['payment_capture_mode'];
+        $default = $validated['payment_default_gateway'] ?? null;
+
+        if ($default && ! in_array($default, $available, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'El método predeterminado debe estar activo y configurado.',
+            ], 422);
+        }
+
+        // Si es modo multiple y no hay default, asignar el primero disponible
+        if ($mode === 'multiple' && ! $default) {
+            $default = $available[0] ?? null;
+        }
+
+        $config->update([
+            'payment_capture_mode' => $mode,
+            'payment_default_gateway' => $default,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Modo de captación de pagos guardado.',
+            'data' => [
+                'payment_capture_mode' => $config->payment_capture_mode,
+                'payment_default_gateway' => $config->payment_default_gateway,
+            ],
         ]);
     }
 

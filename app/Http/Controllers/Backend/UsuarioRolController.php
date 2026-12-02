@@ -193,6 +193,18 @@ class UsuarioRolController extends Controller
         return back()->with('success', "Insignia {$label} {$status} correctamente.");
     }
 
+    public function updateStoreVerification(Request $request, PublicProfile $publicProfile): RedirectResponse
+    {
+        $validated = $request->validate([
+            'verification_method' => ['present', 'nullable', 'in:in_person,video_call'],
+        ]);
+
+        $publicProfile->verification_method = $validated['verification_method'];
+        $publicProfile->save();
+
+        return back()->with('success', 'Verificación de tienda actualizada.');
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([

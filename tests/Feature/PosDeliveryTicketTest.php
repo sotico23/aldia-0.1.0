@@ -150,7 +150,7 @@ test('pos store persiste los datos de despacho en venta y entrega', function () 
         'is_active' => true,
     ]);
 
-    $this->actingAs($user)
+    $response = $this->actingAs($user)
         ->post(route('pos.store'), payloadVentaPosDelivery($almacen, $cliente, $producto, $empleado, [
             'has_delivery' => true,
             'delivery_rate_id' => $rate->id,
@@ -165,6 +165,9 @@ test('pos store persiste los datos de despacho en venta y entrega', function () 
 
     $venta = Venta::latest('id')->firstOrFail();
     $entrega = $venta->entrega;
+
+    $response->assertSessionHas('ultima_venta_numero', $venta->numero)
+        ->assertSessionHas('ultima_venta_total', (int) $venta->total);
 
     expect($venta->has_delivery)->toBeTrue()
         ->and($venta->delivery_recipient_name)->toBe('María Destino')

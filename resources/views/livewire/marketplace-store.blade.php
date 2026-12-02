@@ -39,11 +39,18 @@
                     <span class="absolute right-1 bottom-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-500"></span>
                 </div>
 
-                <div class="min-w-0 flex-1 text-center sm:pb-2 sm:text-left">
+                <div class="w-full min-w-0 flex-1 text-center sm:pb-2 sm:text-left">
                     <h1 class="flex flex-wrap items-center justify-center gap-2 text-2xl font-bold tracking-tight text-slate-900 sm:justify-start sm:text-3xl">
-                        <span class="truncate">{{ $store->title }}</span>
+                        <span class="min-w-0 [overflow-wrap:anywhere]">{{ $store->title }}</span>
 
-                        @if ($store->is_verified)
+                        @if ($store->verification_method)
+                            <span class="inline-flex max-w-full items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
+                                <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z M9 12l2 2 4-4"/>
+                                </svg>
+                                <span>{{ $store->verification_method === 'in_person' ? 'Tienda verificada en persona' : 'Tienda verificada por videollamada' }}</span>
+                            </span>
+                        @elseif ($store->is_verified)
                             <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
                                 Verificada
                             </span>

@@ -50,8 +50,14 @@ import {
     storeRole,
     updateRole,
     destroyRole,
+    updateStoreVerification,
 } from '@/actions/App/Http/Controllers/Backend/UsuarioRolController';
 import InputError from '@/components/input-error';
+import {
+    StoreVerificationBadge,
+    storeVerificationLabels,
+    type StoreVerificationMethod,
+} from '@/components/store-verification-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -137,6 +143,7 @@ interface PublicProfile {
     slug: string;
     is_official: boolean;
     is_verified: boolean;
+    verification_method?: StoreVerificationMethod | null;
     user: { id: number; name: string };
 }
 
@@ -321,6 +328,10 @@ export default function Index({
 
     const [activeTab, setActiveTab] = useState('asignaciones');
     const [searchQuery, setSearchQuery] = useState('');
+    const [verifyingStore, setVerifyingStore] = useState<PublicProfile | null>(null);
+    const verificationForm = useForm<{ verification_method: StoreVerificationMethod | null }>({
+        verification_method: null,
+    });
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
     const [viewingRole, setViewingRole] = useState<Role | null>(null);
@@ -1998,7 +2009,7 @@ export default function Index({
 
                     {/* === TIENDAS TAB === */}
                     {canSeeTiendas && (
-                        <TabsContent value="tiendas" className="mt-4 space-y-4">
+                        <TabsContent value="tiendas" className="mt-4 min-w-0 space-y-4">
                             <div className="relative max-w-md">
                                 <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <Input
@@ -2011,7 +2022,7 @@ export default function Index({
                                 />
                             </div>
 
-                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
                                 {publicProfiles
                                     .filter(
                                         (p) =>
@@ -2034,10 +2045,10 @@ export default function Index({
                                     .map((profile) => (
                                         <Card
                                             key={profile.id}
-                                            className="group overflow-hidden border border-slate-200 bg-white shadow-sm transition-all hover:shadow-md"
+                                            className="min-w-0 border shadow-sm transition-shadow hover:shadow-md"
                                         >
                                             <CardHeader className="pb-3">
-                                                <div className="flex items-center justify-between gap-2">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <Badge
                                                         variant="outline"
                                                         className="text-[10px]"
@@ -2112,20 +2123,23 @@ export default function Index({
                                                         </TooltipProvider>
                                                     </div>
                                                 </div>
-                                                <CardTitle className="mt-2 truncate text-base font-bold">
+                                                <CardTitle className="mt-2 text-base font-bold [overflow-wrap:anywhere]">
                                                     {profile.title}
                                                 </CardTitle>
                                                 <CardDescription className="flex items-center gap-1 text-xs">
                                                     <Users className="h-3 w-3" />{' '}
-                                                    {profile.user.name}
+                                                    <span className="min-w-0 [overflow-wrap:anywhere]">{profile.user.name}</span>
                                                 </CardDescription>
                                             </CardHeader>
                                             <CardContent className="space-y-2 pt-0">
-                                                <div className="truncate font-mono text-xs text-muted-foreground">
+                                                <div className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
                                                     /{profile.slug}
                                                 </div>
                                                 <div className="flex flex-wrap items-center gap-1.5">
-                                                    {profile.is_verified && (
+                                                    {profile.verification_method && (
+                                                        <StoreVerificationBadge method={profile.verification_method} />
+                                                    )}
+                                                    {profile.is_verified && !profile.verification_method && (
                                                         <Badge
                                                             variant="secondary"
                                                             className="h-5 gap-1 border-emerald-200 bg-emerald-50 px-2 py-0 text-[10px] text-emerald-700"
@@ -2144,6 +2158,7 @@ export default function Index({
                                                         </Badge>
                                                     )}
                                                     {!profile.is_verified &&
+                                                        !profile.verification_method &&
                                                         !profile.is_official && (
                                                             <Badge
                                                                 variant="outline"
@@ -2153,6 +2168,22 @@ export default function Index({
                                                             </Badge>
                                                         )}
                                                 </div>
+                                                {is_master && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="h-auto min-h-9 w-full whitespace-normal"
+                                                        onClick={() => {
+                                                            verificationForm.clearErrors();
+                                                            verificationForm.setData('verification_method', profile.verification_method ?? null);
+                                                            setVerifyingStore(profile);
+                                                        }}
+                                                    >
+                                                        <CheckCircle2 aria-hidden="true" />
+                                                        {profile.verification_method ? 'Editar verificación' : 'Verificar tienda'}
+                                                    </Button>
+                                                )}
                                             </CardContent>
                                         </Card>
                                     ))}
@@ -2545,6 +2576,48 @@ export default function Index({
                         </TabsContent>
                     )}
                 </Tabs>
+                <Dialog open={verifyingStore !== null} onOpenChange={(open) => {
+                    if (!open) setVerifyingStore(null);
+                }}>
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>Verificar tienda</DialogTitle>
+                            <DialogDescription>{verifyingStore?.title}</DialogDescription>
+                        </DialogHeader>
+                        <form className="min-w-0 space-y-4" onSubmit={(event) => {
+                            event.preventDefault();
+                            if (!verifyingStore) return;
+
+                            verificationForm.patch(updateStoreVerification.url(verifyingStore.id), {
+                                preserveScroll: true,
+                                onSuccess: () => setVerifyingStore(null),
+                            });
+                        }}>
+                            <div className="space-y-2">
+                                <Label htmlFor="store-verification-method">Método de verificación</Label>
+                                <select
+                                    id="store-verification-method"
+                                    className="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
+                                    value={verificationForm.data.verification_method ?? ''}
+                                    onChange={(event) => verificationForm.setData(
+                                        'verification_method',
+                                        (event.target.value || null) as StoreVerificationMethod | null,
+                                    )}
+                                >
+                                    <option value="">Sin método registrado</option>
+                                    {Object.entries(storeVerificationLabels).map(([method, label]) => (
+                                        <option key={method} value={method}>{label}</option>
+                                    ))}
+                                </select>
+                                <InputError message={verificationForm.errors.verification_method} />
+                            </div>
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setVerifyingStore(null)}>Cancelar</Button>
+                                <Button type="submit" disabled={verificationForm.processing}>Guardar verificación</Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
             </div>
 
             {/* === MODAL: ASIGNAR ROL === */}
@@ -3166,7 +3239,7 @@ export default function Index({
 
             {/* === MODAL: CREAR/EDITAR ROL === */}
             <Dialog open={isRolOpen} onOpenChange={setIsRolOpen}>
-                <DialogContent className="flex max-h-[90vh] max-w-full flex-col overflow-hidden rounded-xl p-0 sm:max-w-lg md:max-w-2xl lg:max-w-3xl">
+                <DialogContent className="flex flex-col overflow-hidden rounded-xl p-0 sm:max-w-lg md:max-w-2xl lg:max-w-3xl">
                     <DialogHeader className="border-b px-6 py-4">
                         <DialogTitle className="flex items-center gap-2 text-lg font-bold">
                             <Shield className="h-5 w-5 text-primary" />
@@ -3901,7 +3974,7 @@ export default function Index({
 
             {/* === MODAL: NUEVO/EDITAR PERMISO === */}
             <Dialog open={isPermisoOpen} onOpenChange={setIsPermisoOpen}>
-                <DialogContent className="max-w-full sm:max-w-[400px] md:max-w-md">
+                <DialogContent className="sm:max-w-[400px] md:max-w-md">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-xl font-bold">
                             <KeyRound className="h-5 w-5 text-primary" />
@@ -3954,7 +4027,7 @@ export default function Index({
                 open={!!viewingRole}
                 onOpenChange={() => setViewingRole(null)}
             >
-                <DialogContent className="mx-2 w-[95vw] max-w-full rounded-xl p-4 sm:max-w-lg md:max-w-xl lg:max-w-2xl">
+                <DialogContent className="rounded-xl p-4 sm:max-w-lg md:max-w-xl lg:max-w-2xl">
                     <DialogHeader className="pb-0">
                         <div className="flex items-start gap-3 sm:items-center">
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">

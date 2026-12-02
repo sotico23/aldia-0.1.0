@@ -42,6 +42,8 @@ export default function PlanesIndex({
     planes,
     config,
     gateway,
+    capture_mode,
+    capture_default_gateway,
     trial_used,
     trial_active,
     payment_gateways,
@@ -51,6 +53,8 @@ export default function PlanesIndex({
     planes: Plan[];
     config: { subscriptions_active: boolean; default_currency: string };
     gateway: string;
+    capture_mode: string;
+    capture_default_gateway?: string | null;
     trial_used: boolean;
     trial_active: boolean;
     payment_gateways: string[];
@@ -59,7 +63,9 @@ export default function PlanesIndex({
 }) {
     const [suscribiendo, setSuscribiendo] = useState<number | null>(null);
     const [selectedGateway, setSelectedGateway] = useState<string>(
-        default_payment_gateway ?? payment_gateways[0] ?? '',
+        capture_mode === 'single'
+            ? (capture_default_gateway ?? payment_gateways[0] ?? '')
+            : (default_payment_gateway ?? payment_gateways[0] ?? ''),
     );
 
     const suscribirse = (index: number, nombre: string) => {
@@ -168,27 +174,42 @@ export default function PlanesIndex({
                         </div>
                     </div>
 
-                    {trial_used && !trial_active && payment_gateways.length > 1 && (
+                    {trial_used && !trial_active && payment_gateways.length > 0 && (
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
                             <span className="text-sm font-medium">
                                 Método de pago:
                             </span>
                             <div className="flex flex-wrap gap-2">
-                                {payment_gateways.map((gw) => (
+                                {capture_mode === 'single' ? (
                                     <Button
-                                        key={gw}
                                         type="button"
                                         size="sm"
-                                        variant={
-                                            selectedGateway === gw
-                                                ? 'default'
-                                                : 'outline'
-                                        }
-                                        onClick={() => setSelectedGateway(gw)}
+                                        variant="default"
+                                        disabled
                                     >
-                                        {gatewayLabels[gw] ?? gw}
+                                        {gatewayLabels[
+                                            capture_default_gateway ?? ''
+                                        ] ?? capture_default_gateway ??
+                                        '—'}
+                                        (método único)
                                     </Button>
-                                ))}
+                                ) : (
+                                    payment_gateways.map((gw) => (
+                                        <Button
+                                            key={gw}
+                                            type="button"
+                                            size="sm"
+                                            variant={
+                                                selectedGateway === gw
+                                                    ? 'default'
+                                                    : 'outline'
+                                            }
+                                            onClick={() => setSelectedGateway(gw)}
+                                        >
+                                            {gatewayLabels[gw] ?? gw}
+                                        </Button>
+                                    ))
+                                )}
                             </div>
                         </div>
                     )}

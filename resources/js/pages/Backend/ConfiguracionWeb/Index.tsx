@@ -17,6 +17,7 @@ import {
 import { lazy, Suspense, useState, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
 import { index as maintenanceIndex } from '@/actions/App/Http/Controllers/Backend/MaintenanceController';
+import { update as updateWebSettings } from '@/actions/App/Http/Controllers/Backend/WebSettingController';
 import ErrorBoundary from '@/components/error-boundary';
 import RichEditor from '@/components/rich-editor';
 import { Button } from '@/components/ui/button';
@@ -141,6 +142,7 @@ interface WebSetting {
     nav_fundacion_content?: string;
     nav_fundacion_image?: string;
     telegram_login_bot_name?: string;
+    whatsapp_contact_url?: string | null;
     telegram_login_bot_token?: string;
     telegram_login_redirect_uri?: string;
 }
@@ -199,8 +201,21 @@ interface FormFields {
         fundacion_content: string;
         fundacion_image: string;
         fundacion_image_file: File | null;
+        terminos_visible: boolean;
+        terminos_label: string;
+        terminos_subtitle: string;
+        terminos_content: string;
+        privacidad_visible: boolean;
+        privacidad_label: string;
+        privacidad_subtitle: string;
+        privacidad_content: string;
+        contacto_visible: boolean;
+        contacto_label: string;
+        contacto_subtitle: string;
+        contacto_content: string;
     };
     telegram_login_bot_name: string;
+    whatsapp_contact_url?: string;
     telegram_login_bot_token: string;
     telegram_login_redirect_uri: string;
 }
@@ -518,13 +533,15 @@ export default function Index({
     themePresets?: ThemePreset[];
 }) {
     const { hasPermission, hasRole } = usePermissions();
+    const isMaster = hasRole('Master');
     const canAccess = hasPermission('admin.web-settings.viewAny');
     const isN8nAllowed = hasPermission([
         'admin.web-settings.viewAny',
         'admin.web-settings.edit',
     ]);
-    const { data, setData, post, processing } = useForm<FormFields>({
+    const { data, setData, post, processing, errors } = useForm<FormFields>({
         _method: 'PUT',
+        ...(isMaster && { whatsapp_contact_url: settings.whatsapp_contact_url ?? '' }),
         app_name: settings.app_name || '',
         app_logo: settings.app_logo || '',
         app_logo_file: null as File | null,
@@ -585,6 +602,18 @@ export default function Index({
             fundacion_content: settings.nav_fundacion_content || '',
             fundacion_image: settings.nav_fundacion_image || '',
             fundacion_image_file: null as File | null,
+            terminos_visible: settings.web_terminos_visible ?? true,
+            terminos_label: settings.web_terminos_label || '',
+            terminos_subtitle: settings.web_terminos_subtitle || '',
+            terminos_content: settings.web_terminos_content || '',
+            privacidad_visible: settings.web_privacidad_visible ?? true,
+            privacidad_label: settings.web_privacidad_label || '',
+            privacidad_subtitle: settings.web_privacidad_subtitle || '',
+            privacidad_content: settings.web_privacidad_content || '',
+            contacto_visible: settings.web_contacto_visible ?? true,
+            contacto_label: settings.web_contacto_label || '',
+            contacto_subtitle: settings.web_contacto_subtitle || '',
+            contacto_content: settings.web_contacto_content || '',
         },
         telegram_login_bot_name: settings.telegram_login_bot_name || '',
         telegram_login_bot_token: settings.telegram_login_bot_token || '',
@@ -814,7 +843,7 @@ export default function Index({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        post(`/configuracion-web/${settings.id}`, { forceFormData: true });
+        post(updateWebSettings.url(settings.id), { forceFormData: true });
     };
 
     const sections = [
@@ -2399,6 +2428,261 @@ export default function Index({
                             </div>
                         )}
 
+                        {/* Términos y Condiciones */}
+                        <div className="rounded-xl border p-4">
+                            <div className="mb-4 flex items-center justify-between">
+                                <div>
+                                    <h4 className="font-semibold">
+                                        Términos y Condiciones
+                                    </h4>
+                                    <p className="text-sm text-muted-foreground">
+                                        /{'terminos'}
+                                    </p>
+                                </div>
+                                <Switch
+                                    checked={
+                                        data.nav?.terminos_visible ?? true
+                                    }
+                                    onCheckedChange={(v) =>
+                                        setData('nav', {
+                                            ...data.nav!,
+                                            terminos_visible: v,
+                                        })
+                                    }
+                                />
+                            </div>
+                            <div className="space-y-4">
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">
+                                            Etiqueta del enlace
+                                        </Label>
+                                        <Input
+                                            value={
+                                                data.nav?.terminos_label ||
+                                                ''
+                                            }
+                                            onChange={(e) =>
+                                                setData('nav', {
+                                                    ...data.nav!,
+                                                    terminos_label:
+                                                        e.target.value,
+                                                })
+                                            }
+                                            placeholder="Términos y Condiciones"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">
+                                            Subtítulo
+                                        </Label>
+                                        <Input
+                                            value={
+                                                data.nav?.terminos_subtitle ||
+                                                ''
+                                            }
+                                            onChange={(e) =>
+                                                setData('nav', {
+                                                    ...data.nav!,
+                                                    terminos_subtitle:
+                                                        e.target.value,
+                                                })
+                                            }
+                                            placeholder="Conoce nuestros términos y condiciones..."
+                                        />
+                                    </div>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs">
+                                        Contenido de la página
+                                    </Label>
+                                    <RichEditor
+                                        value={
+                                            data.nav?.terminos_content ||
+                                            ''
+                                        }
+                                        onChange={(html) =>
+                                            setData('nav', {
+                                                ...data.nav!,
+                                                terminos_content: html,
+                                            })
+                                        }
+                                        placeholder="Escribe el contenido de Términos y Condiciones..."
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Política de Privacidad */}
+                        <div className="rounded-xl border p-4">
+                            <div className="mb-4 flex items-center justify-between">
+                                <div>
+                                    <h4 className="font-semibold">
+                                        Política de Privacidad
+                                    </h4>
+                                    <p className="text-sm text-muted-foreground">
+                                        /{'privacidad'}
+                                    </p>
+                                </div>
+                                <Switch
+                                    checked={
+                                        data.nav?.privacidad_visible ?? true
+                                    }
+                                    onCheckedChange={(v) =>
+                                        setData('nav', {
+                                            ...data.nav!,
+                                            privacidad_visible: v,
+                                        })
+                                    }
+                                />
+                            </div>
+                            <div className="space-y-4">
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">
+                                            Etiqueta del enlace
+                                        </Label>
+                                        <Input
+                                            value={
+                                                data.nav?.privacidad_label ||
+                                                ''
+                                            }
+                                            onChange={(e) =>
+                                                setData('nav', {
+                                                    ...data.nav!,
+                                                    privacidad_label:
+                                                        e.target.value,
+                                                })
+                                            }
+                                            placeholder="Política de Privacidad"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">
+                                            Subtítulo
+                                        </Label>
+                                        <Input
+                                            value={
+                                                data.nav?.privacidad_subtitle ||
+                                                ''
+                                            }
+                                            onChange={(e) =>
+                                                setData('nav', {
+                                                    ...data.nav!,
+                                                    privacidad_subtitle:
+                                                        e.target.value,
+                                                })
+                                            }
+                                            placeholder="Tu privacidad es importante para nosotros..."
+                                        />
+                                    </div>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs">
+                                        Contenido de la página
+                                    </Label>
+                                    <RichEditor
+                                        value={
+                                            data.nav?.privacidad_content ||
+                                            ''
+                                        }
+                                        onChange={(html) =>
+                                            setData('nav', {
+                                                ...data.nav!,
+                                                privacidad_content: html,
+                                            })
+                                        }
+                                        placeholder="Escribe el contenido de la Política de Privacidad..."
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Contacto */}
+                        <div className="rounded-xl border p-4">
+                            <div className="mb-4 flex items-center justify-between">
+                                <div>
+                                    <h4 className="font-semibold">
+                                        Contacto
+                                    </h4>
+                                    <p className="text-sm text-muted-foreground">
+                                        /{'contacto'}
+                                    </p>
+                                </div>
+                                <Switch
+                                    checked={
+                                        data.nav?.contacto_visible ?? true
+                                    }
+                                    onCheckedChange={(v) =>
+                                        setData('nav', {
+                                            ...data.nav!,
+                                            contacto_visible: v,
+                                        })
+                                    }
+                                />
+                            </div>
+                            <div className="space-y-4">
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">
+                                            Etiqueta del enlace
+                                        </Label>
+                                        <Input
+                                            value={
+                                                data.nav?.contacto_label ||
+                                                ''
+                                            }
+                                            onChange={(e) =>
+                                                setData('nav', {
+                                                    ...data.nav!,
+                                                    contacto_label:
+                                                        e.target.value,
+                                                })
+                                            }
+                                            placeholder="Contacto"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">
+                                            Subtítulo
+                                        </Label>
+                                        <Input
+                                            value={
+                                                data.nav?.contacto_subtitle ||
+                                                ''
+                                            }
+                                            onChange={(e) =>
+                                                setData('nav', {
+                                                    ...data.nav!,
+                                                    contacto_subtitle:
+                                                        e.target.value,
+                                                })
+                                            }
+                                            placeholder="Escríbenos, estamos para ayudarte..."
+                                        />
+                                    </div>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs">
+                                        Contenido de la página
+                                    </Label>
+                                    <RichEditor
+                                        value={
+                                            data.nav?.contacto_content ||
+                                            ''
+                                        }
+                                        onChange={(html) =>
+                                            setData('nav', {
+                                                ...data.nav!,
+                                                contacto_content: html,
+                                            })
+                                        }
+                                        placeholder="Escribe el contenido de la página de Contacto..."
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
                         {activeSection === 'email-marketing' && (
                             <Suspense
                                 fallback={
@@ -2416,6 +2700,34 @@ export default function Index({
                         {activeSection === 'social' && (
                             <div>
                                 <div className="grid gap-6 md:grid-cols-2">
+                                    {isMaster && (
+                                        <Card className="md:col-span-2">
+                                            <CardHeader>
+                                                <CardTitle>WhatsApp de contacto</CardTitle>
+                                                <CardDescription>
+                                                    Se usa en el contacto de la página de inicio y para compartir el resumen de ventas del POS.
+                                                </CardDescription>
+                                            </CardHeader>
+                                            <CardContent className="space-y-2">
+                                                <Label htmlFor="whatsapp-contact-url">
+                                                    Enlace de WhatsApp
+                                                </Label>
+                                                <Input
+                                                    id="whatsapp-contact-url"
+                                                    type="url"
+                                                    placeholder="https://wa.me/56912345678"
+                                                    value={data.whatsapp_contact_url ?? ''}
+                                                    aria-invalid={!!errors.whatsapp_contact_url}
+                                                    onChange={(event) => setData('whatsapp_contact_url', event.target.value)}
+                                                />
+                                                {errors.whatsapp_contact_url && (
+                                                    <p className="text-sm text-destructive" role="alert">
+                                                        {errors.whatsapp_contact_url}
+                                                    </p>
+                                                )}
+                                            </CardContent>
+                                        </Card>
+                                    )}
                                     <Card>
                                         <CardHeader>
                                             <CardTitle>Google y Facebook</CardTitle>

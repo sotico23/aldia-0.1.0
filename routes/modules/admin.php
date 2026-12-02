@@ -71,6 +71,8 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
         Route::put('configuracion-web/gateway-settings/paypal', [GatewaySettingsController::class, 'updatePaypal'])->name('configuracion-web.gateway-settings.paypal');
         Route::put('configuracion-web/gateway-settings/mercadopago', [GatewaySettingsController::class, 'updateMercadopago'])->name('configuracion-web.gateway-settings.mercadopago');
 
+        Route::put('configuracion-web/gateway-settings/capture', [GatewaySettingsController::class, 'updateCaptureSettings'])->name('configuracion-web.gateway-settings.capture');
+
         Route::put('configuracion-web/gateway-settings/telegram', [GatewaySettingsController::class, 'updateTelegram'])->name('configuracion-web.gateway-settings.telegram');
         Route::post('configuracion-web/gateway-settings/telegram/test', [GatewaySettingsController::class, 'testTelegram'])->name('configuracion-web.gateway-settings.telegram.test');
         Route::post('configuracion-web/gateway-settings/telegram/webhook', [GatewaySettingsController::class, 'setTelegramWebhook'])->name('configuracion-web.gateway-settings.telegram.webhook');
@@ -139,6 +141,9 @@ Route::middleware(['permission:admin.usuarios.viewAny'])->group(function () {
 
     Route::patch('usuarios-roles/public-profile/{publicProfile}/toggle-official', [UsuarioRolController::class, 'toggleOfficial'])->name('usuarios-roles.toggle-official')->middleware('ownership:publicProfile');
     Route::patch('usuarios-roles/public-profile/{publicProfile}/toggle-status', [UsuarioRolController::class, 'toggleStatus'])->name('usuarios-roles.toggle-status')->middleware('ownership:publicProfile');
+    Route::patch('usuarios-roles/public-profile/{publicProfile}/verification', [UsuarioRolController::class, 'updateStoreVerification'])
+        ->name('usuarios-roles.store-verification')
+        ->middleware(RoleMiddleware::using('Master'));
     Route::get('usuarios-roles/suscripciones', UsuariosSuscripciones::class)
         ->name('usuarios-roles.subscriptions')
         ->middleware(RoleMiddleware::using('Master'));

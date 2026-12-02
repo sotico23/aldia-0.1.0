@@ -160,6 +160,10 @@ export async function startFixtureServer() {
             }
             if (request.method !== 'GET' && request.method !== 'HEAD') {
                 writeRequests.push({ method: request.method, path: url.pathname });
+                if (request.method === 'POST' && url.pathname === '/pos') {
+                    response.writeHead(303, { Location: '/pos?sale-completed' }).end();
+                    return;
+                }
                 if (url.pathname.startsWith('/prospectos/google-maps/')) {
                     let body = '';
                     for await (const chunk of request) body += chunk;
@@ -310,6 +314,14 @@ export async function startFixtureServer() {
                     ...sharedProps,
                     auth: { user: { ...fixtureUser, permissions: ['*'], roles: backendFixture.roles ?? [] } },
                     ...backendFixture.props,
+                    ...(url.pathname === '/pos' && url.searchParams.has('sale-completed') ? {
+                        whatsapp_contact_url: 'https://wa.me/56912345678',
+                        flash: {
+                            ultima_venta_id: 42,
+                            ultima_venta_numero: 'POS-PRUEBA-42',
+                            ultima_venta_total: 14990,
+                        },
+                    } : {}),
                     ...(url.pathname === '/entregas/registro' ? { initial_tab: 'history' } : {}),
                 };
             }

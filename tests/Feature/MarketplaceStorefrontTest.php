@@ -13,6 +13,7 @@ use App\Models\Variante;
 use App\Models\VarianteValor;
 use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 test('las visitas inertia al perfil publico solicitan una carga completa', function () {
     $url = route('marketplace.show', 'tienda-publica');
@@ -21,6 +22,32 @@ test('las visitas inertia al perfil publico solicitan una carga completa', funct
         ->get($url)
         ->assertStatus(409)
         ->assertHeader('X-Inertia-Location', $url);
+});
+
+test('Master publica o retira el método de verificación de una tienda', function () {
+    $url = route('usuarios-roles.store-verification', $this->publicProfile);
+    $storeUrl = route('marketplace.show', $this->publicProfile->slug);
+
+    $this->actingAs($this->vendor)->patchJson($url, [
+        'verification_method' => 'in_person',
+    ])->assertForbidden();
+
+    $master = User::factory()->create();
+    $master->assignRole(Role::findOrCreate('Master', 'web'));
+    $this->actingAs($master)->patchJson($url, [
+        'verification_method' => 'email',
+    ])->assertJsonValidationErrors('verification_method');
+
+    foreach ([
+        'in_person' => 'Tienda verificada en persona',
+        'video_call' => 'Tienda verificada por videollamada',
+    ] as $method => $label) {
+        $this->patchJson($url, ['verification_method' => $method])->assertRedirect();
+        $this->get($storeUrl)->assertOk()->assertSee($label);
+    }
+
+    $this->patchJson($url, ['verification_method' => null])->assertRedirect();
+    $this->get($storeUrl)->assertOk()->assertDontSee('Tienda verificada por videollamada');
 });
 
 beforeEach(function () {

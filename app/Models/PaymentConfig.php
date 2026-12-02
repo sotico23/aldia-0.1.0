@@ -20,6 +20,7 @@ class PaymentConfig extends Model
         'mercadopago_webhook_secret',
         'use_platform_config',
         'platform_gateways', 'platform_default_gateway',
+        'payment_capture_mode', 'payment_default_gateway',
         'commission_rate', 'commission_type',
     ];
 
@@ -36,6 +37,8 @@ class PaymentConfig extends Model
             'mercadopago_active' => 'boolean',
             'use_platform_config' => 'boolean',
             'platform_gateways' => 'array',
+            'payment_capture_mode' => 'string',
+            'payment_default_gateway' => 'string',
             'commission_rate' => 'decimal:2',
         ];
     }

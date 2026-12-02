@@ -673,6 +673,8 @@ class PosController extends Controller implements HasMiddleware
                 return redirect()->back()->with([
                     'success' => 'Venta realizada con éxito.',
                     'ultima_venta_id' => $venta->id,
+                    'ultima_venta_numero' => $venta->numero,
+                    'ultima_venta_total' => (int) $venta->total,
                     'cupon_aplicado' => $venta->cupon ? [
                         'codigo' => $venta->cupon->codigo,
                         'nombre' => $venta->cupon->tipo,

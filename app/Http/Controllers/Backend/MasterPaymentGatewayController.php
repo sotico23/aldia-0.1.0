@@ -24,6 +24,8 @@ class MasterPaymentGatewayController extends Controller
             'gateways' => $states,
             'selection' => $config?->platform_gateways ?? array_keys(array_filter($states, fn (array $state): bool => $state['available'])),
             'defaultGateway' => $config?->platform_default_gateway,
+            'captureMode' => $config?->payment_capture_mode ?? 'single',
+            'captureDefault' => $config?->payment_default_gateway ?? null,
         ]);
     }
 

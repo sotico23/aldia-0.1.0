@@ -1,4 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import { MessageCircle } from 'lucide-react';
 import { PublicHeader } from '@/components/public-header';
 import { useCountry } from '@/hooks/use-country';
 
@@ -104,7 +105,10 @@ export default function WelcomeNew({
     cta,
     nav,
 }: WelcomeProps) {
-    const { auth } = usePage<{ auth?: { user?: unknown } }>().props;
+    const { auth, whatsapp_contact_url } = usePage<{
+        auth?: { user?: unknown };
+        whatsapp_contact_url?: string | null;
+    }>().props;
     const { currency } = useCountry();
     const appName = web_settings?.app_name || 'GrowERP';
     const appLogo = web_settings?.app_logo || null;
@@ -461,25 +465,37 @@ export default function WelcomeNew({
                         <p className="text-sm text-gray-500">
                             © 2026 {appName}. Todos los derechos reservados.
                         </p>
-                        <div className="flex gap-6">
-                            <a
-                                href="#"
+                        <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+                            <Link
+                                href={route('terminos')}
                                 className="text-sm text-gray-500 hover:text-gray-900"
                             >
                                 Términos
-                            </a>
-                            <a
-                                href="#"
+                            </Link>
+                            <Link
+                                href={route('privacidad')}
                                 className="text-sm text-gray-500 hover:text-gray-900"
                             >
                                 Privacidad
-                            </a>
-                            <a
-                                href="#"
-                                className="text-sm text-gray-500 hover:text-gray-900"
-                            >
-                                Contacto
-                            </a>
+                            </Link>
+                            {whatsapp_contact_url ? (
+                                <a
+                                    href={whatsapp_contact_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900"
+                                >
+                                    <MessageCircle aria-hidden="true" className="size-4" />
+                                    Contacto por WhatsApp
+                                </a>
+                            ) : (
+                                <Link
+                                    href={route('contacto')}
+                                    className="text-sm text-gray-500 hover:text-gray-900"
+                                >
+                                    Contacto
+                                </Link>
+                            )}
                         </div>
                     </div>
                 </div>

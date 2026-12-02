@@ -197,6 +197,10 @@ class WebSettingController extends Controller implements HasMiddleware
 
     public function update(Request $request, WebSetting $configuracion_web): RedirectResponse
     {
+        if ($request->has('whatsapp_contact_url')) {
+            abort_unless($request->user()->hasRole('Master'), 403);
+        }
+
         $validated = $request->validate([
             'app_name' => 'required|string|max:255',
             'app_title' => 'required|string|max:255',
@@ -216,6 +220,7 @@ class WebSettingController extends Controller implements HasMiddleware
             'currency' => 'required|string|max:10',
             'currency_symbol' => 'required|string|max:5',
             'maintenance_mode' => 'boolean',
+            'whatsapp_contact_url' => ['nullable', 'string', 'regex:~\Ahttps://wa\.me/[1-9][0-9]{7,14}/?\z~'],
             'telegram_login_bot_name' => 'nullable|string|max:255|required_with:telegram_login_bot_token,telegram_login_redirect_uri',
             'telegram_login_bot_token' => 'nullable|string|required_with:telegram_login_bot_name,telegram_login_redirect_uri',
             'telegram_login_redirect_uri' => 'nullable|string|max:255|required_with:telegram_login_bot_name,telegram_login_bot_token',
@@ -266,11 +271,28 @@ class WebSettingController extends Controller implements HasMiddleware
             'nav.fundacion_content' => 'nullable|string|max:10000',
             'nav.fundacion_image' => 'nullable|string|max:500',
 
+            'nav.terminos_visible' => 'nullable|boolean',
+            'nav.terminos_label' => 'nullable|string|max:255',
+            'nav.terminos_subtitle' => 'nullable|string|max:500',
+            'nav.terminos_content' => 'nullable|string',
+
+            'nav.privacidad_visible' => 'nullable|boolean',
+            'nav.privacidad_label' => 'nullable|string|max:255',
+            'nav.privacidad_subtitle' => 'nullable|string|max:500',
+            'nav.privacidad_content' => 'nullable|string',
+
+            'nav.contacto_visible' => 'nullable|boolean',
+            'nav.contacto_label' => 'nullable|string|max:255',
+            'nav.contacto_subtitle' => 'nullable|string|max:500',
+            'nav.contacto_content' => 'nullable|string',
+
             'nav_extra' => 'nullable|array',
             'nav_extra.*' => 'nullable|string|max:1000',
 
             'footer' => 'nullable|array',
             'footer.*' => 'nullable|string|max:1000',
+        ], [
+            'whatsapp_contact_url.regex' => 'Ingresa un enlace https://wa.me/ seguido del número internacional sin espacios ni signo +.',
         ]);
 
         // Sanitize Telegram Login credentials: strip the leading @ from the
@@ -372,6 +394,21 @@ class WebSettingController extends Controller implements HasMiddleware
             $validated['nav_fundacion_content'] = $nav['fundacion_content'] ?? null;
             $validated['nav_fundacion_subtitle'] = $nav['fundacion_subtitle'] ?? null;
             $validated['nav_fundacion_image'] = $nav['fundacion_image'] ?? null;
+
+            $validated['web_terminos_visible'] = $nav['terminos_visible'] ?? true;
+            $validated['web_terminos_label'] = $nav['terminos_label'] ?? null;
+            $validated['web_terminos_content'] = $nav['terminos_content'] ?? null;
+            $validated['web_terminos_subtitle'] = $nav['terminos_subtitle'] ?? null;
+
+            $validated['web_privacidad_visible'] = $nav['privacidad_visible'] ?? true;
+            $validated['web_privacidad_label'] = $nav['privacidad_label'] ?? null;
+            $validated['web_privacidad_content'] = $nav['privacidad_content'] ?? null;
+            $validated['web_privacidad_subtitle'] = $nav['privacidad_subtitle'] ?? null;
+
+            $validated['web_contacto_visible'] = $nav['contacto_visible'] ?? true;
+            $validated['web_contacto_label'] = $nav['contacto_label'] ?? null;
+            $validated['web_contacto_content'] = $nav['contacto_content'] ?? null;
+            $validated['web_contacto_subtitle'] = $nav['contacto_subtitle'] ?? null;
         } else {
             $validated['nav_quienes_somos_visible'] = $request->input('nav_quienes_somos_visible', true);
             $validated['nav_quienes_somos_label'] = $request->input('nav_quienes_somos_label');

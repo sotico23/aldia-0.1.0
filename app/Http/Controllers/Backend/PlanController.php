@@ -27,9 +27,12 @@ class PlanController extends Controller
     {
         $settings = WebSetting::getSettings();
         $currency = $settings->default_currency ?? 'CLP';
-        $master = User::withoutGlobalScope(OwnerScope::class)->role('Master')->first();
+        $master = User::withoutGlobalScope(OwnerScope::class)
+            ->whereHas('roles', fn ($query) => $query->where('name', 'Master'))
+            ->first();
         $masterConfig = $master ? PaymentConfig::withoutGlobalScope(OwnerScope::class)->where('owner_id', $master->id)->first() : null;
         $states = $resolver->states($masterConfig);
+        $capture = $resolver->captureStates($masterConfig);
         $allowedGateways = array_values(array_filter(
             ['paypal', 'mercadopago', 'webpay'],
             fn (string $gateway): bool => ($states[$gateway]['available'] ?? false)
@@ -53,7 +56,9 @@ class PlanController extends Controller
                 'grace_days' => (int) ($settings->grace_days ?? 0),
                 'auto_renewal' => (bool) ($settings->auto_renewal ?? false),
             ],
-            'gateway' => $defaultGateway ?? $this->resolveGateway(),
+            'gateway' => $capture['default'] ?? $defaultGateway ?? $this->resolveGateway(),
+            'capture_mode' => $capture['mode'],
+            'capture_default_gateway' => $capture['default'],
             'trial_used' => $this->trialUsed($ownerId),
             'trial_active' => $trialActive,
             'payment_gateways' => $allowedGateways,
@@ -67,7 +72,7 @@ class PlanController extends Controller
      * Alta de suscripción usando los planes publicados en el tag "planes" de
      * Configuración de Página de Inicio y las reglas de Pagos Globales.
      */
-    public function suscribirse(Request $request): RedirectResponse
+    public function suscribirse(Request $request, PaymentGatewayResolver $resolver): RedirectResponse
     {
         $settings = WebSetting::getSettings();
         $planes = $this->planesDeConfiguracion($settings);
@@ -97,7 +102,13 @@ class PlanController extends Controller
         $precio = $this->parsePrecio($plan['precio'] ?? '0');
         $slug = Str::slug($nombre) ?: 'plan-personalizado';
         $ownerId = auth()->user()->getOwnerId();
-        $gateway = $this->resolveGateway();
+
+        $master = User::withoutGlobalScope(OwnerScope::class)
+            ->whereHas('roles', fn ($query) => $query->where('name', 'Master'))
+            ->first();
+        $masterConfig = $master ? PaymentConfig::withoutGlobalScope(OwnerScope::class)->where('owner_id', $master->id)->first() : null;
+        $capture = $resolver->captureStates($masterConfig);
+        $gateway = $capture['default'] ?? $this->resolveGateway();
 
         DB::transaction(function () use ($ownerId, $slug, $nombre, $precio, $plan, $settings, $gateway): void {
             User::withoutGlobalScope(OwnerScope::class)->whereKey($ownerId)->lockForUpdate()->firstOrFail();

@@ -61,6 +61,9 @@ Route::get('/', [WelcomeController::class, 'index'])->name('home');
 Route::get('/quienes-somos', [WelcomeController::class, 'quienesSomos'])->name('quienes-somos');
 Route::get('/feedback', [WelcomeController::class, 'feedback'])->name('feedback');
 Route::get('/fundacion', [WelcomeController::class, 'fundacion'])->name('fundacion');
+Route::get('/terminos', [WelcomeController::class, 'terminos'])->name('terminos');
+Route::get('/privacidad', [WelcomeController::class, 'privacidad'])->name('privacidad');
+Route::get('/contacto', [WelcomeController::class, 'contacto'])->name('contacto');
 Route::get('/status', [StatusPageController::class, 'index'])->name('status');
 Route::get('/status/embed', [StatusPageController::class, 'embed'])->name('status.embed');
 
