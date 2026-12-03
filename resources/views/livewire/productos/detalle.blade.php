@@ -8,11 +8,16 @@
                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 0 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
             </button>
             <span class="inline-flex rounded-full bg-white/20 px-3 py-1 text-[10px] font-bold uppercase tracking-widest">Detalle de producto</span>
-            <h2 id="producto-detalle-titulo" class="mt-3 text-2xl font-black uppercase tracking-tight sm:text-3xl">{{ $producto->nombre }}</h2>
-            <p class="mt-1 text-sm text-white/80">SKU {{ $producto->codigo ?: '—' }} · {{ $producto->categoria?->nombre ?: 'General' }}</p>
+            <h2 id="producto-detalle-titulo" class="mt-3 wrap-anywhere pr-8 text-xl font-black uppercase tracking-tight sm:text-3xl">{{ $producto->nombre }}</h2>
+            <p class="mt-1 wrap-anywhere text-sm text-white/80">SKU {{ $producto->codigo ?: '—' }} · {{ $producto->categoria?->nombre ?: 'General' }}</p>
         </header>
 
         <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+            <section class="rounded-xl border border-slate-200 p-4" aria-labelledby="producto-descripcion-titulo">
+                <h3 id="producto-descripcion-titulo" class="mb-2 text-sm font-semibold text-slate-900">Descripción</h3>
+                <p class="wrap-anywhere whitespace-pre-wrap text-sm text-slate-700">{{ $producto->descripcion ?: 'Sin descripción.' }}</p>
+            </section>
+
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div class="rounded-xl border border-violet-200 bg-violet-50 p-4">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-violet-500">Precio de venta</p>
@@ -41,7 +46,6 @@
                             <span class="text-6xl opacity-40" aria-hidden="true">📦</span>
                         @endif
                     </div>
-                    <p class="mt-3 whitespace-pre-wrap text-sm text-slate-700">{{ $producto->descripcion ?: 'Sin descripción.' }}</p>
                 </div>
 
                 <div class="rounded-xl border border-violet-200 bg-violet-50 p-4">

@@ -47,13 +47,21 @@ test('editar y ver muestran y actualizan el producto', function () {
         'user_id' => $this->user->id,
         'codigo' => 'LIVE-002',
         'nombre' => 'Producto original',
+        'descripcion' => "Descripción completa del producto.\nIncluye instrucciones de uso.",
     ]);
 
     Livewire::test(Index::class)
+        ->assertSee('Desliza la tabla hacia los lados para ver más columnas.')
+        ->assertSeeHtml('wire:click="ver('.$producto->id.')" aria-haspopup="dialog"')
         ->call('ver', $producto->id)
         ->assertSee('Detalle de producto')
         ->assertSee('Producto original')
+        ->assertSeeHtml('aria-labelledby="producto-descripcion-titulo"')
+        ->assertSee('Incluye instrucciones de uso.')
         ->call('cerrarDetalle')
+        ->assertDontSee('Detalle de producto')
+        ->set('vista', 'tarjetas')
+        ->assertSeeHtml('wire:click="ver('.$producto->id.')" aria-haspopup="dialog"')
         ->call('editar', $producto->id)
         ->set('form.nombre', 'Producto editado')
         ->call('guardar')

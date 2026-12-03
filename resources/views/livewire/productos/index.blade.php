@@ -77,7 +77,8 @@
         @if($productos->isEmpty())
             <p class="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No hay productos que coincidan con estos filtros.</p>
         @elseif($vista === 'tabla')
-            <div class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <p class="text-xs text-muted-foreground md:hidden" id="desplazamiento-productos">Desliza la tabla hacia los lados para ver más columnas.</p>
+            <div class="-mx-4 overflow-x-auto px-4 focus-visible:outline-2 focus-visible:outline-ring sm:mx-0 sm:px-0" tabindex="0" role="region" aria-labelledby="listado-productos" aria-describedby="desplazamiento-productos">
                 <table class="w-full min-w-[880px] text-left text-sm">
                     <thead class="border-b border-border bg-muted/50">
                         <tr>
@@ -95,17 +96,17 @@
                         @foreach($productos as $producto)
                             <tr wire:key="producto-{{ $producto->id }}">
                                 <td class="px-3 py-3">
-                                    <div class="flex items-center gap-3">
+                                    <button type="button" class="flex min-h-11 w-full items-center gap-3 rounded-md text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" wire:click="ver({{ $producto->id }})" aria-haspopup="dialog">
                                         @if($producto->imagen)
                                             <img class="size-10 shrink-0 rounded-md object-cover" src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($producto->imagen) }}" alt="" loading="lazy">
                                         @else
                                             <span class="text-xl" aria-hidden="true">📦</span>
                                         @endif
-                                        <div class="min-w-0">
-                                            <p class="break-words font-medium">{{ $producto->nombre }}</p>
-                                            <p class="text-xs text-muted-foreground">{{ $producto->codigo ?: 'Sin código' }}</p>
-                                        </div>
-                                    </div>
+                                        <span class="block min-w-0 max-w-[55vw] sm:max-w-none">
+                                            <span class="block wrap-anywhere font-medium underline underline-offset-2">{{ $producto->nombre }}</span>
+                                            <span class="block wrap-anywhere text-xs text-muted-foreground">{{ $producto->codigo ?: 'Sin código' }}</span>
+                                        </span>
+                                    </button>
                                 </td>
                                 <td class="px-3 py-3"><span class="rounded-full bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700">{{ $producto->categoria?->nombre ?: 'General' }}</span></td>
                                 <td class="max-w-xs truncate px-3 py-3 text-muted-foreground">{{ $producto->descripcion ?: '—' }}</td>
@@ -127,17 +128,17 @@
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 @foreach($productos as $producto)
                     <article class="space-y-3 rounded-xl border border-border bg-background p-4" wire:key="tarjeta-{{ $producto->id }}">
-                        <div class="flex items-start gap-3">
+                        <button type="button" class="flex min-h-11 w-full items-start gap-3 rounded-md text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" wire:click="ver({{ $producto->id }})" aria-haspopup="dialog">
                             @if($producto->imagen)
                                 <img class="size-14 rounded-md object-cover" src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($producto->imagen) }}" alt="" loading="lazy">
                             @else
                                 <span class="text-3xl" aria-hidden="true">📦</span>
                             @endif
-                            <div class="min-w-0 flex-1">
-                                <p class="break-words font-semibold">{{ $producto->nombre }}</p>
-                                <p class="text-xs text-muted-foreground">{{ $producto->codigo ?: 'Sin código' }}</p>
-                            </div>
-                        </div>
+                            <span class="min-w-0 flex-1">
+                                <span class="block wrap-anywhere font-semibold underline underline-offset-2">{{ $producto->nombre }}</span>
+                                <span class="block wrap-anywhere text-xs text-muted-foreground">{{ $producto->codigo ?: 'Sin código' }}</span>
+                            </span>
+                        </button>
                         <div class="flex flex-wrap gap-1">
                             <span class="rounded-full bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700">{{ $producto->categoria?->nombre ?: 'General' }}</span>
                             <span class="rounded-full px-2 py-1 text-xs font-semibold {{ $producto->activo ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">{{ $producto->activo ? 'Activo' : 'Inactivo' }}</span>
