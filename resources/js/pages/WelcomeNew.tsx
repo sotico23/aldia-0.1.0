@@ -2,6 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { MessageCircle } from 'lucide-react';
 import { PublicHeader } from '@/components/public-header';
 import { useCountry } from '@/hooks/use-country';
+import { contacto, privacidad, terminos } from '@/routes';
 
 interface Caracteristica {
     icono: string;
@@ -467,13 +468,13 @@ export default function WelcomeNew({
                         </p>
                         <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
                             <Link
-                                href={route('terminos')}
+                                href={terminos.url()}
                                 className="text-sm text-gray-500 hover:text-gray-900"
                             >
                                 Términos
                             </Link>
                             <Link
-                                href={route('privacidad')}
+                                href={privacidad.url()}
                                 className="text-sm text-gray-500 hover:text-gray-900"
                             >
                                 Privacidad
@@ -490,7 +491,7 @@ export default function WelcomeNew({
                                 </a>
                             ) : (
                                 <Link
-                                    href={route('contacto')}
+                                    href={contacto.url()}
                                     className="text-sm text-gray-500 hover:text-gray-900"
                                 >
                                     Contacto

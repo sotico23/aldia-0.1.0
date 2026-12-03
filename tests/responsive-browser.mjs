@@ -571,6 +571,14 @@ export async function runResponsiveChecks() {
         ]) {
             await setWidth(320);
             await navigate(route, '!!document.querySelector("h1")');
+            if (route === '/public') {
+                for (const href of ['/terminos', '/privacidad', '/contacto']) {
+                    check(
+                        await evaluate(`!!document.querySelector('footer a[href="${href}"]')`),
+                        `La portada incluye el enlace ${href}`,
+                    );
+                }
+            }
             for (const width of viewportWidths) {
                 await setWidth(width);
                 await assertNoOverflow(`${route} ${width}px`);
