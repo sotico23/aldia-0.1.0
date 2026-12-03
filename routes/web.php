@@ -48,6 +48,7 @@ use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\Proveedor\ProveedorDashboardController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\StatusPageController;
 use App\Http\Controllers\Webhooks\MercadoPagoWebhookController;
 use App\Http\Controllers\Webhooks\PaypalWebhookController;
@@ -58,6 +59,8 @@ use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [WelcomeController::class, 'index'])->name('home');
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::get('/quienes-somos', [WelcomeController::class, 'quienesSomos'])->name('quienes-somos');
 Route::get('/feedback', [WelcomeController::class, 'feedback'])->name('feedback');
 Route::get('/fundacion', [WelcomeController::class, 'fundacion'])->name('fundacion');
