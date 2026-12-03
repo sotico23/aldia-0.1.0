@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\LMS\CommercialGuideController;
 use App\Http\Controllers\LMS\CourseController;
 use App\Http\Controllers\LMS\InstructorCourseController;
 use App\Http\Controllers\LMS\LessonController;
@@ -11,6 +12,7 @@ Route::middleware(['auth'])->group(function () {
     // Alumno Routes — require lms.cursos.viewAny (students can browse)
     Route::middleware(['permission:lms.cursos.viewAny'])->group(function () {
         Route::get('/cursos', [CourseController::class, 'index'])->name('lms.courses.index');
+        Route::get('/cursos/guias/comercial/{guide?}', CommercialGuideController::class)->name('lms.courses.commercial-guides');
         Route::get('/cursos/{course:slug}', [CourseController::class, 'show'])->name('lms.courses.show');
         Route::post('/cursos/{course}/enroll', [CourseController::class, 'enroll'])->name('lms.courses.enroll');
     });

@@ -21,6 +21,7 @@ import {
 import { index as personalWallet } from '@/actions/App/Http/Controllers/Backend/CajeroWalletController';
 import { deliveryHistory } from '@/actions/App/Http/Controllers/Backend/EntregaController';
 import { dashboard } from '@/routes';
+import { commercialGuides } from '@/routes/lms/courses';
 
 export type HrefType = NonNullable<InertiaLinkProps['href']>;
 
@@ -542,6 +543,11 @@ export const mainNavItems: ExtendedNavItem[] = [
             {
                 title: 'Catálogo de Cursos',
                 href: buildRouteUrl('/cursos'),
+                permission: 'lms.cursos.viewAny',
+            },
+            {
+                title: 'Guías rápidas',
+                href: commercialGuides(),
                 permission: 'lms.cursos.viewAny',
             },
             {

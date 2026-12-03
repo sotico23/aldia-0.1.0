@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { BookOpen, Star, Users, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { commercialGuides } from '@/routes/lms/courses';
 
 interface Course {
     id: number;
@@ -31,6 +32,25 @@ export default function Index({ courses }: { courses: Course[] }) {
                         Cursos prácticos para desarrolladores modernos.
                     </p>
                 </div>
+
+                <section
+                    className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5 sm:p-6"
+                    aria-labelledby="guias-comerciales"
+                >
+                    <div>
+                        <h2 id="guias-comerciales" className="text-xl font-semibold">
+                            Guías rápidas de la plataforma
+                        </h2>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Recorre los módulos con vistas de ejemplo y ejercicios breves.
+                        </p>
+                    </div>
+                    <Button asChild className="w-full sm:w-auto">
+                        <Link href={commercialGuides()}>
+                            Ver guías <ChevronRight aria-hidden="true" />
+                        </Link>
+                    </Button>
+                </section>
 
                 <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:gap-x-8">
                     {courses.map((course) => (

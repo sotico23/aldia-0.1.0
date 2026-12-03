@@ -86,7 +86,7 @@ const publicProps = {
     image: '/fixture-image.svg',
 };
 
-export async function startFixtureServer() {
+export async function startFixtureServer(fixtures = backendFixtures) {
     const manifest = JSON.parse(
         await fs.readFile(path.join(buildDirectory, 'manifest.json'), 'utf8'),
     );
@@ -314,7 +314,7 @@ export async function startFixtureServer() {
                     },
                 };
             }
-            const backendFixture = backendFixtures.find((fixture) => fixture.path === (url.pathname === '/entregas/registro' ? '/entregas' : url.pathname));
+            const backendFixture = fixtures.find((fixture) => fixture.path === (url.pathname === '/entregas/registro' ? '/entregas' : url.pathname));
             if (backendFixture) {
                 component = backendFixture.component;
                 props = {
