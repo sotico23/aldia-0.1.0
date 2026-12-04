@@ -1,6 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import {
+    ArrowLeft,
+    ArrowRight,
+    BookOpen,
+    ChevronDown,
+    ExternalLink,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
@@ -37,6 +43,50 @@ function normalizeSearch(value: string) {
         .normalize('NFD')
         .replace(/\p{Diacritic}/gu, '')
         .toLowerCase();
+}
+
+function ModuleLink({
+    url,
+    children,
+    className,
+}: {
+    url: string;
+    children: ReactNode;
+    className?: string;
+}) {
+    return (
+        <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={className}
+        >
+            {children}
+        </a>
+    );
+}
+
+function GuideStep({ step, guide }: { step: string; guide: Guide }) {
+    const label = guide.title.split(' (')[0];
+    const start = step.indexOf(label);
+
+    if (!guide.moduleUrl || start === -1) {
+        return step;
+    }
+
+    return (
+        <>
+            {step.slice(0, start)}
+            <ModuleLink
+                url={guide.moduleUrl}
+                className="font-medium text-primary underline underline-offset-2"
+            >
+                {label}
+                <span className="sr-only"> (abre en otra pestaña)</span>
+            </ModuleLink>
+            {step.slice(start + label.length)}
+        </>
+    );
 }
 
 export default function CommercialGuides({
@@ -108,7 +158,10 @@ export default function CommercialGuides({
                                 <ol className="list-decimal space-y-4 pl-5 text-sm leading-relaxed marker:font-semibold marker:text-primary">
                                     {guide.steps.map((step) => (
                                         <li key={step} className="pl-1">
-                                            {step}
+                                            <GuideStep
+                                                step={step}
+                                                guide={guide}
+                                            />
                                         </li>
                                     ))}
                                 </ol>
@@ -164,9 +217,10 @@ export default function CommercialGuides({
                         >
                             {guide.moduleUrl && (
                                 <Button asChild className="w-full sm:w-auto">
-                                    <a href={guide.moduleUrl}>
-                                        Abrir módulo
-                                    </a>
+                                    <ModuleLink url={guide.moduleUrl}>
+                                        Abrir módulo en otra pestaña
+                                        <ExternalLink aria-hidden="true" />
+                                    </ModuleLink>
                                 </Button>
                             )}
                             {previous && (

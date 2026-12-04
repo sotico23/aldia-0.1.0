@@ -30,7 +30,7 @@ class CommercialGuides
                 'screen' => 'Nuevo producto',
                 'example' => ['SKU' => 'ACC-001', 'Nombre' => 'Soporte para notebook', 'Categoría' => 'Accesorios', 'Precio de venta' => '$12.990'],
                 'steps' => [
-                    'Selecciona Nuevo producto e ingresa el código o SKU y un nombre fácil de buscar.',
+                    'Abre Productos, selecciona Nuevo producto e ingresa el código o SKU y un nombre fácil de buscar.',
                     'Asigna la categoría, escribe la descripción y revisa los precios y el stock antes de guardar.',
                     'Busca el SKU en el catálogo. Toca la foto o el nombre para revisar la ficha completa.',
                 ],

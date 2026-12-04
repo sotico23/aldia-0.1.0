@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import backendFixtures from './responsive-backend-fixtures.mjs';
 import { connectBrowser, startFixtureServer } from './responsive-browser.mjs';
 
 const catalogPath = '/cursos/guias/comercial';
@@ -29,6 +30,17 @@ const groups = Object.entries(records).map(([title, guides]) => ({
 }));
 const component = 'LMS/Courses/CommercialGuides';
 const fixtures = [
+    ...backendFixtures.filter(({ path }) => path === '/inventarios'),
+    ...['categorias', 'productos'].map((slug) => ({
+        path: `${catalogPath}/${slug}`,
+        component,
+        props: {
+            groups,
+            guide: { ...records['CRM & Ventas'][slug], moduleUrl: `/${slug}` },
+            previous: null,
+            next: null,
+        },
+    })),
     {
         path: catalogPath,
         component,
@@ -101,6 +113,34 @@ try {
                 '!!document.querySelector("#guia-ejemplo") && !!document.querySelector("#guia-practica")',
             ),
         );
+        const moduleLink = 'a[href="/inventarios"][target="_blank"]';
+        assert.ok(
+            await evaluate(
+                `document.querySelector('${moduleLink}')?.relList.contains('noopener')`,
+            ),
+        );
+        if (width === 400) {
+            await click(moduleLink);
+            let opened;
+            for (let attempt = 0; attempt < 30 && !opened; attempt++) {
+                const { targetInfos } = await send('Target.getTargets');
+                opened = targetInfos.find(
+                    (target) =>
+                        target.type === 'page' &&
+                        target.url === origin + '/inventarios',
+                );
+                if (!opened) {
+                    await new Promise((resolve) => setTimeout(resolve, 100));
+                }
+            }
+            assert.ok(opened, 'Inventario abre en otra pestaña');
+            assert.equal(
+                await evaluate('location.pathname'),
+                catalogPath + '/inventarios',
+            );
+            await send('Target.closeTarget', { targetId: opened.targetId });
+            await send('Page.bringToFront');
+        }
         await click(`a[href="${catalogPath}/movimientos"]`);
         await waitFor(
             'document.querySelector("h1")?.textContent === "Movimientos de inventario"',
@@ -122,6 +162,13 @@ try {
             'estado sin resultados',
         );
         console.log(`PASS guías a ${width} px`);
+    }
+    for (const slug of ['categorias', 'productos']) {
+        await send('Page.navigate', { url: origin + catalogPath + '/' + slug });
+        await waitFor(
+            `!!document.querySelector('ol a[href="/${slug}"][target="_blank"]')`,
+            `enlace en los pasos de ${slug}`,
+        );
     }
     assert.deepEqual(browser.exceptions, []);
 } finally {

@@ -3,6 +3,8 @@
 use App\Models\User;
 use App\Support\CommercialGuides;
 use App\Support\PlatformGuides;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
 
@@ -59,6 +61,33 @@ test('abre una guía adicional y ofrece navegación en ambas direcciones', funct
             ->where('previous.slug', 'mi-informacion')
             ->where('next.slug', 'movimientos'));
 });
+
+test('los 83 destinos corresponden a la ruta GET que atiende cada módulo', function () {
+    $guides = collect(CommercialGuides::all())->merge(collect(PlatformGuides::groups())->collapse());
+
+    expect($guides)->toHaveCount(83);
+
+    foreach ($guides as $guide) {
+        $destination = route($guide['route'], absolute: false);
+        $matchedRoute = Route::getRoutes()->match(Request::create($destination, 'GET'));
+
+        expect($matchedRoute->getName())->toBe($guide['route'], $destination);
+    }
+});
+
+test('el destino publicado por una guía comercial carga su vista operativa', function (string $slug, string $permission, string $heading) {
+    $this->user->givePermissionTo(Permission::findOrCreate($permission));
+
+    $guide = $this->actingAs($this->user)
+        ->get(route('lms.courses.commercial-guides', $slug))
+        ->assertOk()
+        ->inertiaProps('guide.moduleUrl');
+
+    $this->get($guide)->assertOk()->assertSee($heading);
+})->with([
+    ['categorias', 'comercial.categorias.viewAny', 'Categorías'],
+    ['productos', 'comercial.productos.viewAny', 'Catálogo de productos'],
+]);
 
 test('ofrece las guías de áreas restringidas sin enlazar módulos exclusivos', function (string $slug) {
     $this->actingAs($this->user)
