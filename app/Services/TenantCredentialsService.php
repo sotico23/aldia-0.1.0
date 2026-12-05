@@ -33,6 +33,55 @@ class TenantCredentialsService
     ];
 
     /**
+     * @return array{identifier: string, environment: string, is_active: bool}|null
+     */
+    public function paymentOption(string $provider, int $ownerId): ?array
+    {
+        $integration = $this->paymentIntegration($provider, $ownerId);
+
+        if ($integration === null) {
+            return null;
+        }
+
+        $identifier = match ($provider) {
+            'webpay' => 'commerce_code',
+            'paypal' => 'paypal_client_id',
+            'mercadopago' => 'mercadopago_public_key',
+        };
+
+        if (blank($integration->credentials[$identifier] ?? null)) {
+            return null;
+        }
+
+        return [
+            'identifier' => $integration->credentials[$identifier],
+            'environment' => $provider === 'mercadopago' && $integration->environment === 'production'
+                ? 'live'
+                : ($integration->environment ?? $this->defaultEnvironment($provider)),
+            'is_active' => $integration->is_active,
+        ];
+    }
+
+    public function paymentSecret(string $provider, int $ownerId): ?string
+    {
+        $integration = $this->paymentIntegration($provider, $ownerId);
+
+        return $integration?->credentials[self::SECRET_FIELDS[$provider][0]] ?? null;
+    }
+
+    private function paymentIntegration(string $provider, int $ownerId): ?ApiIntegration
+    {
+        if ((ApiIntegration::PROVIDERS[$provider] ?? null) !== ApiIntegration::CATEGORY_PAYMENT) {
+            return null;
+        }
+
+        $integration = $this->find($ownerId, $provider);
+        $secret = $integration?->credentials[self::SECRET_FIELDS[$provider][0]] ?? null;
+
+        return filled($secret) && $secret !== self::MASKED ? $integration : null;
+    }
+
+    /**
      * Resolve the effective tenant (owner) id for a user.
      */
     public function resolveOwnerId(?int $userId = null): int
@@ -270,7 +319,7 @@ class TenantCredentialsService
             default => [
                 'mercadopago_public_key' => $credentials['mercadopago_public_key'] ?? null,
                 'mercadopago_access_token' => $credentials['mercadopago_access_token'] ?? null,
-                'mercadopago_mode' => $environment,
+                'mercadopago_mode' => $environment === 'production' ? 'live' : $environment,
                 'mercadopago_active' => $isActive,
             ],
         };

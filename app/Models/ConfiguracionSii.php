@@ -12,6 +12,8 @@ class ConfiguracionSii extends Model
 
     protected $table = 'configuracion_siis';
 
+    protected $hidden = ['certificado_password'];
+
     protected $fillable = [
         'owner_id',
         'rut',

@@ -1,12 +1,21 @@
 <?php
 
+use App\Models\ApiIntegration;
 use App\Models\PaymentConfig;
 use App\Models\User;
 use App\Scopes\OwnerScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+dataset('saved payment integration', [
+    'Webpay' => ['webpay', 'commerce_code', 'api_key', 'environment', 'is_active', 'production', 'production'],
+    'PayPal' => ['paypal', 'paypal_client_id', 'paypal_client_secret', 'paypal_mode', 'paypal_active', 'live', 'live'],
+    'Mercado Pago' => ['mercadopago', 'mercadopago_public_key', 'mercadopago_access_token', 'mercadopago_mode', 'mercadopago_active', 'production', 'live'],
+]);
 
 beforeEach(function () {
     $this->withoutVite();
@@ -51,6 +60,101 @@ test('PaymentConfig se crea con owner_id del usuario autenticado', function () {
 
     expect($config->owner_id)->toBe($this->adminB->id);
 });
+
+test('payment configuration can use only its own saved integration without exposing the secret', function (
+    string $provider,
+    string $identifierField,
+    string $secretField,
+    string $environmentField,
+    string $activeField,
+    string $integrationEnvironment,
+    string $paymentEnvironment,
+) {
+    ApiIntegration::factory()->create([
+        'owner_id' => $this->adminA->id,
+        'provider' => $provider,
+        'environment' => $integrationEnvironment,
+        'is_active' => true,
+        'credentials' => [
+            $identifierField => 'saved-account-id',
+            $secretField => 'saved-provider-secret',
+        ],
+    ]);
+
+    $this->actingAs($this->adminA)
+        ->get(route("$provider.config"))
+        ->assertInertia(fn ($page) => $page
+            ->where('savedIntegration', [
+                'identifier' => 'saved-account-id',
+                'environment' => $paymentEnvironment,
+                'is_active' => true,
+            ]))
+        ->assertDontSee('saved-provider-secret');
+
+    $payload = [
+        $identifierField => 'saved-account-id',
+        $secretField => '',
+        $environmentField => $paymentEnvironment,
+        $activeField => true,
+        'use_saved_integration' => true,
+    ];
+
+    $this->post(route("$provider.config.update"), $payload)->assertSessionHasNoErrors();
+    expect($this->configA->fresh()->{$secretField})->toBe('saved-provider-secret');
+
+    $this->actingAs($this->adminB)
+        ->get(route("$provider.config"))
+        ->assertInertia(fn ($page) => $page->where('savedIntegration', null));
+    $this->post(route("$provider.config.update"), $payload)->assertSessionHasErrors($secretField);
+    $this->assertDatabaseMissing('payment_configs', ['owner_id' => $this->adminB->id]);
+})->with('saved payment integration');
+
+test('connection tests send the selected integration secret directly to the payment provider', function (
+    string $provider,
+    string $identifierField,
+    string $secretField,
+    string $modeField,
+    string $url,
+    string $authorization,
+) {
+    ApiIntegration::factory()->create([
+        'owner_id' => $this->adminA->id,
+        'provider' => $provider,
+        'credentials' => [
+            $identifierField => 'saved-account-id',
+            $secretField => 'saved-provider-secret',
+        ],
+    ]);
+    Http::preventStrayRequests();
+    Http::fake([$url => Http::response([])]);
+
+    $payload = [
+        $identifierField => 'saved-account-id',
+        $modeField => 'sandbox',
+        'use_saved_integration' => true,
+    ];
+    $this->actingAs($this->adminA)->postJson(route("$provider.test"), $payload)
+        ->assertJsonPath('success', true)
+        ->assertDontSee('saved-provider-secret');
+
+    Http::assertSent(fn (Request $request) => $request->url() === $url
+        && $request->hasHeader('Authorization', $authorization));
+
+    $this->actingAs($this->adminB)->postJson(route("$provider.test"), $payload)
+        ->assertJsonPath('success', false);
+    Http::assertSentCount(1);
+})->with([
+    'PayPal' => [
+        'paypal', 'paypal_client_id', 'paypal_client_secret', 'paypal_mode',
+        'https://api-m.sandbox.paypal.com/v1/oauth2/token',
+        'Basic '.base64_encode('saved-account-id:saved-provider-secret'),
+    ],
+    'Mercado Pago' => [
+        'mercadopago', 'mercadopago_public_key', 'mercadopago_access_token', 'mercadopago_mode',
+        'https://api.mercadopago.com/users/me',
+        'Bearer saved-provider-secret',
+    ],
+]);
 
 test('Admin A ve su propia config via WebpayConfig', function () {
     $this->actingAs($this->adminA);

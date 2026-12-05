@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
 use App\Models\PaymentConfig;
+use App\Services\TenantCredentialsService;
 use App\Services\WebpayService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -13,18 +14,22 @@ use Inertia\Inertia;
 
 class WebpayConfigController extends Controller implements HasMiddleware
 {
+    public function __construct(private TenantCredentialsService $credentials) {}
+
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:admin.configuracion.edit', only: ['edit', 'update']),
+            new Middleware('permission:admin.webpay-config.edit|admin.configuracion.edit', only: ['update']),
         ];
     }
 
     public function index()
     {
-        $config = PaymentConfig::where('owner_id', Auth::id())->first();
+        $ownerId = Auth::user()->getOwnerId();
+        $config = PaymentConfig::where('owner_id', $ownerId)->first();
 
         return Inertia::render('Backend/Pagos/WebpayConfig', [
+            'savedIntegration' => $this->credentials->paymentOption('webpay', $ownerId),
             'config' => $config ? [
                 'commerce_code' => $config->commerce_code,
                 'api_key' => $config->api_key ? '••••••••••••••••' : null,
@@ -39,11 +44,22 @@ class WebpayConfigController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'commerce_code' => 'required|string',
             'api_key' => 'nullable|string',
+            'use_saved_integration' => 'sometimes|boolean',
             'environment' => 'required|in:integration,production',
             'is_active' => 'boolean',
         ]);
 
-        $config = PaymentConfig::firstOrNew(['owner_id' => Auth::id()]);
+        $ownerId = Auth::user()->getOwnerId();
+
+        if ($request->boolean('use_saved_integration')) {
+            $validated['api_key'] = $this->credentials->paymentSecret('webpay', $ownerId);
+
+            if ($validated['api_key'] === null) {
+                return back()->withErrors(['api_key' => 'La integración guardada ya no está disponible.']);
+            }
+        }
+
+        $config = PaymentConfig::firstOrNew(['owner_id' => $ownerId]);
         $config->commerce_code = $validated['commerce_code'];
         $config->environment = $validated['environment'];
         $config->is_active = $validated['is_active'] ?? true;

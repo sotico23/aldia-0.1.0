@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
 use App\Models\PaymentConfig;
+use App\Services\TenantCredentialsService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -13,18 +14,22 @@ use Inertia\Inertia;
 
 class PayPalConfigController extends Controller implements HasMiddleware
 {
+    public function __construct(private TenantCredentialsService $credentials) {}
+
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:admin.configuracion.edit', only: ['edit', 'update']),
+            new Middleware('permission:admin.paypal-config.edit|admin.configuracion.edit', only: ['update']),
         ];
     }
 
     public function index()
     {
-        $config = PaymentConfig::where('owner_id', Auth::id())->first();
+        $ownerId = Auth::user()->getOwnerId();
+        $config = PaymentConfig::where('owner_id', $ownerId)->first();
 
         return Inertia::render('Backend/Pagos/PayPalConfig', [
+            'savedIntegration' => $this->credentials->paymentOption('paypal', $ownerId),
             'config' => $config ? [
                 'paypal_client_id' => $config->paypal_client_id,
                 'paypal_client_secret' => $config->paypal_client_secret ? '••••••••••••••••' : null,
@@ -39,11 +44,22 @@ class PayPalConfigController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'paypal_client_id' => 'required|string',
             'paypal_client_secret' => 'nullable|string',
+            'use_saved_integration' => 'sometimes|boolean',
             'paypal_mode' => 'required|in:sandbox,live',
             'paypal_active' => 'boolean',
         ]);
 
-        $config = PaymentConfig::firstOrNew(['owner_id' => Auth::id()]);
+        $ownerId = Auth::user()->getOwnerId();
+
+        if ($request->boolean('use_saved_integration')) {
+            $validated['paypal_client_secret'] = $this->credentials->paymentSecret('paypal', $ownerId);
+
+            if ($validated['paypal_client_secret'] === null) {
+                return back()->withErrors(['paypal_client_secret' => 'La integración guardada ya no está disponible.']);
+            }
+        }
+
+        $config = PaymentConfig::firstOrNew(['owner_id' => $ownerId]);
 
         // Mantener campos existentes de Webpay si ya existen
         if (! $config->exists) {
@@ -72,8 +88,12 @@ class PayPalConfigController extends Controller implements HasMiddleware
         $secret = $request->input('paypal_client_secret');
         $mode = $request->input('paypal_mode');
 
-        if (empty($secret)) {
-            $config = PaymentConfig::where('owner_id', Auth::id())->first();
+        $ownerId = Auth::user()->getOwnerId();
+
+        if ($request->boolean('use_saved_integration')) {
+            $secret = $this->credentials->paymentSecret('paypal', $ownerId);
+        } elseif (empty($secret)) {
+            $config = PaymentConfig::where('owner_id', $ownerId)->first();
             $secret = $config?->paypal_client_secret;
         }
 

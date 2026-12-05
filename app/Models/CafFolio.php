@@ -11,6 +11,8 @@ class CafFolio extends Model
 {
     use BelongsToOwner, HasFactory;
 
+    protected $hidden = ['xml_caf'];
+
     protected $fillable = [
         'owner_id',
         'tipo_documento',

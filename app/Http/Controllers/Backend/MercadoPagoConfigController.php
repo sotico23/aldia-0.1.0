@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
 use App\Models\PaymentConfig;
+use App\Services\TenantCredentialsService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -13,18 +14,22 @@ use Inertia\Inertia;
 
 class MercadoPagoConfigController extends Controller implements HasMiddleware
 {
+    public function __construct(private TenantCredentialsService $credentials) {}
+
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:admin.configuracion.edit', only: ['edit', 'update']),
+            new Middleware('permission:admin.mercadopago-config.edit|admin.configuracion.edit', only: ['update']),
         ];
     }
 
     public function index()
     {
-        $config = PaymentConfig::where('owner_id', Auth::id())->first();
+        $ownerId = Auth::user()->getOwnerId();
+        $config = PaymentConfig::where('owner_id', $ownerId)->first();
 
         return Inertia::render('Backend/Pagos/MercadoPagoConfig', [
+            'savedIntegration' => $this->credentials->paymentOption('mercadopago', $ownerId),
             'config' => $config ? [
                 'mercadopago_public_key' => $config->mercadopago_public_key,
                 'mercadopago_access_token' => $config->mercadopago_access_token ? '••••••••••••••••' : null,
@@ -39,11 +44,22 @@ class MercadoPagoConfigController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'mercadopago_public_key' => 'required|string',
             'mercadopago_access_token' => 'nullable|string',
+            'use_saved_integration' => 'sometimes|boolean',
             'mercadopago_mode' => 'required|in:sandbox,live',
             'mercadopago_active' => 'boolean',
         ]);
 
-        $config = PaymentConfig::firstOrNew(['owner_id' => Auth::id()]);
+        $ownerId = Auth::user()->getOwnerId();
+
+        if ($request->boolean('use_saved_integration')) {
+            $validated['mercadopago_access_token'] = $this->credentials->paymentSecret('mercadopago', $ownerId);
+
+            if ($validated['mercadopago_access_token'] === null) {
+                return back()->withErrors(['mercadopago_access_token' => 'La integración guardada ya no está disponible.']);
+            }
+        }
+
+        $config = PaymentConfig::firstOrNew(['owner_id' => $ownerId]);
 
         // Mantener campos existentes de Webpay si ya existen
         if (! $config->exists) {
@@ -70,8 +86,12 @@ class MercadoPagoConfigController extends Controller implements HasMiddleware
     {
         $accessToken = $request->input('mercadopago_access_token');
 
-        if (empty($accessToken)) {
-            $config = PaymentConfig::where('owner_id', Auth::id())->first();
+        $ownerId = Auth::user()->getOwnerId();
+
+        if ($request->boolean('use_saved_integration')) {
+            $accessToken = $this->credentials->paymentSecret('mercadopago', $ownerId);
+        } elseif (empty($accessToken)) {
+            $config = PaymentConfig::where('owner_id', $ownerId)->first();
             $accessToken = $config?->mercadopago_access_token;
         }
 

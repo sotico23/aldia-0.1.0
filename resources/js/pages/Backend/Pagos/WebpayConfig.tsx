@@ -14,26 +14,57 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
+import { update } from '@/routes/webpay/config';
+import PaymentCredentialSource, {
+    type SavedPaymentIntegration,
+} from './PaymentCredentialSource';
 
-export default function WebpayConfig({ config }: { config: any }) {
+interface Props {
+    config: {
+        commerce_code: string | null;
+        api_key: string | null;
+        environment: string | null;
+        is_active: boolean | null;
+    } | null;
+    savedIntegration: SavedPaymentIntegration | null;
+}
+
+export default function WebpayConfig({ config, savedIntegration }: Props) {
     const { hasPermission } = usePermissions();
-    const canAccess = hasPermission('admin.configuracion.viewAny');
+    const canAccess = hasPermission([
+        'admin.configuracion.viewAny',
+        'admin.webpay-config.viewAny',
+    ]);
     const { data, setData, post, processing, errors } = useForm({
+        use_saved_integration: false,
         commerce_code: config?.commerce_code || '',
         api_key: '', // Siempre vacío por seguridad, si config.api_key existe mostramos mensaje
         environment: config?.environment || 'integration',
         is_active: config?.is_active ?? true,
     });
 
-    const hasSavedApiKey = !!config?.api_key;
+    const hasSavedApiKey = data.use_saved_integration || !!config?.api_key;
+
+    const selectCredentialSource = (useSavedIntegration: boolean) => {
+        if (useSavedIntegration && savedIntegration) {
+            setData({
+                ...data,
+                use_saved_integration: true,
+                commerce_code: savedIntegration.identifier,
+                api_key: '',
+                environment: savedIntegration.environment,
+                is_active: savedIntegration.is_active,
+            });
+        } else {
+            setData('use_saved_integration', false);
+        }
+    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        post('/webpay/config', {
+        post(update.url(), {
             onSuccess: () => {
-                toast.success(
-                    'Configuración de Webpay guardada exitosamente y conexión probada.',
-                );
+                toast.success('Configuración de Webpay guardada exitosamente.');
             },
             onError: (err) => {
                 const message =
@@ -70,7 +101,7 @@ export default function WebpayConfig({ config }: { config: any }) {
         >
             <Head title="Configuración de Webpay Plus" />
 
-            <div className="mx-auto max-w-6xl px-4 py-8 w-full min-w-0">
+            <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-8">
                 <div className="mb-8 flex items-start gap-6 rounded-[2rem] border border-emerald-100 bg-emerald-50 p-8 dark:border-emerald-900/30 dark:bg-emerald-950/20">
                     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-900/50">
                         <CreditCard className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
@@ -110,6 +141,15 @@ export default function WebpayConfig({ config }: { config: any }) {
                             </div>
 
                             <div className="flex flex-col space-y-6 p-8">
+                                <PaymentCredentialSource
+                                    provider="Webpay Plus"
+                                    integration={savedIntegration}
+                                    useSavedIntegration={
+                                        data.use_saved_integration
+                                    }
+                                    onChange={selectCredentialSource}
+                                    disabled={processing}
+                                />
                                 <div className="space-y-6 rounded-3xl border bg-slate-50 p-6 dark:border-slate-700 dark:bg-slate-800/50">
                                     <FormInput
                                         id="commerce_code"
@@ -154,6 +194,9 @@ export default function WebpayConfig({ config }: { config: any }) {
                                                     : 'Pega aquí tu API Key secreta'
                                             }
                                             required={!hasSavedApiKey}
+                                            readOnly={
+                                                data.use_saved_integration
+                                            }
                                             error={errors.api_key}
                                         />
                                         {hasSavedApiKey && (

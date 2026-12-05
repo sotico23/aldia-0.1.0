@@ -2,9 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\ConfiguracionSii;
+use DOMDocument;
+use DOMXPath;
 use Exception;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 class SiiService
 {
@@ -42,8 +46,23 @@ class SiiService
     /**
      * Fuerza la obtención de un token nuevo (invalida caché).
      */
-    public function refrescarToken(): string
+    public function refrescarToken(?ConfiguracionSii $config = null): string
     {
+        if ($config !== null) {
+            $client = clone $this;
+            $client->certPath = Storage::disk('local')->path($config->certificado_path);
+            $client->password = $config->certificado_password ?? '';
+            $client->urlSemilla = config("sii.urls.{$config->ambiente}.semilla");
+            $client->urlToken = config("sii.urls.{$config->ambiente}.token");
+
+            $cacheKey = "sii_token:{$config->owner_id}:{$config->ambiente}";
+            Cache::forget($cacheKey);
+            $token = $client->solicitarTokenAlSii();
+            Cache::put($cacheKey, $token, config('sii.token_ttl', 240));
+
+            return $token;
+        }
+
         Cache::forget('sii_token');
 
         return $this->obtenerToken();
@@ -54,10 +73,14 @@ class SiiService
      */
     private function solicitarTokenAlSii(): string
     {
+        if (! is_readable($this->certPath)) {
+            throw new Exception('El certificado digital no está disponible.');
+        }
+
         // 1. Obtener Semilla (SOAP)
         $soapSeed = '<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:def="http://DefaultNamespace"><soapenv:Body><def:getSeed soapenv:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"/></soapenv:Body></soapenv:Envelope>';
 
-        $resSeed = Http::timeout(30)
+        $resSeed = Http::timeout(30)->connectTimeout(5)
             ->withHeaders(['Content-Type' => 'text/xml;charset=UTF-8', 'SOAPAction' => '""'])
             ->withBody($soapSeed, 'text/xml')
             ->post($this->urlSemilla);
@@ -68,7 +91,7 @@ class SiiService
 
         $semilla = $this->extraerValorSoap($resSeed->body(), 'getSeedReturn', 'SEMILLA');
 
-        if (empty($semilla)) {
+        if (! ctype_digit($semilla)) {
             throw new Exception('No se pudo obtener la semilla del SII.');
         }
 
@@ -82,7 +105,7 @@ class SiiService
             '<pszXml xsi:type="xsd:string"><![CDATA['.$signedXml.']]></pszXml>'.
             '</def:getToken></soapenv:Body></soapenv:Envelope>';
 
-        $resToken = Http::timeout(30)
+        $resToken = Http::timeout(30)->connectTimeout(5)
             ->withHeaders(['Content-Type' => 'text/xml;charset=UTF-8', 'SOAPAction' => '""'])
             ->withBody($soapToken, 'text/xml')
             ->post($this->urlToken);
@@ -107,17 +130,25 @@ class SiiService
      */
     private function extraerValorSoap(string $body, string $returnTag, string $element): string
     {
-        if (preg_match("/<ns1:{$returnTag}[^>]*>(.*)<\\/ns1:{$returnTag}>/s", $body, $matches)) {
-            $xml = simplexml_load_string(html_entity_decode($matches[1]));
-
-            if ($xml !== false) {
-                $result = $xml->xpath("//*[local-name()=\"{$element}\"]");
-
-                return (string) ($result[0] ?? '');
-            }
+        $envelope = new DOMDocument;
+        if ($body === '' || ! $envelope->loadXML($body, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+            return '';
         }
 
-        return '';
+        $innerXml = (new DOMXPath($envelope))->evaluate("string(//*[local-name()='{$returnTag}'])");
+        $response = new DOMDocument;
+        if ($innerXml === '' || ! $response->loadXML($innerXml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+            return '';
+        }
+
+        $xpath = new DOMXPath($response);
+        $status = trim($xpath->evaluate("string(//*[local-name()='ESTADO'])"));
+
+        if ($element !== 'GLOSA' && $status !== '' && $status !== '0' && $status !== '00') {
+            return '';
+        }
+
+        return trim($xpath->evaluate("string(//*[local-name()='{$element}'])"));
     }
 
     /**
@@ -135,7 +166,7 @@ class SiiService
         $pfx = file_get_contents($this->certPath);
         $certs = [];
 
-        if (! openssl_pkcs12_read($pfx, $certs, $this->password)) {
+        if (! openssl_pkcs12_read($pfx, $certs, $this->password) || ! isset($certs['cert'], $certs['pkey'])) {
             throw new Exception('No se pudo leer el PFX. Verifique la contraseña.');
         }
 
@@ -163,7 +194,9 @@ class SiiService
         $signedInfoForSigning = '<SignedInfo xmlns="http://www.w3.org/2000/09/xmldsig#">'.$signedInfoCore.'</SignedInfo>';
 
         // 3. Firmar
-        openssl_sign($signedInfoForSigning, $signature, $privateKey, OPENSSL_ALGO_SHA1);
+        if (! openssl_sign($signedInfoForSigning, $signature, $privateKey, OPENSSL_ALGO_SHA1)) {
+            throw new Exception('No se pudo firmar la semilla del SII.');
+        }
         $signatureValue = base64_encode($signature);
 
         // 4. SignedInfo SIN xmlns (hereda del padre Signature en el XML final)

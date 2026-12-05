@@ -15,6 +15,7 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,9 +24,11 @@ class SiiController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:finanzas.sii.create', only: ['create', 'store']),
-            new Middleware('permission:finanzas.sii.edit', only: ['edit', 'update']),
-            new Middleware('permission:finanzas.sii.delete', only: ['destroy']),
+            new Middleware('permission:finanzas.sii.create', only: ['createCaf', 'storeCaf']),
+            new Middleware('permission:finanzas.sii.edit', only: [
+                'saveConfiguracion', 'updateCertificado', 'probarCertificado',
+                'updateEmisor', 'updateAmbiente', 'refrescarToken',
+            ]),
         ];
     }
 
@@ -51,7 +54,7 @@ class SiiController extends Controller implements HasMiddleware
         return Inertia::render('Backend/Sii/Index', [
             'cafs' => $cafs,
             'documentos' => $documentosRecientes,
-            'ambiente' => config('sii.semilla_url') ? 'certificacion' : 'produccion',
+            'ambiente' => ConfiguracionSii::where('owner_id', $ownerId)->value('ambiente') ?? 'certificacion',
         ]);
     }
 
@@ -178,13 +181,19 @@ class SiiController extends Controller implements HasMiddleware
     public function refrescarToken(): RedirectResponse
     {
         try {
-            $token = $this->siiService->refrescarToken();
+            $config = ConfiguracionSii::where('owner_id', auth()->user()->getOwnerId())->first();
+
+            if (! $config?->certificado_path) {
+                return back()->with('error', 'Carga un certificado digital antes de conectar con el SII.');
+            }
+
+            $this->siiService->refrescarToken($config);
 
             return back()->with('success', 'Token del SII actualizado correctamente.');
         } catch (\Exception $e) {
-            Log::error('Error al refrescar token SII: '.$e->getMessage());
+            Log::warning('Error al refrescar token SII.', ['exception_type' => $e::class]);
 
-            return back()->with('error', 'Error al obtener token del SII: '.$e->getMessage());
+            return back()->with('error', 'No se pudo obtener el token del SII. Verifica el certificado y el ambiente.');
         }
     }
 
@@ -200,12 +209,12 @@ class SiiController extends Controller implements HasMiddleware
     public function updateCertificado(Request $request): RedirectResponse
     {
         $request->validate([
-            'certificado' => 'nullable|file|mimes:pfx,p12|max:2048',
+            'certificado' => ['nullable', 'file', 'extensions:pfx,p12', 'max:2048'],
             'password' => 'nullable|string',
         ]);
 
         $ownerId = auth()->user()->getOwnerId();
-        $config = ConfiguracionSii::firstOrCreate(['owner_id' => $ownerId]);
+        $config = ConfiguracionSii::firstOrNew(['owner_id' => $ownerId]);
 
         if ($request->hasFile('certificado')) {
             $file = $request->file('certificado');
@@ -213,11 +222,15 @@ class SiiController extends Controller implements HasMiddleware
             // Validar que el archivo sea un PKCS#12 real antes de guardar
             $pfxContent = file_get_contents($file->getRealPath());
             $certs = [];
-            if (! openssl_pkcs12_read($pfxContent, $certs, $request->password ?? '')) {
+            if (! openssl_pkcs12_read($pfxContent, $certs, $request->password ?? '') || ! isset($certs['cert'], $certs['pkey'])) {
                 return back()->withErrors(['certificado' => 'El archivo no es un certificado PKCS#12 válido.']);
             }
 
-            $path = $file->store('sii/certificados');
+            $path = $file->store('sii/certificados', 'local');
+
+            if ($path === false) {
+                return back()->withErrors(['certificado' => 'No se pudo guardar el certificado digital.']);
+            }
             $config->certificado_path = $path;
 
             // Extraer fecha de vencimiento
@@ -231,8 +244,17 @@ class SiiController extends Controller implements HasMiddleware
             }
         }
 
-        if ($request->password) {
-            $config->certificado_password = $request->password;
+        if ($request->hasFile('certificado') || $request->filled('password')) {
+            if (! $request->hasFile('certificado')) {
+                $disk = Storage::disk('local');
+
+                if (! $config->certificado_path || ! $disk->exists($config->certificado_path)
+                    || ! openssl_pkcs12_read($disk->get($config->certificado_path), $certs, $request->string('password')->toString())) {
+                    return back()->withErrors(['password' => 'La contraseña no abre el certificado guardado.']);
+                }
+            }
+
+            $config->certificado_password = $request->input('password');
         }
 
         $config->save();
@@ -243,15 +265,15 @@ class SiiController extends Controller implements HasMiddleware
     public function probarCertificado(Request $request): JsonResponse
     {
         $request->validate([
-            'certificado' => 'required|file|max:2048',
-            'password' => 'required|string',
+            'certificado' => ['required', 'file', 'extensions:pfx,p12', 'max:2048'],
+            'password' => ['nullable', 'string'],
         ]);
 
         try {
             $pfxContent = file_get_contents($request->file('certificado')->getRealPath());
             $certs = [];
 
-            if (! openssl_pkcs12_read($pfxContent, $certs, $request->password)) {
+            if (! openssl_pkcs12_read($pfxContent, $certs, $request->input('password') ?? '') || ! isset($certs['cert'], $certs['pkey'])) {
                 return response()->json([
                     'success' => false,
                     'error' => 'No se pudo abrir el archivo. Verifica que sea un archivo .pfx o .p12 válido y que la contraseña sea correcta.',
@@ -275,7 +297,7 @@ class SiiController extends Controller implements HasMiddleware
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'error' => 'Error al procesar el certificado: '.$e->getMessage(),
+                'error' => 'No se pudo procesar el certificado digital.',
             ]);
         }
     }

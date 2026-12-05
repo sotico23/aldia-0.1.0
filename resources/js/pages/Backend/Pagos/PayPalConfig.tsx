@@ -15,11 +15,30 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
+import { test as testConnection } from '@/routes/paypal';
+import { update } from '@/routes/paypal/config';
+import PaymentCredentialSource, {
+    type SavedPaymentIntegration,
+} from './PaymentCredentialSource';
 
-export default function PayPalConfig({ config }: { config: any }) {
+interface Props {
+    config: {
+        paypal_client_id: string | null;
+        paypal_client_secret: string | null;
+        paypal_mode: string | null;
+        paypal_active: boolean | null;
+    } | null;
+    savedIntegration: SavedPaymentIntegration | null;
+}
+
+export default function PayPalConfig({ config, savedIntegration }: Props) {
     const { hasPermission } = usePermissions();
-    const canAccess = hasPermission('admin.configuracion.viewAny');
+    const canAccess = hasPermission([
+        'admin.configuracion.viewAny',
+        'admin.paypal-config.viewAny',
+    ]);
     const { data, setData, post, processing, errors } = useForm({
+        use_saved_integration: false,
         paypal_client_id: config?.paypal_client_id || '',
         paypal_client_secret: '', // Siempre vacío por seguridad
         paypal_mode: config?.paypal_mode || 'sandbox',
@@ -36,7 +55,8 @@ export default function PayPalConfig({ config }: { config: any }) {
 
         setTesting(true);
         try {
-            const response = await axios.post('/paypal/test', {
+            const response = await axios.post(testConnection.url(), {
+                use_saved_integration: data.use_saved_integration,
                 paypal_client_id: data.paypal_client_id,
                 paypal_client_secret: data.paypal_client_secret,
                 paypal_mode: data.paypal_mode,
@@ -57,11 +77,27 @@ export default function PayPalConfig({ config }: { config: any }) {
         }
     };
 
-    const hasSavedSecret = !!config?.paypal_client_secret;
+    const hasSavedSecret =
+        data.use_saved_integration || !!config?.paypal_client_secret;
+
+    const selectCredentialSource = (useSavedIntegration: boolean) => {
+        if (useSavedIntegration && savedIntegration) {
+            setData({
+                ...data,
+                use_saved_integration: true,
+                paypal_client_id: savedIntegration.identifier,
+                paypal_client_secret: '',
+                paypal_mode: savedIntegration.environment,
+                paypal_active: savedIntegration.is_active,
+            });
+        } else {
+            setData('use_saved_integration', false);
+        }
+    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        post('/paypal/config', {
+        post(update.url(), {
             onSuccess: () => {
                 toast.success('Configuración de PayPal guardada exitosamente.');
             },
@@ -97,7 +133,7 @@ export default function PayPalConfig({ config }: { config: any }) {
         >
             <Head title="Configuración de PayPal" />
 
-            <div className="mx-auto max-w-6xl px-4 py-8 w-full min-w-0">
+            <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-8">
                 <div className="mb-8 flex items-start gap-6 rounded-[2rem] border border-emerald-100 bg-emerald-50 p-8 dark:border-emerald-900/30 dark:bg-emerald-950/20">
                     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-900/50">
                         <CreditCard className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
@@ -152,6 +188,15 @@ export default function PayPalConfig({ config }: { config: any }) {
                             </div>
 
                             <div className="flex flex-col space-y-6 p-8">
+                                <PaymentCredentialSource
+                                    provider="PayPal"
+                                    integration={savedIntegration}
+                                    useSavedIntegration={
+                                        data.use_saved_integration
+                                    }
+                                    onChange={selectCredentialSource}
+                                    disabled={processing || testing}
+                                />
                                 <div className="space-y-6 rounded-3xl border bg-slate-50 p-6 dark:border-slate-700 dark:bg-slate-800/50">
                                     <FormInput
                                         id="paypal_client_id"
@@ -196,6 +241,9 @@ export default function PayPalConfig({ config }: { config: any }) {
                                                     : 'Pega aquí tu Secret Key'
                                             }
                                             required={!hasSavedSecret}
+                                            readOnly={
+                                                data.use_saved_integration
+                                            }
                                             error={errors.paypal_client_secret}
                                         />
                                     </div>
