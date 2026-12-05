@@ -137,7 +137,11 @@ test('la tienda renderiza el catalogo livewire con el stock real', function () {
 test('el componente calcula el stock sumando los inventarios del producto', function () {
     Livewire::test(MarketplaceStore::class, ['slug' => $this->publicProfile->slug])
         ->assertViewHas('totalProductos', 1)
+        ->assertSee('Ver carrito (0)')
+        ->assertSee('aria-controls="store-cart"', false)
+        ->assertSee('id="store-cart"', false)
         ->call('agregar', $this->producto->id)
+        ->assertSee('Ver carrito (1)')
         ->assertSet('carrito', [$this->producto->id => 1]);
 });
 

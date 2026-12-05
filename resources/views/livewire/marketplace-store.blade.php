@@ -274,6 +274,23 @@
                             </div>
                         </div>
 
+                        <button
+                            type="button"
+                            x-on:click="carritoAbierto = true"
+                            x-bind:aria-expanded="carritoAbierto"
+                            aria-controls="store-cart"
+                            class="mb-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-primary/90 sm:w-auto"
+                        >
+                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l3 12h10l3-8H6m3 13h.01M17 20h.01"/>
+                            </svg>
+                            <span>Ver carrito ({{ rtrim(rtrim(number_format($unidadesCarrito, 2, '.', ''), '0'), '.') }})</span>
+                            @if ($unidadesCarrito > 0)
+                                <span aria-hidden="true">·</span>
+                                <span>${{ number_format($totalCarrito, 0, ',', '.') }}</span>
+                            @endif
+                        </button>
+
                         @if ($productos->isEmpty())
                             <div class="py-12 text-center text-slate-400">
                                 <svg class="mx-auto mb-3 h-10 w-10 opacity-50" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
@@ -518,6 +535,7 @@
         x-trap.inert.noscroll="carritoAbierto"
         role="dialog"
         aria-modal="true"
+        id="store-cart"
         aria-label="Tu carrito"
         @keydown.escape.stop.window="carritoAbierto = false"
         class="fixed inset-y-0 right-0 z-[70] flex h-dvh w-full max-w-md flex-col bg-white shadow-2xl"
