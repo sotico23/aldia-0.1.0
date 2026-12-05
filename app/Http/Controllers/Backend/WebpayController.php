@@ -40,58 +40,117 @@ class WebpayController extends Controller
 
         $expectedCurrency = $request->input('currency', Currency::default());
         if ($expectedCurrency !== Currency::CLP->value) {
-            return Inertia::render('Backend/Pagos/WebpayResult', [
+            return $this->webpayResult([
                 'success' => false,
                 'error' => 'Webpay solo soporta pagos en Pesos Chilenos (CLP).',
             ]);
         }
 
-        $buyOrder = 'ORD-'.time().'-'.Str::random(16);
-        $sessionId = session()->getId();
-        $returnUrl = route('webpay.callback');
-
         try {
-            $response = $this->webpayService->createTransaction(
-                $buyOrder,
-                $sessionId,
+            return $this->startWebpayPayment(
+                'ORD-'.time().'-'.Str::random(16),
                 $amount,
-                $returnUrl,
-                $ownerId
-            );
-
-            $token = $response->getToken();
-
-            WebpayTransaction::create([
-                'owner_id' => $ownerId,
-                'token' => $token,
-                'amount' => $amount,
-                'status' => 'pending',
-                'buy_order' => $buyOrder,
-            ]);
-
-            PaymentSession::create([
-                'token' => $token,
-                'buy_order' => $buyOrder,
-                'business_id' => $ownerId,
-                'status' => 'pending',
-                'gateway' => 'webpay',
-                'amount' => $amount,
-                'metadata' => [
+                $ownerId,
+                [
                     'invoice_id' => $request->invoice_id,
                     'pedido_id' => $request->pedido_id,
-                ],
-                'expires_at' => now()->addHours(2),
-            ]);
-
-            return view('webpay.redirect', [
-                'url' => $response->getUrl(),
-                'token' => $token,
-            ]);
-
+                ]
+            );
         } catch (\Exception $e) {
             Log::error('Error starting Webpay transaction', ['exception' => $e]);
 
-            return Inertia::render('Backend/Pagos/WebpayResult', [
+            return $this->webpayResult([
+                'success' => false,
+                'error' => 'No fue posible conectar con Transbank. Revise sus credenciales.',
+            ]);
+        }
+    }
+
+    /** Devuelve el resultado en la web o abre la app cuando viene de la API. */
+    private function webpayResult(array $outcome)
+    {
+        if (! request()->boolean('api')) {
+            return Inertia::render('Backend/Pagos/WebpayResult', $outcome);
+        }
+
+        $status = ($outcome['success'] ?? false) ? 'approved' : 'rejected';
+        $query = http_build_query([
+            'gateway' => 'webpay',
+            'pedido' => (int) request()->integer('pedido'),
+            'status' => $status,
+        ]);
+
+        return redirect()->to(config('services.mobile.payment_scheme', 'aldia')."://payment?{$query}");
+    }
+
+    /** Inicia una transacción Webpay y registra la sesión de pago local. */
+    private function startWebpayPayment(string $buyOrder, float $amount, int $ownerId, array $metadata)
+    {
+        $response = $this->webpayService->createTransaction(
+            $buyOrder,
+            session()->getId(),
+            $amount,
+            route('webpay.callback'),
+            $ownerId
+        );
+
+        $token = $response->getToken();
+
+        WebpayTransaction::create([
+            'owner_id' => $ownerId,
+            'token' => $token,
+            'amount' => $amount,
+            'status' => 'pending',
+            'buy_order' => $buyOrder,
+        ]);
+
+        PaymentSession::create([
+            'token' => $token,
+            'buy_order' => $buyOrder,
+            'business_id' => $ownerId,
+            'status' => 'pending',
+            'gateway' => 'webpay',
+            'amount' => $amount,
+            'metadata' => $metadata,
+            'expires_at' => now()->addHours(2),
+        ]);
+
+        return view('webpay.redirect', [
+            'url' => $response->getUrl(),
+            'token' => $token,
+        ]);
+    }
+
+    /** Paga un pedido creado desde el checkout de la tienda. */
+    public function payPedido(int $pedido)
+    {
+        $order = Pedido::withoutGlobalScope(OwnerScope::class)->findOrFail($pedido);
+
+        if (auth()->check() && $order->cliente_id !== null && $order->cliente_id !== auth()->id()) {
+            abort(403);
+        }
+
+        if ($order->total <= 0) {
+            return $this->webpayResult([
+                'success' => false,
+                'error' => 'El pedido no tiene un monto válido para pagar.',
+            ]);
+        }
+
+        try {
+            return $this->startWebpayPayment(
+                'ORD-'.$order->id.'-'.Str::random(8),
+                (float) $order->total,
+                (int) $order->owner_id,
+                ['pedido_id' => $order->id]
+            );
+        } catch (\Exception $e) {
+            Log::error('Error starting Webpay transaction for pedido', [
+                'exception' => $e,
+                'pedido_id' => $pedido,
+            ]);
+
+            return $this->webpayResult([
                 'success' => false,
                 'error' => 'No fue posible conectar con Transbank. Revise sus credenciales.',
             ]);
@@ -113,7 +172,7 @@ class WebpayController extends Controller
                 'token_provided' => $searchToken !== null,
             ]);
 
-            return Inertia::render('Backend/Pagos/WebpayResult', [
+            return $this->webpayResult([
                 'success' => false,
                 'error' => 'Transacción interrumpida o sesión expirada.',
             ]);
@@ -127,7 +186,7 @@ class WebpayController extends Controller
             ]);
             $paymentSession->update(['status' => 'expired']);
 
-            return Inertia::render('Backend/Pagos/WebpayResult', [
+            return $this->webpayResult([
                 'success' => false,
                 'error' => 'La sesión de pago ha expirado.',
             ]);
@@ -158,14 +217,14 @@ class WebpayController extends Controller
 
             $paymentSession->update(['status' => 'cancelled']);
 
-            return Inertia::render('Backend/Pagos/WebpayResult', [
+            return $this->webpayResult([
                 'success' => false,
                 'error' => 'Has anulado el pago de manera voluntaria.',
             ]);
         }
 
         if (! $tokenWs) {
-            return Inertia::render('Backend/Pagos/WebpayResult', [
+            return $this->webpayResult([
                 'success' => false,
                 'error' => 'Transacción sin Token válido.',
             ]);
@@ -280,7 +339,7 @@ class WebpayController extends Controller
                 $paymentSession->update(['status' => 'failed']);
             }
 
-            return Inertia::render('Backend/Pagos/WebpayResult', [
+            return $this->webpayResult([
                 'success' => false,
                 'error' => 'Error validando u homologando el pago.',
             ]);

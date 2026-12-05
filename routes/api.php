@@ -278,6 +278,10 @@ Route::prefix('v1/marketplace')->middleware('throttle:60,1')->group(function () 
         ->name('api.marketplace.stores');
     Route::get('stores/{slug}', [MarketplaceApiController::class, 'show'])
         ->name('api.marketplace.stores.show');
+    Route::get('stores/{slug}/payment-methods', [MarketplaceApiController::class, 'paymentMethods'])
+        ->name('api.marketplace.payment-methods');
+    Route::get('payments/return', [MarketplaceApiController::class, 'paymentReturn'])
+        ->name('api.marketplace.payment.return');
     Route::get('stores/{slug}/categories', [MarketplaceApiController::class, 'categories'])
         ->name('api.marketplace.stores.categories');
     Route::get('stores/{slug}/products', [MarketplaceApiController::class, 'products'])
@@ -288,6 +292,9 @@ Route::prefix('v1/marketplace')->middleware('throttle:60,1')->group(function () 
             ->name('api.marketplace.orders');
         Route::post('orders', [MarketplaceApiController::class, 'storeOrder'])
             ->name('api.marketplace.orders.store');
+        Route::post('orders/{order}/payment', [MarketplaceApiController::class, 'initiatePayment'])
+            ->whereNumber('order')
+            ->name('api.marketplace.orders.payment');
         Route::get('orders/{order}', [MarketplaceApiController::class, 'order'])
             ->whereNumber('order')
             ->name('api.marketplace.orders.show');

@@ -83,14 +83,6 @@ class PaypalWebhookController extends Controller
 
     protected function verifySignature(Request $request): bool
     {
-        $webhookId = config('services.paypal.webhook_id');
-
-        if (! $webhookId) {
-            Log::critical('PayPal webhook: WEBHOOK_ID not configured — rejecting for security');
-
-            return false;
-        }
-
         $headers = $request->headers;
         $transmissionId = $headers->get('PAYPAL-TRANSMISSION-ID');
         $transmissionTime = $headers->get('PAYPAL-TRANSMISSION-TIME');
@@ -139,6 +131,15 @@ class PaypalWebhookController extends Controller
 
             if (! $config) {
                 Log::warning('PayPal webhook: no payment config found for signature verification');
+
+                return false;
+            }
+
+            // El webhook_id se guarda por tenant en payment_configs; el valor de
+            // config/env solo opera como fallback para la cuenta de la plataforma.
+            $webhookId = $config->paypal_webhook_id ?: config('services.paypal.webhook_id');
+            if (! $webhookId) {
+                Log::critical('PayPal webhook: WEBHOOK_ID not configured — rejecting for security');
 
                 return false;
             }

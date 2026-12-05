@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Almacen;
+use App\Rules\AvailablePaymentMethod;
+use App\Services\CheckoutPaymentService;
+use App\Services\PaymentGatewayResolver;
 use App\Models\Categoria;
 use App\Models\Pedido;
 use App\Models\PedidoItem;
@@ -12,9 +15,12 @@ use App\Models\PublicProfile;
 use App\Scopes\OwnerScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 /**
  * API pública del marketplace de vendedores para la APK Al Día Eats.
@@ -61,6 +67,71 @@ class MarketplaceApiController extends Controller
             'success' => true,
             'stores' => $this->featuredStores($featured)->concat($stores),
         ]);
+    }
+
+    /** GET /api/v1/marketplace/stores/{slug}/payment-methods */
+    public function paymentMethods(string $slug, PaymentGatewayResolver $resolver): JsonResponse
+    {
+        $store = PublicProfile::withoutGlobalScope(OwnerScope::class)
+            ->where('slug', $slug)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        return response()->json([
+            'success' => true,
+            'methods' => $resolver->publicMethodsForProfile($store),
+        ]);
+    }
+
+    /** POST /api/v1/marketplace/orders/{order}/payment */
+    public function initiatePayment(Request $request, int $order, CheckoutPaymentService $payments): JsonResponse
+    {
+        $validated = $request->validate([
+            'gateway' => ['required', Rule::in(['mercadopago', 'paypal', 'webpay'])],
+        ]);
+
+        $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->findOrFail($order);
+        abort_unless($pedido->cliente_id === $request->user()->id, 403);
+
+        $available = app(PaymentGatewayResolver::class)->availableForOwner($pedido->user_id);
+        abort_unless(in_array($validated['gateway'], $available, true), 422, 'El método de pago no está disponible para esta tienda.');
+
+        if ($pedido->payment_status === 'completed') {
+            return response()->json(['success' => false, 'message' => 'El pedido ya fue pagado.'], 409);
+        }
+
+        try {
+            return response()->json([
+                'success' => true,
+                ...$payments->initiate($pedido, $validated['gateway']),
+            ]);
+        } catch (\Exception $e) {
+            Log::error('No se pudo iniciar el pago desde la API', [
+                'pedido_id' => $pedido->id,
+                'gateway' => $validated['gateway'],
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json(['success' => false, 'message' => 'No fue posible iniciar el pago.'], 502);
+        }
+    }
+
+    /** GET /api/v1/marketplace/payments/return — retorno sin sesión web, abre la app. */
+    public function paymentReturn(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'gateway' => ['required', 'string', 'max:50'],
+            'pedido' => ['required', 'integer'],
+            'status' => ['required', 'string', 'max:50'],
+        ]);
+
+        $query = http_build_query([
+            'gateway' => $validated['gateway'],
+            'pedido' => $validated['pedido'],
+            'status' => $validated['status'],
+        ]);
+
+        return redirect()->to(config('services.mobile.payment_scheme', 'aldia')."://payment?{$query}");
     }
 
     public function masterOverview(Request $request): JsonResponse
@@ -260,13 +331,23 @@ class MarketplaceApiController extends Controller
     /** POST /api/v1/marketplace/orders */
     public function storeOrder(Request $request): JsonResponse
     {
+        $request->merge([
+            'metodo_pago' => AvailablePaymentMethod::normalize($request->input('metodo_pago')),
+        ]);
+
         $validated = $request->validate([
             'public_profile_id' => ['required', 'integer', 'exists:public_profiles,id'],
             'nombre_cliente' => ['required', 'string', 'max:255'],
             'telefono_cliente' => ['nullable', 'string', 'max:50'],
             'direccion_entrega' => ['nullable', 'string', 'max:1000'],
             'comuna' => ['nullable', 'string', 'max:100'],
-            'metodo_pago' => ['nullable', 'string', 'max:100'],
+            'metodo_pago' => ['nullable', 'string', 'max:100', new AvailablePaymentMethod(
+                fn () => PublicProfile::withoutGlobalScope(OwnerScope::class)
+                    ->whereKey($request->integer('public_profile_id'))
+                    ->where('is_active', true)
+                    ->firstOrFail()
+                    ->user_id
+            )],
             'notas' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.producto_id' => ['required', 'integer', 'exists:productos,id'],
@@ -545,6 +626,7 @@ class MarketplaceApiController extends Controller
             'costo_envio' => (float) $order->costo_envio,
             'total' => (float) $order->total,
             'metodo_pago' => $order->metodo_pago ?? 'Efectivo',
+            'payment_status' => $order->payment_status ?? 'pending',
             'nombre_cliente' => $order->nombre_cliente ?? '',
             'telefono_cliente' => $order->telefono_cliente ?? '',
             'direccion_cliente' => $order->direccion_cliente ?? '',

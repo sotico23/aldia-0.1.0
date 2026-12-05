@@ -321,10 +321,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/paypal/test', [PayPalConfigController::class, 'testConnection'])->name('paypal.test')->middleware('permission:admin.paypal-config.edit|admin.configuracion.edit');
     });
 
-    Route::get('/paypal/pay/{pedidoId}', [PayPalController::class, 'pay'])->name('paypal.pay');
-    Route::get('/paypal/success/{pedidoId}', [PayPalController::class, 'success'])->name('paypal.success');
-    Route::get('/paypal/cancel/{pedidoId}', [PayPalController::class, 'cancel'])->name('paypal.cancel');
-
     // Pagos MercadoPago CONFIG
     Route::middleware(['permission:admin.mercadopago-config.viewAny|admin.configuracion.viewAny'])->group(function () {
         Route::get('/mercadopago/config', [MercadoPagoConfigController::class, 'index'])->name('mercadopago.config');
@@ -349,6 +345,7 @@ Route::middleware(['auth'])->group(function () {
     // Transbank Checkout & Callbacks
     Route::middleware(['throttle:10,1'])->group(function () {
         Route::post('/webpay/pay', [WebpayController::class, 'pay'])->name('webpay.pay');
+        Route::get('/webpay/pay/pedido/{pedido}', [WebpayController::class, 'payPedido'])->name('webpay.pay.pedido');
     });
     Route::post('/webpay/return', [WebpayController::class, 'callback'])->name('webpay.callback');
     Route::get('/webpay/error', [WebpayConfigController::class, 'error'])->name('webpay.error');

@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import NotificationListener from '@/components/notification-listener';
 import { TrialExpiryModal } from '@/components/trial-expiry-modal';
 import { TrialWarningModal } from '@/components/trial-warning-modal';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
@@ -109,6 +110,7 @@ const TrialBanner = () => {
 
 export default ({ children, breadcrumbs, ...props }: AppLayoutProps) => (
     <AppLayoutTemplate breadcrumbs={breadcrumbs} {...props}>
+        <NotificationListener />
         <TrialBanner />
         <TrialWarningModal />
         <TrialExpiryModal />

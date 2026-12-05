@@ -28,6 +28,7 @@ use App\Models\Conversation;
 use App\Models\Mensaje;
 use App\Models\MensajeConversacion;
 use App\Models\Message;
+use App\Models\Notification;
 use App\Models\Pedido;
 use App\Models\Venta;
 use App\Models\WebSetting;
@@ -36,6 +37,7 @@ use App\Observers\ConversationObserver;
 use App\Observers\MensajeConversacionObserver;
 use App\Observers\MensajeObserver;
 use App\Observers\MessageObserver;
+use App\Observers\NotificationBroadcastObserver;
 use App\Observers\PedidoEntregaObserver;
 use App\Observers\PedidoPushObserver;
 use App\Observers\WalletSaleObserver;
@@ -49,6 +51,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -305,6 +308,8 @@ class AppServiceProvider extends ServiceProvider
         MensajeConversacion::observe(MensajeConversacionObserver::class);
         Message::observe(MessageObserver::class);
         Mensaje::observe(MensajeObserver::class);
+        Notification::observe(NotificationBroadcastObserver::class);
+        DatabaseNotification::observe(NotificationBroadcastObserver::class);
     }
 
     protected function registerEventListeners(): void

@@ -6,7 +6,6 @@ use App\Events\PedidoCreado;
 use App\Helpers\NotificationHelper;
 use App\Models\Conversacion;
 use App\Models\Inventario;
-use App\Models\PaymentConfig;
 use App\Models\Pedido;
 use App\Models\PedidoItem;
 use App\Models\Producto;
@@ -14,6 +13,7 @@ use App\Models\PublicProfile;
 use App\Models\User;
 use App\Notifications\ActualizacionEstadoPedidoNotification;
 use App\Notifications\NuevoPedidoNotification;
+use App\Rules\AvailablePaymentMethod;
 use App\Scopes\OwnerScope;
 use App\Traits\ErpSyncTrait;
 use Illuminate\Http\RedirectResponse;
@@ -34,6 +34,10 @@ class PedidoController extends Controller
             ->where('slug', $slug)
             ->where('is_active', true)
             ->firstOrFail();
+
+        $request->merge([
+            'metodo_pago' => AvailablePaymentMethod::normalize($request->input('metodo_pago')),
+        ]);
 
         $validated = $request->validate([
             'public_profile_id' => ['required', 'integer', function ($attribute, $value, $fail) use ($publicProfile) {
@@ -58,38 +62,7 @@ class PedidoController extends Controller
             'telefono_cliente' => 'nullable|string|max:50',
             'direccion_cliente' => 'nullable|string',
             'comuna' => ['nullable', 'string', 'max:100'],
-            'metodo_pago' => ['nullable', 'string', 'max:100', function ($attribute, $value, $fail) use ($publicProfile) {
-                if (! $value) {
-                    return;
-                }
-
-                $config = PaymentConfig::withoutGlobalScope(OwnerScope::class)
-                    ->where('owner_id', $publicProfile->owner_id)
-                    ->where(function ($q) {
-                        $q->where('is_active', true)
-                            ->orWhere('paypal_active', true)
-                            ->orWhere('mercadopago_active', true);
-                    })
-                    ->first();
-
-                $gatewayMethods = [];
-                if ($config) {
-                    if ($config->is_active) {
-                        $gatewayMethods[] = 'webpay';
-                    }
-                    if ($config->paypal_active) {
-                        $gatewayMethods[] = 'paypal';
-                    }
-                    if ($config->mercadopago_active) {
-                        $gatewayMethods[] = 'mercadopago';
-                    }
-                }
-
-                $allowed = array_merge(['efectivo', 'transferencia'], $gatewayMethods);
-                if (! in_array(strtolower($value), $allowed)) {
-                    $fail('El método de pago seleccionado no está disponible para esta tienda.');
-                }
-            }],
+            'metodo_pago' => ['nullable', 'string', 'max:100', new AvailablePaymentMethod($publicProfile->user_id)],
             'notas' => 'nullable|string',
         ]);
 
@@ -210,7 +183,7 @@ class PedidoController extends Controller
         }
 
         if ($metodoPago === 'webpay') {
-            return redirect()->route('webpay.pay', ['pedido' => $pedido->id]);
+            return redirect()->route('webpay.pay.pedido', ['pedido' => $pedido->id]);
         }
 
         // Si es efectivo o local, sincronizar ahora mismo y confirmar

@@ -154,6 +154,42 @@ it('ignores duplicate paypal webhooks', function () {
     $response->assertJson(['status' => 'duplicate_ignored']);
 });
 
+it('usa el webhook_id del tenant para verificar la firma', function () {
+    config(['services.paypal.webhook_id' => null]);
+
+    PaymentConfig::withoutGlobalScope(\App\Scopes\OwnerScope::class)
+        ->where('owner_id', $this->master->id)
+        ->firstOrFail()
+        ->update(['paypal_webhook_id' => 'webhook-del-tenant']);
+
+    $payload = [
+        'id' => 'WH-TENANT-'.fake()->uuid(),
+        'event_type' => 'PAYMENT.CAPTURE.COMPLETED',
+        'resource' => [
+            'id' => 'CAPTURE-'.fake()->uuid(),
+            'amount' => ['value' => '10.00', 'currency_code' => 'USD'],
+            'status' => 'COMPLETED',
+        ],
+    ];
+
+    $this->postJson(route('webhooks.paypal'), $payload, paypalHeaders())->assertOk();
+
+    Http::assertSent(fn ($request): bool => $request['webhook_id'] === 'webhook-del-tenant');
+});
+
+it('rechaza el webhook cuando no hay webhook_id configurado', function () {
+    config(['services.paypal.webhook_id' => null]);
+
+    $payload = [
+        'id' => 'WH-NO-ID-'.fake()->uuid(),
+        'event_type' => 'PAYMENT.CAPTURE.COMPLETED',
+        'resource' => ['id' => 'CAPTURE-'.fake()->uuid()],
+    ];
+
+    $this->postJson(route('webhooks.paypal'), $payload, paypalHeaders())
+        ->assertStatus(400);
+});
+
 it('handles unknown paypal webhook event type gracefully', function () {
     $payload = [
         'id' => 'WH-'.fake()->uuid(),

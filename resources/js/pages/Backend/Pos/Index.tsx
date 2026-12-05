@@ -120,6 +120,18 @@ interface DeliveryRate {
     cost: number;
 }
 
+function descripcionDeliveryRate(rate: DeliveryRate): string {
+    if (rate.calculation_type === 'comuna') {
+        return rate.commune ?? '';
+    }
+
+    if (rate.calculation_type === 'rango_km') {
+        return `${rate.km_from} - ${rate.km_to} km`;
+    }
+
+    return 'Valor fijo por km';
+}
+
 interface Almacen {
     id: number;
     nombre: string;
@@ -161,6 +173,31 @@ interface CartItem {
     envase_precio?: number;
     cantidad_retornada?: number;
     montoIngresado?: string;
+}
+
+interface UltimaVenta {
+    ventaId: number | null;
+    numero: string;
+    items: CartItem[];
+    subtotal: number;
+    descuento: number;
+    hasDelivery: boolean;
+    deliveryCost: number;
+    deliveryRecipientName: string;
+    deliveryPhone: string;
+    deliveryAddress: string;
+    deliveryCommune: string;
+    deliveryDistanceKm: string;
+    deliveryRateLabel: string | null;
+    iva: number;
+    total: number;
+    metodoPago: string;
+    tipoDocumento: string;
+    cupon?: {
+        codigo: string;
+        nombre: string;
+        descuento: number;
+    } | null;
 }
 
 function esProductoGrameable(item: CartItem): boolean {
@@ -211,6 +248,52 @@ function calcularSubtotalLinea(item: CartItem): number {
     }
 
     return montoDesdeCantidad(item.precio_venta, item.cantidad);
+}
+
+/**
+ * Arma el texto que se envía por WhatsApp al compartir un ticket del POS.
+ * Cuando la venta tiene despacho, incluye todos los datos capturados en el
+ * modal "Datos del despacho" para que el receptor y el repartidor los vean.
+ */
+function construirMensajeWhatsappTicket(venta: UltimaVenta): string {
+    const lineas = [
+        `Ticket ${venta.numero}`,
+        `Documento: ${venta.tipoDocumento}`,
+        ...venta.items.map(
+            (item) =>
+                `${item.nombre}\n${item.cantidad} × ${formatCurrency(item.precio_venta)}`,
+        ),
+        `Subtotal: ${formatCurrency(venta.subtotal)}`,
+        ...(venta.hasDelivery
+            ? [`Despacho: ${formatCurrency(venta.deliveryCost)}`]
+            : []),
+        ...(venta.descuento > 0
+            ? [`Descuento: ${formatCurrency(venta.descuento)}`]
+            : []),
+        `IVA: ${formatCurrency(venta.iva)}`,
+        `Total: ${formatCurrency(venta.total)}`,
+        `Método de pago: ${venta.metodoPago}`,
+    ];
+
+    if (venta.hasDelivery) {
+        lineas.push(
+            '',
+            'Datos del despacho:',
+            `Comuna o regla de kilómetros: ${venta.deliveryRateLabel ?? 'Ingreso manual'}`,
+            ...(venta.deliveryDistanceKm
+                ? [`Distancia: ${venta.deliveryDistanceKm} km`]
+                : []),
+            `Monto del despacho: ${formatCurrency(venta.deliveryCost)}`,
+            `Nombre del cliente (envío): ${venta.deliveryRecipientName}`,
+            `Teléfono de contacto: ${venta.deliveryPhone}`,
+            ...(venta.deliveryCommune
+                ? [`Comuna: ${venta.deliveryCommune}`]
+                : []),
+            `Dirección exacta de entrega: ${venta.deliveryAddress}`,
+        );
+    }
+
+    return lineas.join('\n');
 }
 
 function MontoPorMedida({
@@ -392,12 +475,7 @@ function DeliveryControls({
                                 </SelectItem>
                                 {rates.map((rate) => {
                                     const description =
-                                        rate.calculation_type === 'comuna'
-                                            ? rate.commune
-                                            : rate.calculation_type ===
-                                                'rango_km'
-                                              ? `${rate.km_from} - ${rate.km_to} km`
-                                              : 'Valor fijo por km';
+                                        descripcionDeliveryRate(rate);
 
                                     return (
                                         <SelectItem
@@ -596,28 +674,7 @@ export default function PosIndex({
     const [productoSeleccionado, setProductoSeleccionado] =
         useState<Producto | null>(null);
     const [skuSeleccionado, setSkuSeleccionado] = useState<Sku | null>(null);
-    const [ultimaVenta, setUltimaVenta] = useState<{
-        ventaId: number | null;
-        numero: string;
-        items: CartItem[];
-        subtotal: number;
-        descuento: number;
-        hasDelivery: boolean;
-        deliveryCost: number;
-        deliveryRecipientName: string;
-        deliveryPhone: string;
-        deliveryAddress: string;
-        deliveryCommune: string;
-        iva: number;
-        total: number;
-        metodoPago: string;
-        tipoDocumento: string;
-        cupon?: {
-            codigo: string;
-            nombre: string;
-            descuento: number;
-        } | null;
-    } | null>(null);
+    const [ultimaVenta, setUltimaVenta] = useState<UltimaVenta | null>(null);
     const { hasPermission } = usePermissions();
     const canEmitDte = hasPermission('ventas.facturacion-pos.create');
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -1645,6 +1702,10 @@ export default function PosIndex({
                     deliveryPhone,
                     deliveryAddress,
                     deliveryCommune,
+                    deliveryDistanceKm,
+                    deliveryRateLabel: selectedDeliveryRate
+                        ? descripcionDeliveryRate(selectedDeliveryRate)
+                        : null,
                     iva: iva,
                     total: flash.ultima_venta_total ?? total,
                     metodoPago: metodo,
@@ -3750,17 +3811,7 @@ export default function PosIndex({
                                 {whatsapp_contact_url && (
                                     <Button asChild variant="outline" className="w-full">
                                         <a
-                                            href={`${whatsapp_contact_url}?text=${encodeURIComponent([
-                                                `Ticket ${ultimaVenta.numero}`,
-                                                `Documento: ${ultimaVenta.tipoDocumento}`,
-                                                ...ultimaVenta.items.map((item) => `${item.nombre}\n${item.cantidad} × ${formatCurrency(item.precio_venta)}`),
-                                                `Subtotal: ${formatCurrency(ultimaVenta.subtotal)}`,
-                                                ...(ultimaVenta.hasDelivery ? [`Despacho: ${formatCurrency(ultimaVenta.deliveryCost)}`] : []),
-                                                ...(ultimaVenta.descuento > 0 ? [`Descuento: ${formatCurrency(ultimaVenta.descuento)}`] : []),
-                                                `IVA: ${formatCurrency(ultimaVenta.iva)}`,
-                                                `Total: ${formatCurrency(ultimaVenta.total)}`,
-                                                `Método de pago: ${ultimaVenta.metodoPago}`,
-                                            ].join('\n'))}`}
+                                            href={`${whatsapp_contact_url}?text=${encodeURIComponent(construirMensajeWhatsappTicket(ultimaVenta))}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                         >

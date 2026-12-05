@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PaymentConfig;
+use App\Models\PublicProfile;
 use App\Models\User;
 use App\Scopes\OwnerScope;
 
@@ -44,6 +45,34 @@ class PaymentGatewayResolver
         }
 
         return $available;
+    }
+
+    /**
+     * Métodos de pago públicos de una tienda para consumo de la APK.
+     * Nunca expone credenciales: solo identificadores, etiquetas y disponibilidad.
+     *
+     * @return list<array{id: string, label: string, enabled: bool}>
+     */
+    public function publicMethodsForProfile(PublicProfile $profile): array
+    {
+        $available = $this->availableForOwner($profile->user_id);
+
+        $methods = [
+            'efectivo' => 'Efectivo',
+            'transferencia' => 'Transferencia',
+            'webpay' => 'Tarjeta de débito / crédito (Webpay)',
+            'paypal' => 'PayPal',
+            'mercadopago' => 'Mercado Pago',
+        ];
+
+        return collect($methods)
+            ->map(fn (string $label, string $id): array => [
+                'id' => $id,
+                'label' => $label,
+                'enabled' => in_array($id, ['efectivo', 'transferencia'], true) || in_array($id, $available, true),
+            ])
+            ->values()
+            ->all();
     }
 
     /**

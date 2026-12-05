@@ -42,14 +42,10 @@ class BookingController extends Controller
         return Inertia::render('appointments/Booking', [
             'profile' => $profile,
             'services' => $services,
-            'paymentConfig' => $paymentConfig ? [
-                'webpay_active' => (bool) ($paymentConfig->is_active && $paymentConfig->webpay_active),
-                'paypal_active' => (bool) ($paymentConfig->is_active && $paymentConfig->paypal_active),
-                'mercadopago_active' => (bool) ($paymentConfig->is_active && $paymentConfig->mercadopago_active),
-            ] : [
-                'webpay_active' => false,
-                'paypal_active' => false,
-                'mercadopago_active' => false,
+            'paymentConfig' => [
+                'webpay_active' => (bool) $paymentConfig?->is_active,
+                'paypal_active' => (bool) $paymentConfig?->paypal_active,
+                'mercadopago_active' => (bool) $paymentConfig?->mercadopago_active,
             ],
         ]);
     }

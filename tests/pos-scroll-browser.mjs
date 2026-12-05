@@ -46,7 +46,7 @@ try {
     });
     const dialog = '[data-testid=pos-delivery-dialog]';
     await browser.click('[aria-label="Abrir carrito de compras"]');
-    await waitFor('!!document.querySelector("#include-delivery-mobile")', 'carrito móvil');
+    await waitFor('document.querySelector("#include-delivery-mobile")?.getAttribute("aria-checked") === "false"', 'carrito móvil hidratado');
     await browser.click('#include-delivery-mobile');
     await waitFor(`!!document.querySelector('${dialog}[data-state=open]')`, 'despacho');
     await browser.click('#delivery-recipient-mobile');
@@ -94,17 +94,51 @@ try {
     await waitFor('!!document.querySelector("[data-testid=pos-catalog] [data-slot=card]")', 'productos a la venta');
     await browser.click('[data-testid=pos-catalog] [data-slot=card]');
     await browser.click('[aria-label="Abrir carrito de compras"]');
+    await waitFor('document.querySelector("#include-delivery-mobile")?.getAttribute("aria-checked") === "false"', 'carrito móvil hidratado');
+    await browser.click('#include-delivery-mobile');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await waitFor(`!!document.querySelector('[data-testid=pos-delivery-dialog][data-state=open]')`, 'despacho');
+    const setField = (selector, value) => evaluate(`(()=>{const input=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+    await setField('#delivery-recipient-mobile', 'María Destino');
+    await setField('#delivery-phone-mobile', '+56 9 8765 4321');
+    await setField('#delivery-commune-mobile', 'Providencia');
+    await setField('#delivery-address-mobile', 'Av. Siempre Viva 742');
+    await setField('#manual-distance-mobile', '3.5');
+    await setField('#manual-cost-mobile', '5000');
+    await browser.click('[data-testid=pos-delivery-dialog] [data-slot=dialog-footer] button');
+    await waitFor(`!document.querySelector('[data-testid=pos-delivery-dialog][data-state=open]')`, 'cierre del despacho');
     await waitFor(`[...document.querySelectorAll('[data-slot=sheet-content] button')]
         .some(button => button.textContent.trim() === 'Efectivo' && !button.disabled)`, 'cobro habilitado');
     await evaluate(`[...document.querySelectorAll('[data-slot=sheet-content] button')]
         .find(button => button.textContent.trim() === 'Efectivo').click()`);
     await waitFor('!!document.querySelector("a[href^=\'https://wa.me/\']")', 'botón de WhatsApp');
     const shareUrl = new URL(await evaluate('document.querySelector("a[href^=\'https://wa.me/\']").href'));
+    const texto = shareUrl.searchParams.get('text');
     assert.equal(shareUrl.origin + shareUrl.pathname, 'https://wa.me/56912345678');
-    assert.match(shareUrl.searchParams.get('text'), /POS-PRUEBA-42[\s\S]*Producto de prueba 1[\s\S]*14\.990/);
-    assert.match(shareUrl.searchParams.get('text'), /Documento: boleta[\s\S]*IVA:[\s\S]*Método de pago: efectivo/);
+    assert.match(texto, /POS-PRUEBA-42[\s\S]*Producto de prueba 1[\s\S]*14\.990/);
+    assert.match(texto, /Documento: boleta[\s\S]*IVA:[\s\S]*Método de pago: efectivo/);
+    assert.match(texto, /Datos del despacho:[\s\S]*Comuna o regla de kilómetros: Ingreso manual[\s\S]*Distancia: 3\.5 km[\s\S]*Monto del despacho: \$5\.000[\s\S]*Nombre del cliente \(envío\): María Destino[\s\S]*Teléfono de contacto: \+56 9 8765 4321[\s\S]*Comuna: Providencia[\s\S]*Dirección exacta de entrega: Av\. Siempre Viva 742/);
     assert.equal(browser.exceptions.length, 0, browser.exceptions.join('\n'));
-    console.log('PASS resumen de venta para el WhatsApp configurado');
+    console.log('PASS resumen de venta y datos de despacho para el WhatsApp configurado');
+
+    await evaluate(`(() => {
+        window.__sonido = 0;
+        window.AudioContext = class {
+            constructor() { this.currentTime = 0; this.destination = {}; }
+            createOscillator() { return { frequency: { setValueAtTime() {} }, connect() {}, start() { window.__sonido++; }, stop() {} }; }
+            createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+            resume() { return Promise.resolve(); }
+        };
+        window.__vibraciones = [];
+        Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (patron) => { window.__vibraciones.push(patron); return true; } });
+        window.dispatchEvent(new CustomEvent('app:notification-created', { detail: { title: 'Notificación de prueba', message: 'Venta registrada', link: '/mis-ventas/1' } }));
+    })()`);
+    await waitFor("document.body.innerText.includes('Notificación de prueba')", 'toast de notificación');
+    const feedback = await evaluate('({ sonido: window.__sonido, vibraciones: window.__vibraciones })');
+    assert.ok(feedback.sonido >= 2, `sonido: ${JSON.stringify(feedback)}`);
+    assert.deepEqual(feedback.vibraciones, [[120, 60, 120]]);
+    assert.equal(browser.exceptions.length, 0, browser.exceptions.join('\n'));
+    console.log('PASS aviso sonoro y vibración para nuevas notificaciones');
 } finally {
     browser?.close();
     await new Promise(resolve => server.close(resolve));

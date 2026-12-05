@@ -115,6 +115,14 @@ return [
         ],
     ],
 
+    'paypal' => [
+        'webhook_id' => env('PAYPAL_WEBHOOK_ID'),
+    ],
+
+    'mobile' => [
+        'payment_scheme' => env('MOBILE_PAYMENT_SCHEME', 'aldia'),
+    ],
+
     'currency' => [
         'clp_to_usd_rate' => env('CLP_TO_USD_RATE', 0.0011), // ~909 CLP per USD
     ],
