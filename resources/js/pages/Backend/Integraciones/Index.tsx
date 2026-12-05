@@ -33,12 +33,17 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
+import { index, save, test } from '@/routes/integraciones-api';
 import type { BreadcrumbItem } from '@/types';
-import { PROVIDERS, type ProviderDefinition } from './providers';
+import {
+    PROVIDERS,
+    type ProviderCategory,
+    type ProviderDefinition,
+} from './providers';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/dashboard' },
-    { title: 'Conexiones API', href: '/integraciones-api' },
+    { title: 'Conexiones API', href: index.url() },
 ];
 
 interface IntegrationData {
@@ -47,7 +52,7 @@ interface IntegrationData {
     category: string;
     environment: string | null;
     is_active: boolean;
-    credentials: Record<string, string>;
+    credentials: Record<string, string | null>;
     last_tested_at: string | null;
     last_tested_status: 'ok' | 'error' | null;
     last_tested_message: string | null;
@@ -55,18 +60,12 @@ interface IntegrationData {
 
 interface PageProps {
     integraciones: IntegrationData[];
-    n8n_config?: {
-        n8n_telegram_proxy_webhook_url: string;
-        has_api_key: boolean;
-        masked_api_key: string;
-    };
 }
 
 interface ProviderForm {
-    fields: Record<string, string>;
+    fields: Record<string, string | null>;
     environment: string;
     is_active: boolean;
-    hasSavedCredentials: boolean;
 }
 
 interface TestResult {
@@ -75,14 +74,14 @@ interface TestResult {
     at: string;
 }
 
-const CATEGORY_TABS: { value: string; label: string }[] = [
-    { value: 'payment', label: '💳 Pasarelas de Pago' },
-    { value: 'bots', label: '⚡ Automatización & Bots' },
-    { value: 'ecommerce', label: '🛒 E-commerce' },
+const CATEGORY_TABS: { value: ProviderCategory; label: string }[] = [
+    { value: 'payment', label: 'Pasarelas de pago' },
+    { value: 'bots', label: 'Automatización y bots' },
+    { value: 'ecommerce', label: 'E-commerce' },
 ];
 
 const CATEGORY_ICONS: Record<
-    string,
+    ProviderCategory,
     React.ComponentType<{ className?: string }>
 > = {
     payment: CreditCard,
@@ -113,7 +112,6 @@ function buildForms(
             environment:
                 saved?.environment ?? definition.environments?.[0]?.value ?? '',
             is_active: saved?.is_active ?? false,
-            hasSavedCredentials: saved !== undefined,
         };
     }
 
@@ -125,6 +123,11 @@ export default function Index({ integraciones }: PageProps) {
         buildForms(integraciones),
     );
     const [prevIntegraciones, setPrevIntegraciones] = useState(integraciones);
+    const [savedIntegrations, setSavedIntegrations] = useState(integraciones);
+    const [category, setCategory] = useState<ProviderCategory>('payment');
+    const [selectedProviders, setSelectedProviders] = useState<
+        Partial<Record<ProviderCategory, string>>
+    >({});
     const [saving, setSaving] = useState<Record<string, boolean>>({});
     const [testing, setTesting] = useState<Record<string, boolean>>({});
     const [testResults, setTestResults] = useState<Record<string, TestResult>>(
@@ -133,8 +136,31 @@ export default function Index({ integraciones }: PageProps) {
 
     if (integraciones !== prevIntegraciones) {
         setPrevIntegraciones(integraciones);
+        setSavedIntegrations(integraciones);
         setForms(buildForms(integraciones));
     }
+
+    const savedByProvider = new Map(
+        savedIntegrations.map((integration) => [
+            integration.provider,
+            integration,
+        ]),
+    );
+    const savedProviders = PROVIDERS.filter(({ id }) =>
+        savedByProvider.has(id),
+    );
+
+    const selectProvider = (provider: string) => {
+        const definition = PROVIDERS.find(({ id }) => id === provider);
+
+        if (definition) {
+            setCategory(definition.category);
+            setSelectedProviders((previous) => ({
+                ...previous,
+                [definition.category]: provider,
+            }));
+        }
+    };
 
     const updateField = (
         provider: string,
@@ -174,7 +200,7 @@ export default function Index({ integraciones }: PageProps) {
         setSaving((prev) => ({ ...prev, [definition.id]: true }));
 
         try {
-            const response = await fetch('/integraciones-api/save', {
+            const response = await fetch(save.url(), {
                 method: 'POST',
                 headers: {
                     'X-CSRF-TOKEN': getCsrfToken(),
@@ -197,12 +223,19 @@ export default function Index({ integraciones }: PageProps) {
                 throw new Error(message);
             }
 
+            const saved: IntegrationData = result.data;
+
+            setSavedIntegrations((previous) => [
+                ...previous.filter(
+                    ({ provider }) => provider !== saved.provider,
+                ),
+                saved,
+            ]);
             setForms((prev) => ({
                 ...prev,
                 [definition.id]: {
                     ...prev[definition.id],
-                    fields: result.data.credentials,
-                    hasSavedCredentials: true,
+                    fields: saved.credentials,
                 },
             }));
 
@@ -224,16 +257,13 @@ export default function Index({ integraciones }: PageProps) {
         setTesting((prev) => ({ ...prev, [provider]: true }));
 
         try {
-            const response = await fetch(
-                `/integraciones-api/test/${provider}`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': getCsrfToken(),
-                        Accept: 'application/json',
-                    },
+            const response = await fetch(test.url({ provider }), {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                    Accept: 'application/json',
                 },
-            );
+            });
 
             const result = await response.json();
             const ok = response.ok && result.success;
@@ -272,9 +302,7 @@ export default function Index({ integraciones }: PageProps) {
 
         if (!form) return null;
 
-        const saved = integraciones.find(
-            (integration) => integration.provider === definition.id,
-        );
+        const saved = savedByProvider.get(definition.id);
         const lastTest = testResults[definition.id];
         const testStatus = lastTest?.status ?? saved?.last_tested_status;
         const testStatusLabel = lastTest ? null : saved?.last_tested_at;
@@ -416,16 +444,16 @@ export default function Index({ integraciones }: PageProps) {
                             </Button>
                         </div>
 
-                        {form.hasSavedCredentials && (
+                        {saved && (
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                {form.is_active ? (
+                                {saved.is_active ? (
                                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                                 ) : (
                                     <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
                                 )}
-                                {form.is_active
-                                    ? 'Integración activa'
-                                    : 'Integración inactiva'}
+                                {saved.is_active
+                                    ? 'Guardada · Activa'
+                                    : 'Guardada · Inactiva'}
                             </div>
                         )}
                     </div>
@@ -438,7 +466,7 @@ export default function Index({ integraciones }: PageProps) {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Conexiones e Integraciones API" />
 
-            <div className="mx-auto flex max-w-7xl flex-col gap-6 p-4 sm:p-6 w-full min-w-0">
+            <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 p-4 sm:p-6">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -455,8 +483,53 @@ export default function Index({ integraciones }: PageProps) {
                     </div>
                 </div>
 
-                <Tabs defaultValue="payment">
-                    <TabsList className="w-fit">
+                <div className="grid max-w-md gap-2">
+                    <Label htmlFor="saved-integration">
+                        Integraciones guardadas
+                    </Label>
+                    <Select
+                        value={
+                            savedByProvider.has(
+                                selectedProviders[category] ?? '',
+                            )
+                                ? selectedProviders[category]
+                                : ''
+                        }
+                        onValueChange={selectProvider}
+                        disabled={savedProviders.length === 0}
+                    >
+                        <SelectTrigger
+                            id="saved-integration"
+                            className="w-full"
+                        >
+                            <SelectValue
+                                placeholder={
+                                    savedProviders.length
+                                        ? 'Selecciona una integración guardada'
+                                        : 'Aún no hay integraciones guardadas'
+                                }
+                            />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {savedProviders.map(({ id, name }) => (
+                                <SelectItem key={id} value={id}>
+                                    {name} ·{' '}
+                                    {savedByProvider.get(id)?.is_active
+                                        ? 'Activa'
+                                        : 'Inactiva'}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+
+                <Tabs
+                    value={category}
+                    onValueChange={(value) =>
+                        setCategory(value as ProviderCategory)
+                    }
+                >
+                    <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
                         {CATEGORY_TABS.map((tab) => {
                             const Icon = CATEGORY_ICONS[tab.value];
 
@@ -473,20 +546,70 @@ export default function Index({ integraciones }: PageProps) {
                         })}
                     </TabsList>
 
-                    {CATEGORY_TABS.map((tab) => (
-                        <TabsContent
-                            key={tab.value}
-                            value={tab.value}
-                            className="mt-4"
-                        >
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                                {PROVIDERS.filter(
-                                    (definition) =>
-                                        definition.category === tab.value,
-                                ).map(renderProviderCard)}
-                            </div>
-                        </TabsContent>
-                    ))}
+                    {CATEGORY_TABS.map((tab) => {
+                        const providers = PROVIDERS.filter(
+                            ({ category }) => category === tab.value,
+                        );
+                        const selected = selectedProviders[tab.value];
+                        const visibleProviders = selected
+                            ? providers.filter(({ id }) => id === selected)
+                            : providers;
+
+                        return (
+                            <TabsContent
+                                key={tab.value}
+                                value={tab.value}
+                                className="mt-4 space-y-4"
+                            >
+                                <div className="grid max-w-md gap-2">
+                                    <Label htmlFor={`provider-${tab.value}`}>
+                                        Proveedor
+                                    </Label>
+                                    <Select
+                                        value={selected ?? 'all'}
+                                        onValueChange={(value) => {
+                                            if (value === 'all') {
+                                                setSelectedProviders(
+                                                    (previous) => ({
+                                                        ...previous,
+                                                        [tab.value]: undefined,
+                                                    }),
+                                                );
+                                            } else {
+                                                selectProvider(value);
+                                            }
+                                        }}
+                                    >
+                                        <SelectTrigger
+                                            id={`provider-${tab.value}`}
+                                            className="w-full"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">
+                                                Todos los proveedores
+                                            </SelectItem>
+                                            {providers.map(({ id, name }) => (
+                                                <SelectItem key={id} value={id}>
+                                                    {name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div
+                                    className={
+                                        selected
+                                            ? 'max-w-xl'
+                                            : 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'
+                                    }
+                                >
+                                    {visibleProviders.map(renderProviderCard)}
+                                </div>
+                            </TabsContent>
+                        );
+                    })}
                 </Tabs>
             </div>
         </AppLayout>

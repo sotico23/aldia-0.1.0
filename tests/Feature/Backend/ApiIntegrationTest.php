@@ -68,6 +68,44 @@ test('index only returns integrations of the current tenant', function () {
         ->assertInertia(fn (Assert $page) => $page->has('integraciones', 0));
 });
 
+test('index includes saved payments and inactive automations for the integration selectors', function () {
+    $ownerId = $this->user->getOwnerId();
+
+    ApiIntegration::factory()->create([
+        'owner_id' => $ownerId,
+        'provider' => 'paypal',
+        'environment' => 'live',
+        'is_active' => true,
+        'credentials' => ['paypal_client_secret' => 'saved-paypal-secret'],
+    ]);
+    ApiIntegration::factory()->create([
+        'owner_id' => $ownerId,
+        'provider' => 'n8n',
+        'is_active' => false,
+        'credentials' => ['api_key' => 'saved-n8n-secret'],
+    ]);
+
+    $this->actingAs($this->user)
+        ->get(route('integraciones-api.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('integraciones', 2)
+            ->where('integraciones', fn ($integrations) => collect($integrations)
+                ->keyBy('provider')
+                ->map(fn (array $integration) => [
+                    $integration['category'],
+                    $integration['is_active'],
+                ])
+                ->sortKeys()
+                ->all() === [
+                    'n8n' => ['bots', false],
+                    'paypal' => ['payment', true],
+                ])
+        )
+        ->assertDontSee('saved-paypal-secret')
+        ->assertDontSee('saved-n8n-secret');
+});
+
 test('user without permission receives 403', function () {
     $otherUser = User::factory()->create();
 
