@@ -11,6 +11,7 @@ import { index } from '@/routes/integraciones-api';
 
 export interface SavedPaymentIntegration {
     identifier: string;
+    display_name: string | null;
     environment: string;
     is_active: boolean;
 }
@@ -49,7 +50,7 @@ export default function PaymentCredentialSource({
                 <SelectContent>
                     <SelectItem value="manual">Configuración manual</SelectItem>
                     <SelectItem value="saved" disabled={!integration}>
-                        {provider} ·{' '}
+                        {integration?.display_name ?? provider} ·{' '}
                         {integration
                             ? 'Integración guardada'
                             : 'Sin integración guardada'}

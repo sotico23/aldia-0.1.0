@@ -36,6 +36,7 @@ class ApiIntegration extends Model
     protected $fillable = [
         'owner_id',
         'provider',
+        'display_name',
         'credentials',
         'environment',
         'is_active',

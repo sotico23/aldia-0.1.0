@@ -61,6 +61,10 @@ class PlanController extends Controller
             'capture_default_gateway' => $capture['default'],
             'trial_used' => $this->trialUsed($ownerId),
             'trial_active' => $trialActive,
+            'can_redeem_coupon' => auth()->id() === $ownerId,
+            'subscription_expires_at' => Subscription::withoutGlobalScope(BusinessScope::class)
+                ->where('business_id', $ownerId)->where('status', 'active')
+                ->where('expires_at', '>', now())->max('expires_at'),
             'payment_gateways' => $allowedGateways,
             'default_payment_gateway' => $defaultGateway,
             'pending_payment' => SubscriptionPaymentAttempt::where('business_id', $ownerId)

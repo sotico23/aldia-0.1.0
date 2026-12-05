@@ -33,7 +33,7 @@ class TenantCredentialsService
     ];
 
     /**
-     * @return array{identifier: string, environment: string, is_active: bool}|null
+     * @return array{identifier: string, display_name: ?string, environment: string, is_active: bool}|null
      */
     public function paymentOption(string $provider, int $ownerId): ?array
     {
@@ -55,6 +55,7 @@ class TenantCredentialsService
 
         return [
             'identifier' => $integration->credentials[$identifier],
+            'display_name' => $integration->display_name,
             'environment' => $provider === 'mercadopago' && $integration->environment === 'production'
                 ? 'live'
                 : ($integration->environment ?? $this->defaultEnvironment($provider)),
@@ -125,8 +126,14 @@ class TenantCredentialsService
      *
      * @param  array<string, mixed>  $credentials
      */
-    public function save(int $ownerId, string $provider, array $credentials, ?string $environment = null, bool $isActive = false): ApiIntegration
-    {
+    public function save(
+        int $ownerId,
+        string $provider,
+        array $credentials,
+        ?string $environment = null,
+        bool $isActive = false,
+        ?string $displayName = null,
+    ): ApiIntegration {
         $current = $this->find($ownerId, $provider)?->credentials
             ?: $this->fromLegacy($provider, $ownerId)
             ?: [];
@@ -141,14 +148,20 @@ class TenantCredentialsService
             }
         }
 
+        $attributes = [
+            'credentials' => $merged,
+            'environment' => $environment,
+            'is_active' => $isActive,
+        ];
+
+        if ($displayName !== null) {
+            $attributes['display_name'] = $displayName === '' ? null : $displayName;
+        }
+
         $integration = ApiIntegration::withoutGlobalScope(OwnerScope::class)
             ->updateOrCreate(
                 ['owner_id' => $ownerId, 'provider' => $provider],
-                [
-                    'credentials' => $merged,
-                    'environment' => $environment,
-                    'is_active' => $isActive,
-                ]
+                $attributes,
             );
 
         $this->syncLegacy($provider, $ownerId, $merged, $environment, $isActive);

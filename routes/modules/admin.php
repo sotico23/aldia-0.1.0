@@ -13,6 +13,7 @@ use App\Http\Controllers\Backend\PaisController;
 use App\Http\Controllers\Backend\RepartidorSolicitudesController;
 use App\Http\Controllers\Backend\ReporteController;
 use App\Http\Controllers\Backend\ShopAuthSettingsController;
+use App\Http\Controllers\Backend\SubscriptionCouponController;
 use App\Http\Controllers\Backend\UsuarioRolController;
 use App\Http\Controllers\Backend\WalletSettingsController;
 use App\Http\Controllers\Backend\WebhookSettingsController;
@@ -109,6 +110,13 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
         ->name('configuracion-web.whatsapp-contact.update')
         ->middleware(RoleMiddleware::using('Master'));
     Route::resource('configuracion-web', WebSettingController::class)->only(['index', 'update']);
+    Route::middleware([RoleMiddleware::using('Master'), 'throttle:60,1'])
+        ->prefix('configuracion-web/cupones-suscripcion')->name('configuracion-web.subscription-coupons.')
+        ->group(function () {
+            Route::post('/', [SubscriptionCouponController::class, 'store'])->name('store');
+            Route::put('{coupon}', [SubscriptionCouponController::class, 'update'])->name('update');
+            Route::delete('{coupon}', [SubscriptionCouponController::class, 'destroy'])->name('destroy');
+        });
 });
 
 Route::middleware(['permission:admin.mail-templates.viewAny'])->group(function () {

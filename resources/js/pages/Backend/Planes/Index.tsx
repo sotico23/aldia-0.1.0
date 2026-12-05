@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     Check,
     Crown,
@@ -7,13 +7,19 @@ import {
     CreditCard,
     Info,
     Loader2,
+    Ticket,
 } from 'lucide-react';
 import { useState } from 'react';
-import { cancel, start } from '@/actions/App/Http/Controllers/Backend/SubscriptionCheckoutController';
+import {
+    cancel,
+    start,
+} from '@/actions/App/Http/Controllers/Backend/SubscriptionCheckoutController';
+import { redeem } from '@/actions/App/Http/Controllers/Backend/SubscriptionCouponController';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { contacto } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
@@ -50,6 +56,8 @@ export default function PlanesIndex({
     payment_gateways,
     default_payment_gateway,
     pending_payment,
+    can_redeem_coupon,
+    subscription_expires_at,
 }: {
     planes: Plan[];
     config: { subscriptions_active: boolean; default_currency: string };
@@ -61,8 +69,11 @@ export default function PlanesIndex({
     payment_gateways: string[];
     default_payment_gateway?: string | null;
     pending_payment?: string | null;
+    can_redeem_coupon: boolean;
+    subscription_expires_at?: string | null;
 }) {
     const [suscribiendo, setSuscribiendo] = useState<number | null>(null);
+    const couponForm = useForm({ code: '' });
     const [selectedGateway, setSelectedGateway] = useState<string>(
         capture_mode === 'single'
             ? (capture_default_gateway ?? payment_gateways[0] ?? '')
@@ -114,6 +125,20 @@ export default function PlanesIndex({
                 onFinish: () => setSuscribiendo(null),
             },
         );
+    };
+
+    const canjearCupon = () => {
+        couponForm.post(redeem.url(), {
+            preserveScroll: true,
+            onSuccess: () => {
+                couponForm.reset();
+                toast.success('Cupón canjeado. Tu suscripción fue extendida.');
+            },
+            onError: () =>
+                toast.error(
+                    'El cupón no es válido, está desactivado o ya fue canjeado.',
+                ),
+        });
     };
 
     const getPlanStyles = (plan: Plan) => {
@@ -175,45 +200,50 @@ export default function PlanesIndex({
                         </div>
                     </div>
 
-                    {trial_used && !trial_active && payment_gateways.length > 0 && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
-                            <span className="text-sm font-medium">
-                                Método de pago:
-                            </span>
-                            <div className="flex flex-wrap gap-2">
-                                {capture_mode === 'single' ? (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="default"
-                                        disabled
-                                    >
-                                        {gatewayLabels[
-                                            capture_default_gateway ?? ''
-                                        ] ?? capture_default_gateway ??
-                                        '—'}
-                                        (método único)
-                                    </Button>
-                                ) : (
-                                    payment_gateways.map((gw) => (
+                    {trial_used &&
+                        !trial_active &&
+                        payment_gateways.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
+                                <span className="text-sm font-medium">
+                                    Método de pago:
+                                </span>
+                                <div className="flex flex-wrap gap-2">
+                                    {capture_mode === 'single' ? (
                                         <Button
-                                            key={gw}
                                             type="button"
                                             size="sm"
-                                            variant={
-                                                selectedGateway === gw
-                                                    ? 'default'
-                                                    : 'outline'
-                                            }
-                                            onClick={() => setSelectedGateway(gw)}
+                                            variant="default"
+                                            disabled
                                         >
-                                            {gatewayLabels[gw] ?? gw}
+                                            {gatewayLabels[
+                                                capture_default_gateway ?? ''
+                                            ] ??
+                                                capture_default_gateway ??
+                                                '—'}
+                                            (método único)
                                         </Button>
-                                    ))
-                                )}
+                                    ) : (
+                                        payment_gateways.map((gw) => (
+                                            <Button
+                                                key={gw}
+                                                type="button"
+                                                size="sm"
+                                                variant={
+                                                    selectedGateway === gw
+                                                        ? 'default'
+                                                        : 'outline'
+                                                }
+                                                onClick={() =>
+                                                    setSelectedGateway(gw)
+                                                }
+                                            >
+                                                {gatewayLabels[gw] ?? gw}
+                                            </Button>
+                                        ))
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
                     {pending_payment && (
                         <div className="flex justify-end">
@@ -222,9 +252,7 @@ export default function PlanesIndex({
                                 size="sm"
                                 variant="outline"
                                 onClick={() =>
-                                    router.get(
-                                        cancel.url(pending_payment),
-                                    )
+                                    router.get(cancel.url(pending_payment))
                                 }
                             >
                                 Cancelar intento pendiente
@@ -275,6 +303,65 @@ export default function PlanesIndex({
                             </CardContent>
                         </Card>
                     </div>
+
+                    {can_redeem_coupon && (
+                        <Card className="border-emerald-200 bg-emerald-50/50">
+                            <CardHeader className="pb-2">
+                                <div className="flex items-center gap-2">
+                                    <Ticket className="h-5 w-5 text-emerald-600" />
+                                    <CardTitle className="text-sm font-bold text-emerald-700">
+                                        Canjear cupón
+                                    </CardTitle>
+                                </div>
+                                <p className="text-sm text-emerald-600/80">
+                                    Ingresa un código para agregar días a tu
+                                    suscripción.
+                                    {subscription_expires_at
+                                        ? ` Tu suscripción actual vence el ${new Date(
+                                              subscription_expires_at,
+                                          ).toLocaleDateString('es-CL')}.`
+                                        : ''}
+                                </p>
+                            </CardHeader>
+                            <CardContent className="space-y-2">
+                                <div className="flex flex-col gap-2 sm:flex-row">
+                                    <Input
+                                        value={couponForm.data.code}
+                                        onChange={(event) =>
+                                            couponForm.setData(
+                                                'code',
+                                                event.target.value.toUpperCase(),
+                                            )
+                                        }
+                                        placeholder="Código del cupón"
+                                        className="bg-white"
+                                        autoComplete="off"
+                                    />
+                                    <Button
+                                        type="button"
+                                        className="shrink-0"
+                                        disabled={
+                                            couponForm.processing ||
+                                            couponForm.data.code.trim() === ''
+                                        }
+                                        onClick={canjearCupon}
+                                    >
+                                        {couponForm.processing ? (
+                                            <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                                        ) : (
+                                            <Ticket className="mr-1 h-4 w-4" />
+                                        )}
+                                        Canjear cupón
+                                    </Button>
+                                </div>
+                                {couponForm.errors.code && (
+                                    <p className="text-sm text-destructive">
+                                        {couponForm.errors.code}
+                                    </p>
+                                )}
+                            </CardContent>
+                        </Card>
+                    )}
 
                     <div className="flex flex-wrap justify-center gap-6">
                         {planes.map((plan, index) => {

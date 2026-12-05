@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Backend;
 use App\Http\Controllers\Controller;
 use App\Models\Country;
 use App\Models\MailTemplate;
+use App\Models\SubscriptionCoupon;
 use App\Models\User;
 use App\Models\WebSetting;
 use Illuminate\Http\Client\ConnectionException;
@@ -194,6 +195,10 @@ class WebSettingController extends Controller implements HasMiddleware
             'onlineUsers' => $onlineUsers,
             'templates' => $allTemplates,
             'countries' => $countries,
+            'subscriptionCoupons' => Auth::user()->hasRole('Master')
+                ? Inertia::defer(fn () => SubscriptionCoupon::query()->withCount('businesses')->latest('id')
+                    ->get(['id', 'code', 'days', 'active']))
+                : null,
             'availablePermissions' => Permission::orderBy('name')->pluck('name')->values()->all(),
             'type' => 'system',
         ], $defaults));

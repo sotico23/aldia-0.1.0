@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Deferred, Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
 import {
     LayoutGrid,
@@ -17,7 +17,10 @@ import {
 import { lazy, Suspense, useState, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
 import { index as maintenanceIndex } from '@/actions/App/Http/Controllers/Backend/MaintenanceController';
-import { update as updateWebSettings, updateWhatsAppContact } from '@/actions/App/Http/Controllers/Backend/WebSettingController';
+import {
+    update as updateWebSettings,
+    updateWhatsAppContact,
+} from '@/actions/App/Http/Controllers/Backend/WebSettingController';
 import ErrorBoundary from '@/components/error-boundary';
 import RichEditor from '@/components/rich-editor';
 import { Button } from '@/components/ui/button';
@@ -507,6 +510,10 @@ function ImageUploadField({
 
 import type { Country } from './CountriesTab';
 import CountriesTab from './CountriesTab';
+import SubscriptionCouponsTab, {
+    SubscriptionCouponsSkeleton,
+    type SubscriptionCoupon,
+} from './SubscriptionCouponsTab';
 
 export default function Index({
     settings,
@@ -514,6 +521,7 @@ export default function Index({
     logs = [],
     onlineUsers = [],
     countries = [],
+    subscriptionCoupons = null,
     availablePermissions = [],
     theme,
     themePresets = [],
@@ -523,6 +531,7 @@ export default function Index({
     logs?: any[];
     onlineUsers?: any[];
     countries?: Country[];
+    subscriptionCoupons?: SubscriptionCoupon[] | null;
     availablePermissions?: string[];
     theme?: {
         primary: string;
@@ -542,7 +551,8 @@ export default function Index({
         whatsapp_contact_url: settings.whatsapp_contact_url ?? '',
     });
     const whatsappContact = whatsappForm.data.whatsapp_contact_url.trim();
-    const whatsappContactIsValid = /^https:\/\/wa\.me\/[1-9][0-9]{7,14}\/?$/.test(whatsappContact);
+    const whatsappContactIsValid =
+        /^https:\/\/wa\.me\/[1-9][0-9]{7,14}\/?$/.test(whatsappContact);
     const { data, setData, post, processing } = useForm<FormFields>({
         _method: 'PUT',
         app_name: settings.app_name || '',
@@ -555,8 +565,7 @@ export default function Index({
         app_keywords: settings.app_keywords || '',
         app_author: settings.app_author || '',
         theme_preset: settings.theme_preset || 'emerald',
-        primary_color:
-            theme?.primary || settings.primary_color || '#059669',
+        primary_color: theme?.primary || settings.primary_color || '#059669',
         secondary_color:
             theme?.secondary || settings.secondary_color || '#10B981',
         accent_color: theme?.accent || settings.accent_color || '#34D399',
@@ -662,7 +671,6 @@ export default function Index({
                 });
         }
     }, [activeSection, n8nLoaded]);
-
 
     const testTelegramLoginConnection = async () => {
         setTestingTelegramLogin(true);
@@ -866,7 +874,11 @@ export default function Index({
         { id: 'financial-automations', label: 'Auto. Financieras', icon: '⚡' },
         { id: 'countries', label: 'Países', icon: '🌎' },
         { id: 'logs', label: 'Logs', icon: '📋' },
-        { id: 'solicitudes-repartidores', label: 'Solicitudes Repartidores', icon: '🚚' },
+        {
+            id: 'solicitudes-repartidores',
+            label: 'Solicitudes Repartidores',
+            icon: '🚚',
+        },
         ...(isN8nAllowed ? [{ id: 'n8n', label: 'n8n', icon: '⚡' }] : []),
     ];
 
@@ -886,7 +898,7 @@ export default function Index({
         <>
             <Head title="Configuración Web" />
             <AppLayout breadcrumbs={breadcrumbs}>
-                <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 p-3 sm:gap-6 sm:p-6">
+                <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 p-3 sm:gap-6 sm:p-6">
                     <div className="flex min-w-0 flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
                         <div>
                             <h1 className="text-2xl font-bold tracking-tight">
@@ -920,7 +932,9 @@ export default function Index({
                                 disabled={processing}
                                 className="px-8"
                             >
-                                {processing ? 'Guardando...' : 'Guardar Cambios'}
+                                {processing
+                                    ? 'Guardando...'
+                                    : 'Guardar Cambios'}
                             </Button>
                         </div>
                     </div>
@@ -1059,9 +1073,7 @@ export default function Index({
                                     </CardHeader>
                                     <CardContent className="space-y-6">
                                         <div className="space-y-3">
-                                            <Label>
-                                                Temas predefinidos
-                                            </Label>
+                                            <Label>Temas predefinidos</Label>
                                             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                                 {themePresets.map((preset) => (
                                                     <button
@@ -1117,9 +1129,7 @@ export default function Index({
                                                     key={field.key}
                                                     className="space-y-2"
                                                 >
-                                                    <Label>
-                                                        {field.label}
-                                                    </Label>
+                                                    <Label>{field.label}</Label>
                                                     <div className="flex items-center gap-2">
                                                         <input
                                                             type="color"
@@ -1865,6 +1875,18 @@ export default function Index({
                                         </CardContent>
                                     </Card>
                                 ))}
+                                {isMaster && (
+                                    <Deferred
+                                        data="subscriptionCoupons"
+                                        fallback={
+                                            <SubscriptionCouponsSkeleton />
+                                        }
+                                    >
+                                        <SubscriptionCouponsTab
+                                            coupons={subscriptionCoupons ?? []}
+                                        />
+                                    </Deferred>
+                                )}
                             </div>
                         )}
 
@@ -2439,7 +2461,9 @@ export default function Index({
                                                 </div>
                                                 <Switch
                                                     checked={
-                                                        data.nav?.terminos_visible ?? true
+                                                        data.nav
+                                                            ?.terminos_visible ??
+                                                        true
                                                     }
                                                     onCheckedChange={(v) =>
                                                         setData('nav', {
@@ -2457,14 +2481,16 @@ export default function Index({
                                                         </Label>
                                                         <Input
                                                             value={
-                                                                data.nav?.terminos_label ||
+                                                                data.nav
+                                                                    ?.terminos_label ||
                                                                 ''
                                                             }
                                                             onChange={(e) =>
                                                                 setData('nav', {
                                                                     ...data.nav!,
                                                                     terminos_label:
-                                                                        e.target.value,
+                                                                        e.target
+                                                                            .value,
                                                                 })
                                                             }
                                                             placeholder="Términos y Condiciones"
@@ -2476,14 +2502,16 @@ export default function Index({
                                                         </Label>
                                                         <Input
                                                             value={
-                                                                data.nav?.terminos_subtitle ||
+                                                                data.nav
+                                                                    ?.terminos_subtitle ||
                                                                 ''
                                                             }
                                                             onChange={(e) =>
                                                                 setData('nav', {
                                                                     ...data.nav!,
                                                                     terminos_subtitle:
-                                                                        e.target.value,
+                                                                        e.target
+                                                                            .value,
                                                                 })
                                                             }
                                                             placeholder="Conoce nuestros términos y condiciones..."
@@ -2496,13 +2524,15 @@ export default function Index({
                                                     </Label>
                                                     <RichEditor
                                                         value={
-                                                            data.nav?.terminos_content ||
+                                                            data.nav
+                                                                ?.terminos_content ||
                                                             ''
                                                         }
                                                         onChange={(html) =>
                                                             setData('nav', {
                                                                 ...data.nav!,
-                                                                terminos_content: html,
+                                                                terminos_content:
+                                                                    html,
                                                             })
                                                         }
                                                         placeholder="Escribe el contenido de Términos y Condiciones..."
@@ -2524,12 +2554,15 @@ export default function Index({
                                                 </div>
                                                 <Switch
                                                     checked={
-                                                        data.nav?.privacidad_visible ?? true
+                                                        data.nav
+                                                            ?.privacidad_visible ??
+                                                        true
                                                     }
                                                     onCheckedChange={(v) =>
                                                         setData('nav', {
                                                             ...data.nav!,
-                                                            privacidad_visible: v,
+                                                            privacidad_visible:
+                                                                v,
                                                         })
                                                     }
                                                 />
@@ -2542,14 +2575,16 @@ export default function Index({
                                                         </Label>
                                                         <Input
                                                             value={
-                                                                data.nav?.privacidad_label ||
+                                                                data.nav
+                                                                    ?.privacidad_label ||
                                                                 ''
                                                             }
                                                             onChange={(e) =>
                                                                 setData('nav', {
                                                                     ...data.nav!,
                                                                     privacidad_label:
-                                                                        e.target.value,
+                                                                        e.target
+                                                                            .value,
                                                                 })
                                                             }
                                                             placeholder="Política de Privacidad"
@@ -2561,14 +2596,16 @@ export default function Index({
                                                         </Label>
                                                         <Input
                                                             value={
-                                                                data.nav?.privacidad_subtitle ||
+                                                                data.nav
+                                                                    ?.privacidad_subtitle ||
                                                                 ''
                                                             }
                                                             onChange={(e) =>
                                                                 setData('nav', {
                                                                     ...data.nav!,
                                                                     privacidad_subtitle:
-                                                                        e.target.value,
+                                                                        e.target
+                                                                            .value,
                                                                 })
                                                             }
                                                             placeholder="Tu privacidad es importante para nosotros..."
@@ -2581,13 +2618,15 @@ export default function Index({
                                                     </Label>
                                                     <RichEditor
                                                         value={
-                                                            data.nav?.privacidad_content ||
+                                                            data.nav
+                                                                ?.privacidad_content ||
                                                             ''
                                                         }
                                                         onChange={(html) =>
                                                             setData('nav', {
                                                                 ...data.nav!,
-                                                                privacidad_content: html,
+                                                                privacidad_content:
+                                                                    html,
                                                             })
                                                         }
                                                         placeholder="Escribe el contenido de la Política de Privacidad..."
@@ -2609,7 +2648,9 @@ export default function Index({
                                                 </div>
                                                 <Switch
                                                     checked={
-                                                        data.nav?.contacto_visible ?? true
+                                                        data.nav
+                                                            ?.contacto_visible ??
+                                                        true
                                                     }
                                                     onCheckedChange={(v) =>
                                                         setData('nav', {
@@ -2627,14 +2668,16 @@ export default function Index({
                                                         </Label>
                                                         <Input
                                                             value={
-                                                                data.nav?.contacto_label ||
+                                                                data.nav
+                                                                    ?.contacto_label ||
                                                                 ''
                                                             }
                                                             onChange={(e) =>
                                                                 setData('nav', {
                                                                     ...data.nav!,
                                                                     contacto_label:
-                                                                        e.target.value,
+                                                                        e.target
+                                                                            .value,
                                                                 })
                                                             }
                                                             placeholder="Contacto"
@@ -2646,14 +2689,16 @@ export default function Index({
                                                         </Label>
                                                         <Input
                                                             value={
-                                                                data.nav?.contacto_subtitle ||
+                                                                data.nav
+                                                                    ?.contacto_subtitle ||
                                                                 ''
                                                             }
                                                             onChange={(e) =>
                                                                 setData('nav', {
                                                                     ...data.nav!,
                                                                     contacto_subtitle:
-                                                                        e.target.value,
+                                                                        e.target
+                                                                            .value,
                                                                 })
                                                             }
                                                             placeholder="Escríbenos, estamos para ayudarte..."
@@ -2666,13 +2711,15 @@ export default function Index({
                                                     </Label>
                                                     <RichEditor
                                                         value={
-                                                            data.nav?.contacto_content ||
+                                                            data.nav
+                                                                ?.contacto_content ||
                                                             ''
                                                         }
                                                         onChange={(html) =>
                                                             setData('nav', {
                                                                 ...data.nav!,
-                                                                contacto_content: html,
+                                                                contacto_content:
+                                                                    html,
                                                             })
                                                         }
                                                         placeholder="Escribe el contenido de la página de Contacto..."
@@ -2705,9 +2752,14 @@ export default function Index({
                                     {isMaster && (
                                         <Card className="md:col-span-2">
                                             <CardHeader>
-                                                <CardTitle>WhatsApp de contacto</CardTitle>
+                                                <CardTitle>
+                                                    WhatsApp de contacto
+                                                </CardTitle>
                                                 <CardDescription>
-                                                    Se usa en el contacto de la página de inicio y para compartir el resumen de ventas del POS.
+                                                    Se usa en el contacto de la
+                                                    página de inicio y para
+                                                    compartir el resumen de
+                                                    ventas del POS.
                                                 </CardDescription>
                                             </CardHeader>
                                             <CardContent className="space-y-2">
@@ -2718,18 +2770,39 @@ export default function Index({
                                                     id="whatsapp-contact-url"
                                                     type="url"
                                                     placeholder="https://wa.me/56912345678"
-                                                    value={whatsappForm.data.whatsapp_contact_url}
-                                                    aria-invalid={!!whatsappForm.errors.whatsapp_contact_url}
-                                                    onChange={(event) => whatsappForm.setData('whatsapp_contact_url', event.target.value)}
+                                                    value={
+                                                        whatsappForm.data
+                                                            .whatsapp_contact_url
+                                                    }
+                                                    aria-invalid={
+                                                        !!whatsappForm.errors
+                                                            .whatsapp_contact_url
+                                                    }
+                                                    onChange={(event) =>
+                                                        whatsappForm.setData(
+                                                            'whatsapp_contact_url',
+                                                            event.target.value,
+                                                        )
+                                                    }
                                                 />
-                                                {whatsappForm.errors.whatsapp_contact_url && (
-                                                    <p className="text-sm text-destructive" role="alert">
-                                                        {whatsappForm.errors.whatsapp_contact_url}
+                                                {whatsappForm.errors
+                                                    .whatsapp_contact_url && (
+                                                    <p
+                                                        className="text-sm text-destructive"
+                                                        role="alert"
+                                                    >
+                                                        {
+                                                            whatsappForm.errors
+                                                                .whatsapp_contact_url
+                                                        }
                                                     </p>
                                                 )}
                                                 <div className="flex flex-wrap gap-2 pt-2">
                                                     {whatsappContactIsValid ? (
-                                                        <Button asChild variant="outline">
+                                                        <Button
+                                                            asChild
+                                                            variant="outline"
+                                                        >
                                                             <a
                                                                 href={`${whatsappContact}?text=${encodeURIComponent('Mensaje de prueba de RedCliente.')}`}
                                                                 target="_blank"
@@ -2739,15 +2812,32 @@ export default function Index({
                                                             </a>
                                                         </Button>
                                                     ) : (
-                                                        <Button type="button" variant="outline" disabled>Probar WhatsApp</Button>
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            disabled
+                                                        >
+                                                            Probar WhatsApp
+                                                        </Button>
                                                     )}
                                                     <Button
                                                         type="button"
-                                                        disabled={whatsappForm.processing}
-                                                        onClick={() => whatsappForm.patch(updateWhatsAppContact.url(), {
-                                                            preserveScroll: true,
-                                                            onSuccess: () => toast.success('WhatsApp de contacto guardado.'),
-                                                        })}
+                                                        disabled={
+                                                            whatsappForm.processing
+                                                        }
+                                                        onClick={() =>
+                                                            whatsappForm.patch(
+                                                                updateWhatsAppContact.url(),
+                                                                {
+                                                                    preserveScroll: true,
+                                                                    onSuccess:
+                                                                        () =>
+                                                                            toast.success(
+                                                                                'WhatsApp de contacto guardado.',
+                                                                            ),
+                                                                },
+                                                            )
+                                                        }
                                                     >
                                                         Guardar WhatsApp
                                                     </Button>
@@ -2757,9 +2847,13 @@ export default function Index({
                                     )}
                                     <Card>
                                         <CardHeader>
-                                            <CardTitle>Google y Facebook</CardTitle>
+                                            <CardTitle>
+                                                Google y Facebook
+                                            </CardTitle>
                                             <CardDescription>
-                                                Los accesos de Google y Facebook se administran en Login y APK con el rol Master.
+                                                Los accesos de Google y Facebook
+                                                se administran en Login y APK
+                                                con el rol Master.
                                             </CardDescription>
                                         </CardHeader>
                                     </Card>
@@ -2896,7 +2990,6 @@ export default function Index({
                                         </CardContent>
                                     </Card>
                                 </div>
-
                             </div>
                         )}
 

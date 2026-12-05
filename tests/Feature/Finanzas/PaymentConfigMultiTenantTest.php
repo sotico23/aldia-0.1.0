@@ -73,6 +73,7 @@ test('payment configuration can use only its own saved integration without expos
     ApiIntegration::factory()->create([
         'owner_id' => $this->adminA->id,
         'provider' => $provider,
+        'display_name' => 'Cuenta de la tienda',
         'environment' => $integrationEnvironment,
         'is_active' => true,
         'credentials' => [
@@ -86,6 +87,7 @@ test('payment configuration can use only its own saved integration without expos
         ->assertInertia(fn ($page) => $page
             ->where('savedIntegration', [
                 'identifier' => 'saved-account-id',
+                'display_name' => 'Cuenta de la tienda',
                 'environment' => $paymentEnvironment,
                 'is_active' => true,
             ]))

@@ -414,7 +414,16 @@ class User extends Authenticatable
 
     public function isTrialExpired(): bool
     {
-        return $this->resolveTrialState()['is_expired'];
+        return $this->resolveTrialState()['is_expired'] && ! $this->hasActiveSubscription();
+    }
+
+    private function hasActiveSubscription(): bool
+    {
+        return Subscription::withoutGlobalScope(\App\Scopes\BusinessScope::class)
+            ->where('business_id', $this->getOwnerId())
+            ->where('status', 'active')
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->exists();
     }
 
     public function trialDaysRemaining(): int

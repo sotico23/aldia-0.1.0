@@ -234,6 +234,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('mensajes', [MensajeController::class, 'enviar'])->name('mensajes.enviar')->middleware('permission:general.comunidad.edit', 'throttle:messages');
 
     Route::get('planes', [PlanController::class, 'index'])->name('planes.index');
+    Route::post('planes/cupon', [\App\Http\Controllers\Backend\SubscriptionCouponController::class, 'redeem'])
+        ->middleware('throttle:10,1')->name('planes.coupons.redeem');
     Route::post('planes/suscribirse', [PlanController::class, 'suscribirse'])->name('planes.subscribe');
     Route::post('planes/pago', [SubscriptionCheckoutController::class, 'start'])->middleware('throttle:10,1')->name('planes.payment.start');
     Route::get('planes/pago/{reference}/webpay', [SubscriptionCheckoutController::class, 'webpayRedirect'])->middleware('throttle:30,1')->name('planes.payment.webpay');

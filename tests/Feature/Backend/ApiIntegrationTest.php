@@ -46,6 +46,7 @@ test('index renders the integrations page with masked credentials', function () 
             ->component('Backend/Integraciones/Index')
             ->has('integraciones', 1)
             ->where('integraciones.0.provider', 'webpay')
+            ->where('integraciones.0.display_name', null)
             ->where('integraciones.0.credentials.commerce_code', '597055555532')
             ->where('integraciones.0.credentials.api_key', '••••••••••••••••')
         )
@@ -173,6 +174,34 @@ test('save keeps the previously stored secret when the field is masked', functio
         ->first();
 
     expect($integration->credentials['api_key'])->toBe('existing_secret_key');
+});
+
+test('an integration name can be saved, read, preserved on omission and cleared', function () {
+    $payload = [
+        'provider' => 'n8n',
+        'credentials' => ['api_key' => 'private-n8n-key'],
+    ];
+
+    $this->actingAs($this->user)
+        ->postJson(route('integraciones-api.save'), $payload + ['display_name' => 'Bot de despacho'])
+        ->assertOk()
+        ->assertJsonPath('data.display_name', 'Bot de despacho')
+        ->assertJsonPath('data.credentials.api_key', TenantCredentialsService::MASKED);
+
+    $this->get(route('integraciones-api.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('integraciones.0.display_name', 'Bot de despacho'));
+
+    $this->postJson(route('integraciones-api.save'), $payload)
+        ->assertOk()
+        ->assertJsonPath('data.display_name', 'Bot de despacho');
+
+    $this->postJson(route('integraciones-api.save'), $payload + ['display_name' => str_repeat('a', 101)])
+        ->assertJsonValidationErrors('display_name');
+
+    $this->postJson(route('integraciones-api.save'), $payload + ['display_name' => ''])
+        ->assertOk()
+        ->assertJsonPath('data.display_name', null);
 });
 
 test('save rejects an unknown provider', function () {

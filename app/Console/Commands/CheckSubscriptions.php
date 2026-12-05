@@ -31,11 +31,15 @@ class CheckSubscriptions extends Command
             if ($this->option('dry-run')) {
                 $this->line("  [DRY-RUN] Would expire subscription #{$subscription->id} (business #{$subscription->business_id})");
             } else {
-                $subscription->update(['status' => 'expired']);
-                $subscription->recordHistory('expired', [
-                    'expired_at' => now()->toDateTimeString(),
-                    'reason' => 'subscription_end',
-                ]);
+                $updated = Subscription::whereKey($subscription->id)->active()
+                    ->where('expires_at', '<', now())->update(['status' => 'expired']);
+
+                if ($updated) {
+                    $subscription->recordHistory('expired', [
+                        'expired_at' => now()->toDateTimeString(),
+                        'reason' => 'subscription_end',
+                    ]);
+                }
                 $this->line("  Expired subscription #{$subscription->id} (business #{$subscription->business_id})");
             }
         }

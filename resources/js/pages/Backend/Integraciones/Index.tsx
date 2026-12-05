@@ -49,6 +49,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 interface IntegrationData {
     id?: number;
     provider: string;
+    display_name: string | null;
     category: string;
     environment: string | null;
     is_active: boolean;
@@ -63,6 +64,7 @@ interface PageProps {
 }
 
 interface ProviderForm {
+    displayName: string;
     fields: Record<string, string | null>;
     environment: string;
     is_active: boolean;
@@ -108,6 +110,7 @@ function buildForms(
         );
 
         next[definition.id] = {
+            displayName: saved?.display_name ?? '',
             fields: saved?.credentials ?? {},
             environment:
                 saved?.environment ?? definition.environments?.[0]?.value ?? '',
@@ -209,6 +212,7 @@ export default function Index({ integraciones }: PageProps) {
                 },
                 body: JSON.stringify({
                     provider: definition.id,
+                    display_name: form.displayName,
                     environment: form.environment,
                     is_active: form.is_active,
                     credentials: form.fields,
@@ -235,6 +239,7 @@ export default function Index({ integraciones }: PageProps) {
                 ...prev,
                 [definition.id]: {
                     ...prev[definition.id],
+                    displayName: saved.display_name ?? '',
                     fields: saved.credentials,
                 },
             }));
@@ -352,6 +357,29 @@ export default function Index({ integraciones }: PageProps) {
                             {new Date(testStatusLabel).toLocaleString()}
                         </p>
                     )}
+
+                    <div className="grid gap-2">
+                        <Label htmlFor={`${definition.id}-display-name`}>
+                            Nombre de la integración
+                        </Label>
+                        <Input
+                            id={`${definition.id}-display-name`}
+                            value={form.displayName}
+                            placeholder={definition.name}
+                            maxLength={100}
+                            disabled={saving[definition.id]}
+                            onChange={(event) => {
+                                const displayName = event.target.value;
+                                setForms((previous) => ({
+                                    ...previous,
+                                    [definition.id]: {
+                                        ...previous[definition.id],
+                                        displayName,
+                                    },
+                                }));
+                            }}
+                        />
+                    </div>
 
                     {definition.environments && (
                         <div className="grid gap-2">
@@ -513,7 +541,9 @@ export default function Index({ integraciones }: PageProps) {
                         <SelectContent>
                             {savedProviders.map(({ id, name }) => (
                                 <SelectItem key={id} value={id}>
-                                    {name} ·{' '}
+                                    {savedByProvider.get(id)?.display_name ??
+                                        name}{' '}
+                                    ·{' '}
                                     {savedByProvider.get(id)?.is_active
                                         ? 'Activa'
                                         : 'Inactiva'}

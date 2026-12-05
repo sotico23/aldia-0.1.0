@@ -48,6 +48,7 @@ class ApiIntegrationController extends Controller
     {
         $validated = $request->validate([
             'provider' => ['required', Rule::in(array_keys(ApiIntegration::PROVIDERS))],
+            'display_name' => ['sometimes', 'nullable', 'string', 'max:100'],
             'environment' => ['nullable', 'string', 'max:20'],
             'is_active' => ['sometimes', 'boolean'],
             'credentials' => ['required', 'array'],
@@ -61,6 +62,7 @@ class ApiIntegrationController extends Controller
             $validated['credentials'],
             $validated['environment'] ?? null,
             (bool) ($validated['is_active'] ?? false),
+            displayName: array_key_exists('display_name', $validated) ? ($validated['display_name'] ?? '') : null,
         );
 
         return response()->json([
@@ -133,13 +135,14 @@ class ApiIntegrationController extends Controller
     }
 
     /**
-     * @return array{id: int, provider: string, category: string, environment: ?string, is_active: bool, credentials: array, last_tested_at: ?string, last_tested_status: ?string, last_tested_message: ?string}
+     * @return array{id: int, provider: string, display_name: ?string, category: string, environment: ?string, is_active: bool, credentials: array, last_tested_at: ?string, last_tested_status: ?string, last_tested_message: ?string}
      */
     private function serialize(ApiIntegration $integration): array
     {
         return [
             'id' => $integration->id,
             'provider' => $integration->provider,
+            'display_name' => $integration->display_name,
             'category' => $integration->category(),
             'environment' => $integration->environment,
             'is_active' => $integration->is_active,
