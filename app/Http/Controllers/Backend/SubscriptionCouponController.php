@@ -10,8 +10,10 @@ use App\Models\SubscriptionCoupon;
 use App\Models\User;
 use App\Scopes\BusinessScope;
 use App\Scopes\OwnerScope;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -37,6 +39,70 @@ class SubscriptionCouponController extends Controller
         $coupon->delete();
 
         return back()->with('success', 'Cupón de suscripción eliminado.');
+    }
+
+    public function redemptions(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('search', ''));
+        $perPage = min(50, max(5, (int) $request->query('per_page', 15)));
+
+        $redemptions = DB::table('subscription_coupon_redemptions as r')
+            ->join('subscription_coupons as c', 'c.id', '=', 'r.subscription_coupon_id')
+            ->join('users as u', 'u.id', '=', 'r.business_id')
+            ->select([
+                'r.subscription_coupon_id',
+                'r.business_id',
+                'r.days',
+                'r.created_at',
+                'c.code as coupon_code',
+                'u.name as user_name',
+                'u.email as user_email',
+            ])
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('c.code', 'like', "%{$search}%")
+                        ->orWhere('u.name', 'like', "%{$search}%")
+                        ->orWhere('u.email', 'like', "%{$search}%");
+                });
+            })
+            ->orderByDesc('r.created_at')
+            ->orderByDesc('r.subscription_coupon_id')
+            ->orderByDesc('r.business_id')
+            ->paginate($perPage);
+
+        $businessIds = collect($redemptions->items())->pluck('business_id')->unique()->values();
+
+        $subscriptionExpiries = Subscription::withoutGlobalScope(BusinessScope::class)
+            ->whereIn('business_id', $businessIds)
+            ->whereIn('status', ['active', 'trial'])
+            ->where(function ($query) {
+                $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->groupBy('business_id')
+            ->selectRaw('business_id, MAX(expires_at) as expires_at')
+            ->pluck('expires_at', 'business_id');
+
+        return response()->json([
+            'data' => collect($redemptions->items())->map(function ($redemption) use ($subscriptionExpiries) {
+                $expiresAt = $subscriptionExpiries[$redemption->business_id] ?? null;
+
+                return [
+                    'id' => $redemption->subscription_coupon_id.'-'.$redemption->business_id,
+                    'coupon_code' => $redemption->coupon_code,
+                    'user_name' => $redemption->user_name,
+                    'user_email' => $redemption->user_email,
+                    'days' => (int) $redemption->days,
+                    'redeemed_at' => Carbon::parse($redemption->created_at)->toIso8601String(),
+                    'subscription_expires_at' => $expiresAt ? Carbon::parse($expiresAt)->toIso8601String() : null,
+                ];
+            })->values(),
+            'meta' => [
+                'current_page' => $redemptions->currentPage(),
+                'last_page' => $redemptions->lastPage(),
+                'per_page' => $redemptions->perPage(),
+                'total' => $redemptions->total(),
+            ],
+        ]);
     }
 
     public function redeem(Request $request): RedirectResponse

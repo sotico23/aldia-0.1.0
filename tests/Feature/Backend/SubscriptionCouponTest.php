@@ -102,6 +102,100 @@ test('master can delete a subscription coupon', function () {
     $this->assertSoftDeleted($coupon);
 });
 
+test('master can list coupon redemptions with user and subscription data', function () {
+    $owner = User::factory()->create([
+        'name' => 'Cliente Uno',
+        'email' => 'cliente1@example.com',
+        'trial_ends_at' => now()->subDay(),
+    ]);
+    $other = User::factory()->create([
+        'name' => 'Cliente Dos',
+        'email' => 'cliente2@example.com',
+        'trial_ends_at' => now()->subDay(),
+    ]);
+
+    $coupon = SubscriptionCoupon::factory()->create([
+        'code' => 'PROMO-30',
+        'days' => 30,
+    ]);
+    $otherCoupon = SubscriptionCoupon::factory()->create([
+        'code' => 'PROMO-7',
+        'days' => 7,
+    ]);
+
+    DB::table('subscription_coupon_redemptions')->insert([
+        [
+            'subscription_coupon_id' => $otherCoupon->id,
+            'business_id' => $other->id,
+            'days' => 7,
+            'created_at' => now()->subDay(),
+            'updated_at' => now()->subDay(),
+        ],
+        [
+            'subscription_coupon_id' => $coupon->id,
+            'business_id' => $owner->id,
+            'days' => 30,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+    ]);
+
+    $plan = Plan::create([
+        'name' => 'Plan de prueba',
+        'slug' => 'plan-redenciones',
+        'price' => 0,
+        'billing_cycle' => 'monthly',
+        'active' => true,
+    ]);
+
+    Subscription::create([
+        'business_id' => $owner->id,
+        'plan_id' => $plan->id,
+        'gateway' => 'manual',
+        'status' => 'active',
+        'price' => 0,
+        'starts_at' => now(),
+        'expires_at' => now()->addDays(20),
+    ]);
+
+    $response = $this->actingAs($this->master)
+        ->getJson(route('configuracion-web.subscription-coupons.redemptions'))
+        ->assertOk()
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('data.0.coupon_code', 'PROMO-30')
+        ->assertJsonPath('data.0.user_name', 'Cliente Uno')
+        ->assertJsonPath('data.0.user_email', 'cliente1@example.com')
+        ->assertJsonPath('data.0.days', 30)
+        ->assertJsonPath('data.1.coupon_code', 'PROMO-7');
+
+    expect($response->json('data.0.subscription_expires_at'))->not->toBeNull()
+        ->and($response->json('data.1.subscription_expires_at'))->toBeNull();
+});
+
+test('coupon redemptions can be searched and are restricted to masters', function () {
+    $owner = User::factory()->create([
+        'name' => 'Ana',
+        'email' => 'ana@example.com',
+    ]);
+    $coupon = SubscriptionCoupon::factory()->create(['code' => 'PROMO-ANA']);
+    $coupon->businesses()->attach($owner->id, ['days' => 10]);
+
+    $this->actingAs($this->master)
+        ->getJson(route('configuracion-web.subscription-coupons.redemptions', [
+            'search' => 'ANA',
+        ]))
+        ->assertOk()
+        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.coupon_code', 'PROMO-ANA');
+
+    $user = User::factory()->create();
+    $user->givePermissionTo('admin.web-settings.viewAny');
+
+    $this->actingAs($user)
+        ->getJson(route('configuracion-web.subscription-coupons.redemptions'))
+        ->assertForbidden();
+});
+
 test('master sees subscription coupons in the deferred configuration prop', function () {
     SubscriptionCoupon::factory()->create(['code' => 'PROMO-30']);
     SubscriptionCoupon::factory()->create(['code' => 'PROMO-365']);
@@ -117,6 +211,29 @@ test('master sees subscription coupons in the deferred configuration prop', func
                 ->where('subscriptionCoupons.0.code', 'PROMO-365')
                 ->where('subscriptionCoupons.1.code', 'PROMO-30')
             )
+        );
+});
+
+test('planes page only exposes coupon redemption to the tenant owner', function () {
+    $owner = User::factory()->create(['trial_ends_at' => now()->addDay()]);
+
+    $this->actingAs($owner)
+        ->get(route('planes.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Backend/Planes/Index')
+            ->where('can_redeem_coupon', true)
+        );
+
+    $this->actingAs($owner);
+    $child = User::factory()->create(['creator_id' => $owner->id]);
+
+    $this->actingAs($child)
+        ->get(route('planes.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Backend/Planes/Index')
+            ->where('can_redeem_coupon', false)
         );
 });
 

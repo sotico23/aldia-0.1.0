@@ -144,6 +144,18 @@ interface WebSetting {
     nav_fundacion_subtitle?: string;
     nav_fundacion_content?: string;
     nav_fundacion_image?: string;
+    web_terminos_visible?: boolean;
+    web_terminos_label?: string;
+    web_terminos_subtitle?: string;
+    web_terminos_content?: string;
+    web_privacidad_visible?: boolean;
+    web_privacidad_label?: string;
+    web_privacidad_subtitle?: string;
+    web_privacidad_content?: string;
+    web_contacto_visible?: boolean;
+    web_contacto_label?: string;
+    web_contacto_subtitle?: string;
+    web_contacto_content?: string;
     telegram_login_bot_name?: string;
     whatsapp_contact_url?: string | null;
     telegram_login_bot_token?: string;

@@ -113,6 +113,7 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
     Route::middleware([RoleMiddleware::using('Master'), 'throttle:60,1'])
         ->prefix('configuracion-web/cupones-suscripcion')->name('configuracion-web.subscription-coupons.')
         ->group(function () {
+            Route::get('redenciones', [SubscriptionCouponController::class, 'redemptions'])->name('redemptions');
             Route::post('/', [SubscriptionCouponController::class, 'store'])->name('store');
             Route::put('{coupon}', [SubscriptionCouponController::class, 'update'])->name('update');
             Route::delete('{coupon}', [SubscriptionCouponController::class, 'destroy'])->name('destroy');
