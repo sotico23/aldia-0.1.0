@@ -72,7 +72,7 @@ class PaymentConfig extends Model
         // Tenant explicitly wants to use platform (master) config
         if ($config && $config->use_platform_config) {
             $master = User::withoutGlobalScope(OwnerScope::class)
-                ->role('Master')
+                ->role('Master', 'web')
                 ->first();
             if ($master) {
                 return self::withoutGlobalScope(OwnerScope::class)

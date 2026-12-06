@@ -58,7 +58,7 @@ class MasterPaymentGatewayController extends Controller
 
     private function masterConfig(): ?PaymentConfig
     {
-        $master = User::withoutGlobalScope(OwnerScope::class)->role('Master')->first();
+        $master = User::withoutGlobalScope(OwnerScope::class)->role('Master', 'web')->first();
 
         return $master ? PaymentConfig::withoutGlobalScope(OwnerScope::class)->where('owner_id', $master->id)->first() : null;
     }

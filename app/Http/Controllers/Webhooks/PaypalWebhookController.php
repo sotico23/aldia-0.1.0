@@ -121,7 +121,7 @@ class PaypalWebhookController extends Controller
             // Fallback: try to resolve platform (Master) config for webhook verification
             if (! $config) {
                 $master = User::withoutGlobalScope(OwnerScope::class)
-                    ->role('Master')
+                    ->role('Master', 'web')
                     ->first();
 
                 if ($master) {

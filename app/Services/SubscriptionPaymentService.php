@@ -62,7 +62,7 @@ class SubscriptionPaymentService
         )));
 
         $amount = $this->parseAmount((string) ($plan['precio'] ?? ''));
-        $master = User::withoutGlobalScope(OwnerScope::class)->role('Master')->first();
+        $master = User::withoutGlobalScope(OwnerScope::class)->role('Master', 'web')->first();
         $config = $master ? PaymentConfig::withoutGlobalScope(OwnerScope::class)->where('owner_id', $master->id)->first() : null;
         $states = $this->gateways->states($config);
         if (! isset($states[$gateway]) || ! $states[$gateway]['available'] || ($config->platform_gateways !== null && ! in_array($gateway, $config->platform_gateways, true))) {

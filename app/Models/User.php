@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -107,9 +108,9 @@ class User extends Authenticatable
             $isFirstUser = self::withoutGlobalScopes()->count() === 1;
 
             if ($isFirstUser) {
-                $user->assignRole('Super Admin');
+                $user->assignRole(Role::findByName('Super Admin', 'web'));
             } elseif (! $user->has_explicit_role) {
-                $user->assignRole('Usuario');
+                $user->assignRole(Role::findByName('Usuario', 'web'));
 
                 $trialDays = (int) (WebSetting::getSettings()->trial_days ?? 15);
                 if ($trialDays < 1) {

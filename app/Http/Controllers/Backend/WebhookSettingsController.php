@@ -22,7 +22,7 @@ class WebhookSettingsController extends Controller implements HasMiddleware
 
     public function show(): JsonResponse
     {
-        $master = User::role('Master')->whereNull('creator_id')->first();
+        $master = User::role('Master', 'web')->whereNull('creator_id')->first();
         $config = $master ? PaymentConfig::where('owner_id', $master->id)->first() : null;
 
         $baseUrl = url('/webhooks');

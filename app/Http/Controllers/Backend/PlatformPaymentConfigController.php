@@ -84,7 +84,7 @@ class PlatformPaymentConfigController extends Controller implements HasMiddlewar
     /** @return array<string, array{active: bool, configured: bool, available: bool}> */
     private function platformGateways(): array
     {
-        $master = User::withoutGlobalScope(OwnerScope::class)->role('Master')->first();
+        $master = User::withoutGlobalScope(OwnerScope::class)->role('Master', 'web')->first();
         $config = $master ? PaymentConfig::withoutGlobalScope(OwnerScope::class)->where('owner_id', $master->id)->first() : null;
 
         $states = app(PaymentGatewayResolver::class)->states($config);

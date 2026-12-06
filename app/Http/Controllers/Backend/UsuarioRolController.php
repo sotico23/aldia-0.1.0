@@ -452,7 +452,7 @@ class UsuarioRolController extends Controller
             return back()->with('error', 'No puedes eliminar tu propia cuenta.');
         }
 
-        if ($user->hasRole('Master') && ! User::role('Master')->where('id', '!=', $user->id)->exists()) {
+        if ($user->hasRole('Master', 'web') && ! User::role('Master', 'web')->where('id', '!=', $user->id)->exists()) {
             return back()->with('error', 'No puedes eliminar al último usuario Master de la plataforma.');
         }
 
