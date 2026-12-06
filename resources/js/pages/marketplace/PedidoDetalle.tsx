@@ -28,14 +28,7 @@ import {
     CardFooter,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import OrderItems from '@/components/marketplace/order-items';
 import echo from '@/echo';
 import { useCountry } from '@/hooks/use-country';
 import AppLayout from '@/layouts/app-layout';
@@ -357,7 +350,7 @@ export default function PedidoDetalle({
         >
             <Head title={`Pedido #${pedido.numero_pedido}`} />
 
-            <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 w-full min-w-0">
+            <div className="@container mx-auto w-full max-w-6xl min-w-0 px-3 py-5 sm:px-6 lg:px-8">
                 {/* Header */}
                 <div className="mb-8 flex flex-col justify-between border-b pb-4 md:flex-row md:items-center">
                     <div className="mb-4 flex min-w-0 items-center gap-3 md:mb-0">
@@ -371,11 +364,16 @@ export default function PedidoDetalle({
                                 <ArrowLeft className="h-4 w-4" />
                             </Link>
                         </Button>
-                        <div>
-                            <h1 className="flex items-center space-x-3 text-2xl font-bold text-gray-900">
-                                <span>Pedido #{pedido.numero_pedido}</span>
+                        <div className="min-w-0 flex-1">
+                            <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold text-gray-900 sm:text-2xl">
+                                <span
+                                    className="min-w-0 [overflow-wrap:anywhere]"
+                                    title={`Pedido #${pedido.numero_pedido}`}
+                                >
+                                    Pedido #{pedido.numero_pedido}
+                                </span>
                             </h1>
-                            <div className="mt-1 flex items-center gap-3 text-sm text-gray-500">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500">
                                 <span className="flex items-center">
                                     <Clock className="mr-1 h-3.5 w-3.5" />{' '}
                                     {new Date(pedido.created_at).toLocaleString(
@@ -406,9 +404,9 @@ export default function PedidoDetalle({
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-8 @min-[64rem]:grid-cols-3">
                     {/* Productos */}
-                    <div className="space-y-6 lg:col-span-2">
+                    <div className="min-w-0 space-y-6 @min-[64rem]:col-span-2">
                         <Card className="overflow-hidden border-emerald-100 shadow-sm">
                             <CardHeader className="border-b border-emerald-50/50 bg-white pb-4">
                                 <CardTitle className="flex items-center text-lg text-emerald-900">
@@ -417,64 +415,22 @@ export default function PedidoDetalle({
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="p-0">
-                                <Table>
-                                    <TableHeader className="bg-slate-50">
-                                        <TableRow>
-                                            <TableHead className="font-semibold text-slate-700">
-                                                Producto
-                                            </TableHead>
-                                            <TableHead className="text-right font-semibold text-slate-700">
-                                                Precio
-                                            </TableHead>
-                                            <TableHead className="text-center font-semibold text-slate-700">
-                                                Cant.
-                                            </TableHead>
-                                            <TableHead className="text-right font-semibold text-slate-700">
-                                                Subtotal
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {pedido.items.map((item) => (
-                                            <TableRow
-                                                key={item.id}
-                                                className="hover:bg-slate-50/50"
-                                            >
-                                                <TableCell className="font-medium text-gray-900">
-                                                    {item.nombre_producto}
-                                                </TableCell>
-                                                <TableCell className="text-right text-gray-600">
-                                                    {formatCurrency(
-                                                        item.precio_unitario,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="text-center text-gray-600">
-                                                    {item.cantidad}
-                                                </TableCell>
-                                                <TableCell className="text-right font-medium text-gray-900">
-                                                    {formatCurrency(
-                                                        item.subtotal,
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
+                                <OrderItems items={pedido.items} />
 
-                                <div className="flex flex-col items-end space-y-3 border-t bg-slate-50 p-6">
-                                    <div className="flex w-64 justify-between text-sm text-gray-600">
+                                <div className="flex w-full flex-col items-end space-y-3 border-t bg-slate-50 p-4 sm:p-6">
+                                    <div className="flex w-full max-w-xs justify-between text-sm text-gray-600 sm:w-64">
                                         <span>Subtotal:</span>
                                         <span className="font-medium">
                                             {formatCurrency(pedido.subtotal)}
                                         </span>
                                     </div>
-                                    <div className="flex w-64 justify-between text-sm text-gray-600">
+                                    <div className="flex w-full max-w-xs justify-between text-sm text-gray-600 sm:w-64">
                                         <span>IVA (19%):</span>
                                         <span className="font-medium">
                                             {formatCurrency(pedido.impuesto)}
                                         </span>
                                     </div>
-                                    <div className="flex w-64 justify-between border-t border-slate-200 pt-3 text-xl font-bold text-gray-900">
+                                    <div className="flex w-full max-w-xs justify-between border-t border-slate-200 pt-3 text-lg font-bold text-gray-900 sm:w-64 sm:text-xl">
                                         <span>Total pagado:</span>
                                         <span className="text-emerald-700">
                                             {formatCurrency(pedido.total)}
@@ -495,7 +451,7 @@ export default function PedidoDetalle({
                     </div>
 
                     {/* Chat */}
-                    <div className="flex h-full max-h-[600px] flex-col lg:col-span-1">
+                    <div className="flex h-full max-h-[600px] flex-col @min-[64rem]:col-span-1">
                         <Card className="flex flex-1 flex-col overflow-hidden border-emerald-200 shadow-md">
                             <CardHeader className="bg-gradient-to-r from-emerald-500 to-emerald-600 pb-4 text-white">
                                 <CardTitle className="flex items-center text-lg">

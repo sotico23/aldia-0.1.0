@@ -104,12 +104,15 @@ function renderPedidos(
                 return (
                     <div
                         key={pedido.id}
-                        className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+                        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-slate-900"
                     >
-                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex min-w-0 flex-col gap-3 @min-[34rem]:flex-row @min-[34rem]:items-center @min-[34rem]:justify-between">
                             <div>
-                                <div className="flex items-center gap-3">
-                                    <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <h3
+                                        className="min-w-0 text-base font-semibold [overflow-wrap:anywhere] text-slate-900 sm:text-lg dark:text-white"
+                                        title={pedido.numero_pedido}
+                                    >
                                         {pedido.numero_pedido}
                                     </h3>
                                     <span
@@ -135,8 +138,8 @@ function renderPedidos(
                                     })}
                                 </p>
                             </div>
-                            <div className="text-right">
-                                <p className="text-2xl font-bold text-primary">
+                            <div className="sm:text-right">
+                                <p className="text-xl font-bold text-primary sm:text-2xl">
                                     ${Number(pedido.total).toFixed(2)}
                                 </p>
                                 <p className="text-sm text-slate-500">
@@ -145,7 +148,7 @@ function renderPedidos(
                             </div>
                         </div>
 
-                        <div className="mt-4 flex items-center gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+                        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
                             <a
                                 href={`/tienda/${pedido.public_profile?.slug}`}
                                 className="text-sm text-slate-600 hover:text-primary dark:text-slate-400"
@@ -198,15 +201,15 @@ export default function MisPedidos({ compras, ventas }: Props) {
             >
                 <Head title="Mis Pedidos" />
 
-                <div className="mx-auto max-w-4xl py-8 w-full min-w-0">
-                    <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                <div className="mx-auto w-full max-w-4xl min-w-0 px-4 py-8 sm:px-6">
+                    <h1 className="text-xl font-bold text-slate-900 sm:text-2xl dark:text-white">
                         Mis Pedidos
                     </h1>
                     <p className="mt-1 text-slate-600 dark:text-slate-400">
                         Aquí puedes ver el estado de todos tus pedidos
                     </p>
 
-                    <div className="mt-8 rounded-2xl bg-white p-12 text-center shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+                    <div className="mt-8 rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200 sm:p-12 dark:bg-slate-900 dark:ring-slate-800">
                         <Package className="mx-auto h-16 w-16 text-slate-300" />
                         <h2 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">
                             No tienes pedidos aún
@@ -235,7 +238,7 @@ export default function MisPedidos({ compras, ventas }: Props) {
         >
             <Head title="Mis Pedidos" />
 
-            <div className="mx-auto max-w-4xl py-8 w-full min-w-0">
+            <div className="@container mx-auto w-full max-w-4xl min-w-0 px-3 py-5 sm:px-4">
                 <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
                     Mis Pedidos
                 </h1>

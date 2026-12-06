@@ -167,7 +167,7 @@ export default function Index({ pedidos, filtros }: Props) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Pedidos Recibidos" />
-            <div className="flex h-full flex-col p-8">
+            <div className="@container flex min-w-0 flex-col p-3 sm:p-6">
                 <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h1 className="inline-block border-b-2 border-emerald-500 pb-2 text-2xl font-bold tracking-tight text-gray-900">
@@ -323,11 +323,11 @@ export default function Index({ pedidos, filtros }: Props) {
                 </div>
 
                 <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
-                    <div className="flex items-center justify-between border-b px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-3 sm:px-4">
                         <h3 className="text-lg font-semibold text-gray-900">
                             {pedidos.total} pedido(s)
                         </h3>
-                        <div className="flex items-center gap-1 rounded-lg bg-gray-100 p-1">
+                        <div className="hidden items-center gap-1 rounded-lg bg-gray-100 p-1 @min-[49rem]:flex">
                             <Button
                                 variant={
                                     viewMode === 'table' ? 'default' : 'ghost'
@@ -365,329 +365,320 @@ export default function Index({ pedidos, filtros }: Props) {
                         </div>
                     ) : (
                         <>
-                            {viewMode === 'table' ? (
-                                <>
-                                    <Table>
-                                        <TableHeader className="bg-gray-50/50">
-                                            <TableRow>
-                                                <TableHead className="font-semibold text-gray-700">
-                                                    Pedido
-                                                </TableHead>
-                                                <TableHead className="font-semibold text-gray-700">
-                                                    Fecha
-                                                </TableHead>
-                                                <TableHead className="font-semibold text-gray-700">
-                                                    Cliente
-                                                </TableHead>
-                                                <TableHead className="text-right font-semibold text-gray-700">
-                                                    Total
-                                                </TableHead>
-                                                <TableHead className="font-semibold text-gray-700">
-                                                    Estado
-                                                </TableHead>
-                                                <TableHead className="text-right font-medium font-semibold text-gray-700">
-                                                    Acciones
-                                                </TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {pedidos.data.map((pedido) => (
-                                                <TableRow
-                                                    key={pedido.id}
-                                                    className="transition-colors hover:bg-gray-50"
-                                                >
-                                                    <TableCell className="font-medium">
-                                                        <div className="flex items-center space-x-2">
-                                                            <ShoppingBag className="h-4 w-4 text-emerald-500" />
-                                                            <span className="max-w-[120px] truncate font-semibold text-emerald-700">
-                                                                #
-                                                                {
-                                                                    pedido.numero_pedido
-                                                                }
-                                                            </span>
-                                                        </div>
-                                                        <div className="mt-1 ml-6 text-xs text-gray-500">
-                                                            {
-                                                                pedido.items
-                                                                    .length
-                                                            }{' '}
-                                                            producto(s)
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <div className="flex items-center space-x-2 text-sm text-gray-600">
-                                                            <Calendar className="h-4 w-4" />
-                                                            <span>
-                                                                {formatDate(
-                                                                    pedido.created_at,
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <div className="flex items-center space-x-2 text-sm text-gray-700">
-                                                            <User className="h-4 w-4" />
-                                                            <span>
-                                                                {pedido.cliente
-                                                                    ?.name ||
-                                                                    pedido.nombre_cliente}
-                                                            </span>
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell className="text-right font-medium text-gray-900">
-                                                        <div className="flex items-center justify-end space-x-1">
-                                                            <DollarSign className="h-4 w-4 text-green-600" />
-                                                            <span>
-                                                                {formatCurrency(
-                                                                    pedido.total,
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <Badge
-                                                            variant="outline"
-                                                            className={`shrink-0 border-0 capitalize ${getEstadoColor(pedido.estado)}`}
-                                                        >
-                                                            {pedido.estado}
-                                                        </Badge>
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        <div className="flex items-center justify-end gap-2">
-                                                            {pedido.conversacion && (
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    asChild
-                                                                    className="hover:bg-green-50 hover:text-green-600"
-                                                                >
-                                                                    <Link
-                                                                        href={`/conversaciones-pedidos/${pedido.conversacion.id}/chat`}
-                                                                    >
-                                                                        <MessageCircle className="h-4 w-4" />
-                                                                    </Link>
-                                                                </Button>
-                                                            )}
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                asChild
-                                                                className="hover:bg-emerald-50 hover:text-emerald-600"
-                                                            >
-                                                                <Link
-                                                                    href={`/pedidos-recibidos/${pedido.id}`}
-                                                                >
-                                                                    <Eye className="h-4 w-4" />
-                                                                </Link>
-                                                            </Button>
-                                                        </div>
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-
-                                    {/* Paginación */}
-                                    {pedidos.last_page > 1 && (
-                                        <div className="flex items-center justify-between border-t px-4 py-3">
-                                            <div className="text-sm text-gray-500">
-                                                Mostrando {pedidos.from} a{' '}
-                                                {pedidos.to} de {pedidos.total}{' '}
-                                                pedidos
-                                            </div>
-                                            <div className="flex gap-1">
-                                                {pedidos.links.map(
-                                                    (link, index) => {
-                                                        if (
-                                                            link.label === '...'
-                                                        )
-                                                            return null;
-                                                        if (!link.url) {
-                                                            return (
-                                                                <span
-                                                                    key={index}
-                                                                    className="px-3 py-1 text-gray-400"
-                                                                >
-                                                                    ...
-                                                                </span>
-                                                            );
-                                                        }
-                                                        return (
-                                                            <Button
-                                                                key={index}
-                                                                variant={
-                                                                    link.active
-                                                                        ? 'default'
-                                                                        : 'ghost'
-                                                                }
-                                                                size="sm"
-                                                                className={
-                                                                    link.active
-                                                                        ? 'bg-emerald-600'
-                                                                        : ''
-                                                                }
-                                                                asChild
-                                                            >
-                                                                <Link
-                                                                    href={
-                                                                        link.url
-                                                                    }
-                                                                >
-                                                                    {link.label}
-                                                                </Link>
-                                                            </Button>
-                                                        );
-                                                    },
-                                                )}
-                                            </div>
-                                        </div>
-                                    )}
-                                </>
-                            ) : (
-                                <>
-                                    <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                            <div
+                                className={
+                                    viewMode === 'table'
+                                        ? 'hidden @min-[49rem]:block'
+                                        : 'hidden'
+                                }
+                            >
+                                <Table>
+                                    <TableHeader className="bg-gray-50/50">
+                                        <TableRow>
+                                            <TableHead className="font-semibold text-gray-700">
+                                                Pedido
+                                            </TableHead>
+                                            <TableHead className="font-semibold text-gray-700">
+                                                Fecha
+                                            </TableHead>
+                                            <TableHead className="font-semibold text-gray-700">
+                                                Cliente
+                                            </TableHead>
+                                            <TableHead className="text-right font-semibold text-gray-700">
+                                                Total
+                                            </TableHead>
+                                            <TableHead className="font-semibold text-gray-700">
+                                                Estado
+                                            </TableHead>
+                                            <TableHead className="text-right font-medium font-semibold text-gray-700">
+                                                Acciones
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
                                         {pedidos.data.map((pedido) => (
-                                            <div
+                                            <TableRow
                                                 key={pedido.id}
-                                                className="rounded-lg border bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+                                                className="transition-colors hover:bg-gray-50"
                                             >
-                                                <div className="mb-2 flex items-center justify-between">
+                                                <TableCell className="font-medium">
                                                     <div className="flex items-center space-x-2">
-                                                        <ShoppingBag className="h-5 w-5 text-emerald-500" />
-                                                        <span className="font-semibold text-emerald-700">
+                                                        <ShoppingBag className="h-4 w-4 text-emerald-500" />
+                                                        <span className="max-w-[120px] truncate font-semibold text-emerald-700">
                                                             #
                                                             {
                                                                 pedido.numero_pedido
                                                             }
                                                         </span>
                                                     </div>
-                                                    <Badge
-                                                        variant="outline"
-                                                        className={`shrink-0 border-0 capitalize ${getEstadoColor(pedido.estado)}`}
-                                                    >
-                                                        {pedido.estado}
-                                                    </Badge>
-                                                </div>
-                                                <div className="mt-2 space-y-1.5 text-sm text-gray-600">
-                                                    <div className="flex items-center space-x-2">
-                                                        <User className="h-3.5 w-3.5" />
-                                                        <span>
-                                                            {pedido.cliente
-                                                                ?.name ||
-                                                                pedido.nombre_cliente}
-                                                        </span>
+                                                    <div className="mt-1 ml-6 text-xs text-gray-500">
+                                                        {pedido.items.length}{' '}
+                                                        producto(s)
                                                     </div>
-                                                    <div className="flex items-center space-x-2">
-                                                        <Calendar className="h-3.5 w-3.5" />
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center space-x-2 text-sm text-gray-600">
+                                                        <Calendar className="h-4 w-4" />
                                                         <span>
                                                             {formatDate(
                                                                 pedido.created_at,
                                                             )}
                                                         </span>
                                                     </div>
-                                                    <div className="flex items-center justify-between pt-1">
-                                                        <span className="text-xs text-gray-500">
-                                                            {
-                                                                pedido.items
-                                                                    .length
-                                                            }{' '}
-                                                            producto(s)
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center space-x-2 text-sm text-gray-700">
+                                                        <User className="h-4 w-4" />
+                                                        <span>
+                                                            {pedido.cliente
+                                                                ?.name ||
+                                                                pedido.nombre_cliente}
                                                         </span>
-                                                        <span className="font-semibold text-green-600">
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="text-right font-medium text-gray-900">
+                                                    <div className="flex items-center justify-end space-x-1">
+                                                        <DollarSign className="h-4 w-4 text-green-600" />
+                                                        <span>
                                                             {formatCurrency(
                                                                 pedido.total,
                                                             )}
                                                         </span>
                                                     </div>
-                                                </div>
-                                                <div className="mt-3 flex justify-end gap-2 border-t pt-2">
-                                                    {pedido.conversacion && (
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge
+                                                        variant="outline"
+                                                        className={`shrink-0 border-0 capitalize ${getEstadoColor(pedido.estado)}`}
+                                                    >
+                                                        {pedido.estado}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    <div className="flex items-center justify-end gap-2">
+                                                        {pedido.conversacion && (
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                asChild
+                                                                className="hover:bg-green-50 hover:text-green-600"
+                                                            >
+                                                                <Link
+                                                                    href={`/conversaciones-pedidos/${pedido.conversacion.id}/chat`}
+                                                                >
+                                                                    <MessageCircle className="h-4 w-4" />
+                                                                </Link>
+                                                            </Button>
+                                                        )}
                                                         <Button
                                                             variant="ghost"
                                                             size="sm"
                                                             asChild
-                                                            className="h-8 w-8 p-0 hover:bg-green-50 hover:text-green-600"
+                                                            className="hover:bg-emerald-50 hover:text-emerald-600"
                                                         >
                                                             <Link
-                                                                href={`/conversaciones-pedidos/${pedido.conversacion.id}/chat`}
+                                                                href={`/pedidos-recibidos/${pedido.id}`}
                                                             >
-                                                                <MessageCircle className="h-4 w-4" />
+                                                                <Eye className="h-4 w-4" />
                                                             </Link>
                                                         </Button>
-                                                    )}
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+
+                                {/* Paginación */}
+                                {pedidos.last_page > 1 && (
+                                    <div className="flex flex-col gap-3 border-t px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div className="text-sm text-gray-500">
+                                            Mostrando {pedidos.from} a{' '}
+                                            {pedidos.to} de {pedidos.total}{' '}
+                                            pedidos
+                                        </div>
+                                        <div className="flex gap-1">
+                                            {pedidos.links.map(
+                                                (link, index) => {
+                                                    if (link.label === '...')
+                                                        return null;
+                                                    if (!link.url) {
+                                                        return (
+                                                            <span
+                                                                key={index}
+                                                                className="px-3 py-1 text-gray-400"
+                                                            >
+                                                                ...
+                                                            </span>
+                                                        );
+                                                    }
+                                                    return (
+                                                        <Button
+                                                            key={index}
+                                                            variant={
+                                                                link.active
+                                                                    ? 'default'
+                                                                    : 'ghost'
+                                                            }
+                                                            size="sm"
+                                                            className={
+                                                                link.active
+                                                                    ? 'bg-emerald-600'
+                                                                    : ''
+                                                            }
+                                                            asChild
+                                                        >
+                                                            <Link
+                                                                href={link.url}
+                                                            >
+                                                                {link.label}
+                                                            </Link>
+                                                        </Button>
+                                                    );
+                                                },
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                            <div
+                                className={
+                                    viewMode === 'table'
+                                        ? '@min-[49rem]:hidden'
+                                        : undefined
+                                }
+                            >
+                                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3 p-3 sm:p-4">
+                                    {pedidos.data.map((pedido) => (
+                                        <div
+                                            key={pedido.id}
+                                            className="rounded-lg border bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+                                        >
+                                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 [overflow-wrap:anywhere]">
+                                                <div className="flex items-center space-x-2">
+                                                    <ShoppingBag className="h-5 w-5 text-emerald-500" />
+                                                    <span className="font-semibold text-emerald-700">
+                                                        #{pedido.numero_pedido}
+                                                    </span>
+                                                </div>
+                                                <Badge
+                                                    variant="outline"
+                                                    className={`shrink-0 border-0 capitalize ${getEstadoColor(pedido.estado)}`}
+                                                >
+                                                    {pedido.estado}
+                                                </Badge>
+                                            </div>
+                                            <div className="mt-2 space-y-1.5 text-sm text-gray-600">
+                                                <div className="flex items-center space-x-2">
+                                                    <User className="h-3.5 w-3.5" />
+                                                    <span>
+                                                        {pedido.cliente?.name ||
+                                                            pedido.nombre_cliente}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center space-x-2">
+                                                    <Calendar className="h-3.5 w-3.5" />
+                                                    <span>
+                                                        {formatDate(
+                                                            pedido.created_at,
+                                                        )}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center justify-between pt-1">
+                                                    <span className="text-xs text-gray-500">
+                                                        {pedido.items.length}{' '}
+                                                        producto(s)
+                                                    </span>
+                                                    <span className="font-semibold text-green-600">
+                                                        {formatCurrency(
+                                                            pedido.total,
+                                                        )}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="mt-3 flex justify-end gap-2 border-t pt-2">
+                                                {pedido.conversacion && (
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
                                                         asChild
-                                                        className="h-8 w-8 p-0 hover:bg-emerald-50 hover:text-emerald-600"
+                                                        className="h-8 w-8 p-0 hover:bg-green-50 hover:text-green-600"
                                                     >
                                                         <Link
-                                                            href={`/pedidos-recibidos/${pedido.id}`}
+                                                            href={`/conversaciones-pedidos/${pedido.conversacion.id}/chat`}
                                                         >
-                                                            <Eye className="h-4 w-4" />
+                                                            <MessageCircle className="h-4 w-4" />
                                                         </Link>
                                                     </Button>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    {pedidos.last_page > 1 && (
-                                        <div className="flex items-center justify-between border-t px-4 py-3">
-                                            <div className="text-sm text-gray-500">
-                                                Mostrando {pedidos.from} a{' '}
-                                                {pedidos.to} de {pedidos.total}{' '}
-                                                pedidos
-                                            </div>
-                                            <div className="flex gap-1">
-                                                {pedidos.links.map(
-                                                    (link, index) => {
-                                                        if (
-                                                            link.label === '...'
-                                                        )
-                                                            return null;
-                                                        if (!link.url) {
-                                                            return (
-                                                                <span
-                                                                    key={index}
-                                                                    className="px-3 py-1 text-gray-400"
-                                                                >
-                                                                    ...
-                                                                </span>
-                                                            );
-                                                        }
-                                                        return (
-                                                            <Button
-                                                                key={index}
-                                                                variant={
-                                                                    link.active
-                                                                        ? 'default'
-                                                                        : 'ghost'
-                                                                }
-                                                                size="sm"
-                                                                className={
-                                                                    link.active
-                                                                        ? 'bg-emerald-600'
-                                                                        : ''
-                                                                }
-                                                                asChild
-                                                            >
-                                                                <Link
-                                                                    href={
-                                                                        link.url
-                                                                    }
-                                                                >
-                                                                    {link.label}
-                                                                </Link>
-                                                            </Button>
-                                                        );
-                                                    },
                                                 )}
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    asChild
+                                                    className="h-8 w-8 p-0 hover:bg-emerald-50 hover:text-emerald-600"
+                                                >
+                                                    <Link
+                                                        href={`/pedidos-recibidos/${pedido.id}`}
+                                                    >
+                                                        <Eye className="h-4 w-4" />
+                                                    </Link>
+                                                </Button>
                                             </div>
                                         </div>
-                                    )}
-                                </>
-                            )}
+                                    ))}
+                                </div>
+
+                                {pedidos.last_page > 1 && (
+                                    <div className="flex flex-col gap-3 border-t px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div className="text-sm text-gray-500">
+                                            Mostrando {pedidos.from} a{' '}
+                                            {pedidos.to} de {pedidos.total}{' '}
+                                            pedidos
+                                        </div>
+                                        <div className="flex gap-1">
+                                            {pedidos.links.map(
+                                                (link, index) => {
+                                                    if (link.label === '...')
+                                                        return null;
+                                                    if (!link.url) {
+                                                        return (
+                                                            <span
+                                                                key={index}
+                                                                className="px-3 py-1 text-gray-400"
+                                                            >
+                                                                ...
+                                                            </span>
+                                                        );
+                                                    }
+                                                    return (
+                                                        <Button
+                                                            key={index}
+                                                            variant={
+                                                                link.active
+                                                                    ? 'default'
+                                                                    : 'ghost'
+                                                            }
+                                                            size="sm"
+                                                            className={
+                                                                link.active
+                                                                    ? 'bg-emerald-600'
+                                                                    : ''
+                                                            }
+                                                            asChild
+                                                        >
+                                                            <Link
+                                                                href={link.url}
+                                                            >
+                                                                {link.label}
+                                                            </Link>
+                                                        </Button>
+                                                    );
+                                                },
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         </>
                     )}
                 </div>

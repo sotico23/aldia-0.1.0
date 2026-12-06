@@ -243,10 +243,10 @@ class CommunicationController extends Controller
     {
         $request->validate([
             'contenido' => 'nullable|string|max:5000',
-            'archivo' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,txt|max:10240',
+            'archivo' => MensajeConversacion::ATTACHMENT_RULE,
         ]);
 
-        if (! $request->contenido && ! $request->hasFile('archivo')) {
+        if (trim((string) $request->contenido) === '' && ! $request->hasFile('archivo')) {
             abort(422, 'Debe enviar un mensaje o un archivo');
         }
 
@@ -261,8 +261,12 @@ class CommunicationController extends Controller
             : $conversacion->comprador_id;
 
         $filePath = null;
+        $fileName = null;
         if ($request->hasFile('archivo')) {
-            $filePath = $request->file('archivo')->store('chat/conversacion_'.$conversacionId, 'public');
+            $file = $request->file('archivo');
+            $filePath = $file->store('chat/conversacion_'.$conversacionId, 'public');
+            abort_unless($filePath, 503, 'No se pudo guardar el adjunto.');
+            $fileName = MensajeConversacion::originalAttachmentName($file->getClientOriginalName());
         }
 
         $mensaje = MensajeConversacion::create([
@@ -271,6 +275,7 @@ class CommunicationController extends Controller
             'receiver_id' => $receiverId,
             'contenido' => $request->contenido ?? '',
             'file_path' => $filePath,
+            'file_name' => $fileName,
         ]);
 
         $mensaje->load('sender:id,name,profile_photo_path');
@@ -476,7 +481,7 @@ class CommunicationController extends Controller
                 ] : null,
                 'content' => $message->contenido,
                 'file_url' => $message->file_path ? asset('storage/'.$message->file_path) : null,
-                'file_name' => $message->file_path ? basename($message->file_path) : null,
+                'file_name' => $message->attachmentName(),
                 'is_image' => $message->file_path ? in_array(pathinfo($message->file_path, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp']) : null,
                 'created_at' => $message->created_at,
             ],

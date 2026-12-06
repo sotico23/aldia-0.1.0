@@ -12,6 +12,7 @@ use App\Models\MensajeConversacion;
 use App\Models\User;
 use App\Notifications\NuevoMensajeChatPedidoNotification;
 use App\Scopes\OwnerScope;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -87,7 +88,7 @@ class ConversacionPedidoController extends Controller
                 ];
                 if ($msg->file_path) {
                     $data['file_url'] = asset('storage/'.$msg->file_path);
-                    $data['file_name'] = basename($msg->file_path);
+                    $data['file_name'] = $msg->attachmentName();
                     $data['is_image'] = in_array(pathinfo($msg->file_path, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp']);
                 }
 
@@ -106,25 +107,27 @@ class ConversacionPedidoController extends Controller
         $mensajes = $conversacion->mensajes()
             ->with('sender:id,name,profile_photo_path')
             ->orderBy('created_at')->orderBy('id')
-            ->get()
-            ->map(function ($msg) {
-                if ($msg->file_path) {
-                    $msg->file_url = asset('storage/'.$msg->file_path);
-                    $msg->file_name = basename($msg->file_path);
-                    $msg->is_image = in_array(pathinfo($msg->file_path, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp']);
-                }
-
-                return $msg;
-            });
+            ->get();
 
         $pendientes = $mensajes->filter(fn (MensajeConversacion $mensaje): bool => (int) $mensaje->receiver_id === Auth::id() && ! $mensaje->leido);
         if ($pendientes->isNotEmpty()) {
-            DB::transaction(fn () => $pendientes->each(fn (MensajeConversacion $mensaje) => $mensaje->update(['leido' => true])));
-
-            broadcast(new MensajesLeidos($conversacion->id, Auth::id()))->toOthers();
+            try {
+                DB::transaction(fn () => $pendientes->each(fn (MensajeConversacion $mensaje) => (clone $mensaje)->update(['leido' => true])));
+                $pendientes->each(fn (MensajeConversacion $mensaje) => $mensaje->leido = true);
+                rescue(function () use ($conversacion): void {
+                    broadcast(new MensajesLeidos($conversacion->id, Auth::id()))->toOthers();
+                });
+            } catch (QueryException $exception) {
+                report($exception);
+            }
         }
 
-        return response()->json(['mensajes' => $mensajes]);
+        return response()->json(['mensajes' => $mensajes->map(fn (MensajeConversacion $mensaje): array => [
+            ...$mensaje->toArray(),
+            'file_url' => $mensaje->file_path ? asset('storage/'.$mensaje->file_path) : null,
+            'file_name' => $mensaje->attachmentName(),
+            'is_image' => $mensaje->file_path && in_array(pathinfo($mensaje->file_path, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp'], true),
+        ])]);
     }
 
     public function enviarMensaje(Request $request, Conversacion $conversacion): JsonResponse
@@ -136,10 +139,10 @@ class ConversacionPedidoController extends Controller
 
         $request->validate([
             'contenido' => 'nullable|string|max:5000',
-            'archivo' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,txt|max:10240',
+            'archivo' => MensajeConversacion::ATTACHMENT_RULE,
         ]);
 
-        if (! $request->contenido && ! $request->hasFile('archivo')) {
+        if (trim((string) $request->contenido) === '' && ! $request->hasFile('archivo')) {
             return response()->json(['error' => 'Debe enviar un mensaje o un archivo'], 422);
         }
 
@@ -147,8 +150,12 @@ class ConversacionPedidoController extends Controller
         $receiverId = $senderId === $conversacion->comprador_id ? $conversacion->vendedor_id : $conversacion->comprador_id;
 
         $filePath = null;
+        $fileName = null;
         if ($request->hasFile('archivo')) {
-            $filePath = $request->file('archivo')->store('chat/conversacion_'.$conversacion->id, 'public');
+            $file = $request->file('archivo');
+            $filePath = $file->store('chat/conversacion_'.$conversacion->id, 'public');
+            abort_unless($filePath, 503, 'No se pudo guardar el adjunto.');
+            $fileName = MensajeConversacion::originalAttachmentName($file->getClientOriginalName());
         }
 
         $mensaje = DB::transaction(fn () => MensajeConversacion::create([
@@ -158,6 +165,7 @@ class ConversacionPedidoController extends Controller
             'receiver_id' => $receiverId,
             'contenido' => $request->contenido ?? '',
             'file_path' => $filePath,
+            'file_name' => $fileName,
         ]));
 
         $mensaje->load('sender:id,name,profile_photo_path');
@@ -175,7 +183,7 @@ class ConversacionPedidoController extends Controller
 
         if ($mensaje->file_path) {
             $mensaje->file_url = asset('storage/'.$mensaje->file_path);
-            $mensaje->file_name = basename($mensaje->file_path);
+            $mensaje->file_name = $mensaje->attachmentName();
             $mensaje->is_image = in_array(pathinfo($mensaje->file_path, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp']);
         }
 

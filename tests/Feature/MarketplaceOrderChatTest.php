@@ -4,11 +4,15 @@ use App\Events\CommunicationMessageSent;
 use App\Events\MensajeEnviado;
 use App\Events\MensajesLeidos;
 use App\Models\CommunicationMessage;
+use App\Models\MensajeConversacion;
 use App\Models\Pedido;
 use App\Models\PublicProfile;
 use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 
@@ -70,4 +74,60 @@ test('a nonparticipant cannot open or write to an order chat', function () {
     $this->getJson(route('api.marketplace.order-messages.index', $this->order))->assertNotFound();
     $this->postJson(route('api.marketplace.order-messages.store', $this->order), ['contenido' => 'Mensaje'])->assertNotFound();
     $this->assertDatabaseCount('conversaciones', 0);
+});
+
+test('order attachments can be sent without text and read in the sellers web chat', function (string $filename, string $mime, bool $image) {
+    Storage::fake('public');
+    Sanctum::actingAs($this->buyer);
+
+    $response = $this->post(route('api.marketplace.order-messages.store', $this->order), [
+        'archivo' => UploadedFile::fake()->create($filename, 12, $mime),
+    ], ['Accept' => 'application/json'])
+        ->assertCreated()
+        ->assertJsonPath('mensaje.file_name', $filename)
+        ->assertJsonPath('mensaje.is_image', $image);
+
+    Storage::disk('public')->assertExists($response->json('mensaje.file_path'));
+    $conversation = $this->order->conversacion()->sole();
+
+    $this->actingAs($this->seller, 'web')->getJson(route('conversaciones-pedidos.mensajes', $conversation))
+        ->assertOk()
+        ->assertJsonPath('mensajes.0.file_name', $filename)
+        ->assertJsonPath('mensajes.0.file_url', $response->json('mensaje.file_url'))
+        ->assertJsonPath('mensajes.0.leido', true);
+})->with([
+    ['Factura PDF.pdf', 'application/pdf', false],
+    ['Detalle Word.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', false],
+    ['Foto cámara.jpg', 'image/jpeg', true],
+]);
+
+test('the order chat rejects attachments outside the supported formats', function () {
+    Storage::fake('public');
+    Sanctum::actingAs($this->buyer);
+    $this->post(route('api.marketplace.order-messages.store', $this->order), [
+        'archivo' => UploadedFile::fake()->create('archivo.html', 1, 'text/html'),
+    ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('archivo');
+    $this->assertDatabaseCount('mensajes_conversacion', 0);
+});
+
+test('the mobile chat still returns its history if recording a read receipt fails', function () {
+    $conversation = $this->order->ensureOrderConversation();
+    $conversation->mensajes()->create([
+        'owner_id' => $this->seller->id,
+        'sender_id' => $this->seller->id,
+        'receiver_id' => $this->buyer->id,
+        'contenido' => 'Te envié el documento.',
+        'file_path' => 'chat/factura.pdf',
+    ]);
+
+    Event::listen('eloquent.updating: '.MensajeConversacion::class, function () {
+        throw new QueryException('sqlite', 'update receipt', [], new RuntimeException('Read receipt unavailable'));
+    });
+
+    Sanctum::actingAs($this->buyer);
+    $this->getJson(route('api.marketplace.order-messages.index', $this->order))
+        ->assertOk()
+        ->assertJsonPath('mensajes.0.contenido', 'Te envié el documento.')
+        ->assertJsonPath('mensajes.0.file_name', 'factura.pdf')
+        ->assertJsonPath('mensajes.0.leido', false);
 });

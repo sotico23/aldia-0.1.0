@@ -45,6 +45,7 @@ class MensajeConversacionObserver
             'receiver_id' => $mensaje->receiver_id,
             'content' => $mensaje->contenido ?? '',
             'file_path' => $mensaje->file_path,
+            'file_name' => $mensaje->attachmentName(),
             'read_at' => $mensaje->leido ? now() : null,
         ]);
 

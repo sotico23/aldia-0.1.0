@@ -563,6 +563,45 @@ export async function runResponsiveChecks() {
             })()`);
             check(clipped.length === 0, `${label}: controles recortados ${JSON.stringify(clipped)}`);
         };
+        if (process.argv.includes('--marketplace')) {
+            const routes = ['/tiendas', '/mis-pedidos', '/pedidos/28', '/pedidos-recibidos', '/pedidos-recibidos/28', '/cupones', '/store'];
+            for (const route of routes) {
+                const fixture = backendFixtures.find((page) => page.path === route);
+                await setWidth(320);
+                await navigate(route, fixture?.ready ?? (route === '/store'
+                    ? '!!document.querySelector("h1") && !!window.Alpine'
+                    : '!!document.querySelector("h1")'));
+                for (const width of viewportWidths) {
+                    await setWidth(width);
+                    await assertNoOverflow(`${route} ${width}px`);
+                    await assertControlsUnclipped(`${route} ${width}px`);
+                    if (route === '/store' && width === 320) {
+                        await evaluate("[...document.querySelectorAll('button')].find(button => button.innerText.trim() === 'Carrito').click()");
+                        await waitFor(`(() => {
+                            const button = document.querySelector('button[aria-label="Cerrar carrito"]');
+                            const box = button.getBoundingClientRect();
+                            const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+                            return box.width > 0 && button.contains(hit);
+                        })()`, 'carrito visible en móvil');
+                        await assertNoOverflow('carrito abierto en 320px');
+                        await click('button[aria-label="Cerrar carrito"]');
+                        await waitFor("!document.querySelector('#store-cart').getClientRects().length", 'carrito cerrado');
+                    }
+                    if (fixture?.marketplaceDetail && width <= 400) {
+                        const item = await evaluate(`(() => {
+                            const product = [...document.querySelectorAll('li')].find(e => e.innerText.includes('Producto extra largo'));
+                            const name = product?.querySelector('p');
+                            if (!name || !product.getClientRects().length) return null;
+                            return { nameFits: name.scrollWidth <= name.clientWidth + 1, options: product.querySelectorAll('dt').length };
+                        })()`);
+                        check(item?.nameFits && item.options === 3, `${route} ${width}px: producto completo y tres importes visibles`);
+                    }
+                }
+                check(browser.exceptions.length === 0, `${route}: ${browser.exceptions.join('\n')}`);
+                console.log(`PASS ${route}: ${viewportWidths.join(', ')} px`);
+            }
+            return;
+        }
         for (const route of [
             '/public',
             '/quienes-somos',

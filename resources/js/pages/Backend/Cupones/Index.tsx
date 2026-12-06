@@ -452,7 +452,7 @@ export default function CuponesIndex({
                 </div>
             )}
 
-            <div className="space-y-4 p-4">
+            <div className="@container min-w-0 space-y-4 p-3 sm:p-4">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h1 className="text-2xl font-bold">
@@ -510,7 +510,7 @@ export default function CuponesIndex({
                                         {cupones.total} cupones encontrados
                                     </CardDescription>
                                 </div>
-                                <div className="flex gap-1 rounded-lg border p-0.5">
+                                <div className="hidden gap-1 rounded-lg border p-0.5 @min-[49rem]:flex">
                                     <button
                                         type="button"
                                         onClick={() => setViewMode('table')}
@@ -531,195 +531,48 @@ export default function CuponesIndex({
                             </div>
                         </CardHeader>
                         <CardContent>
-                            {viewMode === 'table' ? (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full min-w-[600px]">
-                                        <thead>
-                                            <tr className="border-b bg-muted/50">
-                                                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                                                    Código
-                                                </th>
-                                                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                                                    Tipo
-                                                </th>
-                                                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                                                    Valor
-                                                </th>
-                                                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                                                    Usos
-                                                </th>
-                                                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                                                    Vigencia
-                                                </th>
-                                                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                                                    Estado
-                                                </th>
-                                                <th className="px-4 py-3 text-right text-sm font-medium text-muted-foreground">
-                                                    Acciones
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {cupones.data.map((c) => (
-                                                <tr
-                                                    key={c.id}
-                                                    className="border-b transition-colors last:border-0 hover:bg-muted/30"
-                                                >
-                                                    <td className="px-4 py-3">
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="font-mono font-semibold">
-                                                                {c.codigo}
-                                                            </span>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    navigator.clipboard.writeText(
-                                                                        c.codigo,
-                                                                    )
-                                                                }
-                                                                className="text-muted-foreground hover:text-foreground"
-                                                                title="Copiar código"
-                                                            >
-                                                                <Copy className="h-3.5 w-3.5" />
-                                                            </button>
-                                                        </div>
-                                                        {c.descripcion && (
-                                                            <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                                                                {c.descripcion}
-                                                            </p>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <div className="flex items-center gap-1.5 text-sm">
-                                                            {tipoIcons[c.tipo]}
-                                                            <span>
-                                                                {
-                                                                    tipoLabels[
-                                                                        c.tipo
-                                                                    ]
-                                                                }
-                                                            </span>
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-4 py-3 text-sm font-medium">
-                                                        {formatValor(c)}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-sm">
-                                                        {c.max_usos > 0 ? (
-                                                            <span>
-                                                                <span className="font-medium">
-                                                                    {
-                                                                        c.usos_actuales
-                                                                    }
-                                                                </span>{' '}
-                                                                / {c.max_usos}
-                                                            </span>
-                                                        ) : (
-                                                            <span className="text-muted-foreground">
-                                                                {
-                                                                    c.usos_actuales
-                                                                }{' '}
-                                                                usos
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-sm text-muted-foreground">
-                                                        {c.fecha_fin
-                                                            ? new Date(
-                                                                  c.fecha_fin,
-                                                              ).toLocaleDateString(
-                                                                  currency.locale,
-                                                              )
-                                                            : 'Sin fecha'}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <Badge
-                                                            variant={
-                                                                c.activa
-                                                                    ? 'default'
-                                                                    : 'secondary'
-                                                            }
-                                                        >
-                                                            {c.activa
-                                                                ? 'Activo'
-                                                                : 'Inactivo'}
-                                                        </Badge>
-                                                    </td>
-                                                    <td className="px-4 py-3 text-right">
-                                                        <div className="flex items-center justify-end gap-2">
-                                                            <Switch
-                                                                checked={
-                                                                    c.activa
-                                                                }
-                                                                onCheckedChange={() =>
-                                                                    handleToggle(
-                                                                        c,
-                                                                    )
-                                                                }
-                                                            />
-                                                            {canEdit && (
-                                                                <button
-                                                                    onClick={() =>
-                                                                        handleEdit(
-                                                                            c,
-                                                                        )
-                                                                    }
-                                                                    className="rounded-md p-1.5 transition-colors hover:bg-muted"
-                                                                    title="Editar"
-                                                                >
-                                                                    <Pencil className="h-4 w-4 text-muted-foreground" />
-                                                                </button>
-                                                            )}
-                                                            {canDelete && (
-                                                                <button
-                                                                    onClick={() =>
-                                                                        handleDelete(
-                                                                            c.id,
-                                                                            c.codigo,
-                                                                        )
-                                                                    }
-                                                                    className="rounded-md p-1.5 transition-colors hover:bg-muted"
-                                                                    title="Eliminar"
-                                                                >
-                                                                    <Trash2 className="h-4 w-4 text-red-500" />
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            ) : (
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                                    {cupones.data.map((c) => (
-                                        <Card
-                                            key={c.id}
-                                            className="overflow-hidden border-muted/80 transition-all hover:shadow-md"
-                                        >
-                                            <CardHeader className="pb-2">
-                                                <div className="flex items-start justify-between">
-                                                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                                                        {tipoIcons[c.tipo] || (
-                                                            <Gift className="h-5 w-5 text-primary" />
-                                                        )}
-                                                    </div>
-                                                    <Badge
-                                                        variant={
-                                                            c.activa
-                                                                ? 'default'
-                                                                : 'secondary'
-                                                        }
-                                                    >
-                                                        {c.activa
-                                                            ? 'Activo'
-                                                            : 'Inactivo'}
-                                                    </Badge>
-                                                </div>
-                                                <div className="mt-2">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="font-mono text-lg font-bold">
+                            <div
+                                className={
+                                    viewMode === 'table'
+                                        ? 'hidden overflow-x-auto @min-[49rem]:block'
+                                        : 'hidden'
+                                }
+                            >
+                                <table className="w-full min-w-[600px]">
+                                    <thead>
+                                        <tr className="border-b bg-muted/50">
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
+                                                Código
+                                            </th>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
+                                                Tipo
+                                            </th>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
+                                                Valor
+                                            </th>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
+                                                Usos
+                                            </th>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
+                                                Vigencia
+                                            </th>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
+                                                Estado
+                                            </th>
+                                            <th className="px-4 py-3 text-right text-sm font-medium text-muted-foreground">
+                                                Acciones
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {cupones.data.map((c) => (
+                                            <tr
+                                                key={c.id}
+                                                className="border-b transition-colors last:border-0 hover:bg-muted/30"
+                                            >
+                                                <td className="px-4 py-3">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-mono font-semibold">
                                                             {c.codigo}
                                                         </span>
                                                         <button
@@ -736,86 +589,69 @@ export default function CuponesIndex({
                                                         </button>
                                                     </div>
                                                     {c.descripcion && (
-                                                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                                                        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                                                             {c.descripcion}
                                                         </p>
                                                     )}
-                                                </div>
-                                            </CardHeader>
-                                            <CardContent className="space-y-2 pb-3 text-sm">
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-muted-foreground">
-                                                        {tipoLabels[c.tipo]}
-                                                    </span>
-                                                    <span className="font-semibold">
-                                                        {formatValor(c)}
-                                                    </span>
-                                                </div>
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-muted-foreground">
-                                                        Usos
-                                                    </span>
-                                                    <span>
-                                                        {c.max_usos > 0 ? (
-                                                            <>
-                                                                {
-                                                                    c.usos_actuales
-                                                                }{' '}
-                                                                / {c.max_usos}
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                {
-                                                                    c.usos_actuales
-                                                                }{' '}
-                                                                usos
-                                                            </>
-                                                        )}
-                                                    </span>
-                                                </div>
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-muted-foreground">
-                                                        Vence
-                                                    </span>
-                                                    <span>
-                                                        {c.fecha_fin
-                                                            ? new Date(
-                                                                  c.fecha_fin,
-                                                              ).toLocaleDateString(
-                                                                  currency.locale,
-                                                              )
-                                                            : 'Sin fecha'}
-                                                    </span>
-                                                </div>
-                                                {c.tipo === 'vale_producto' &&
-                                                    c.productos &&
-                                                    c.productos.length > 0 && (
-                                                        <div className="flex items-center justify-between">
-                                                            <span className="text-muted-foreground">
-                                                                Productos
-                                                            </span>
-                                                            <span className="text-right">
-                                                                {
-                                                                    c.productos
-                                                                        .length
-                                                                }{' '}
-                                                                productos
-                                                            </span>
-                                                        </div>
-                                                    )}
-                                                <div className="flex items-center justify-between border-t pt-2">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-xs text-muted-foreground">
-                                                            Activo
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="flex items-center gap-1.5 text-sm">
+                                                        {tipoIcons[c.tipo]}
+                                                        <span>
+                                                            {tipoLabels[c.tipo]}
                                                         </span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3 text-sm font-medium">
+                                                    {formatValor(c)}
+                                                </td>
+                                                <td className="px-4 py-3 text-sm">
+                                                    {c.max_usos > 0 ? (
+                                                        <span>
+                                                            <span className="font-medium">
+                                                                {
+                                                                    c.usos_actuales
+                                                                }
+                                                            </span>{' '}
+                                                            / {c.max_usos}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-muted-foreground">
+                                                            {c.usos_actuales}{' '}
+                                                            usos
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-3 text-sm text-muted-foreground">
+                                                    {c.fecha_fin
+                                                        ? new Date(
+                                                              c.fecha_fin,
+                                                          ).toLocaleDateString(
+                                                              currency.locale,
+                                                          )
+                                                        : 'Sin fecha'}
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <Badge
+                                                        variant={
+                                                            c.activa
+                                                                ? 'default'
+                                                                : 'secondary'
+                                                        }
+                                                    >
+                                                        {c.activa
+                                                            ? 'Activo'
+                                                            : 'Inactivo'}
+                                                    </Badge>
+                                                </td>
+                                                <td className="px-4 py-3 text-right">
+                                                    <div className="flex items-center justify-end gap-2">
                                                         <Switch
                                                             checked={c.activa}
                                                             onCheckedChange={() =>
                                                                 handleToggle(c)
                                                             }
                                                         />
-                                                    </div>
-                                                    <div className="flex gap-1">
                                                         {canEdit && (
                                                             <button
                                                                 onClick={() =>
@@ -844,12 +680,162 @@ export default function CuponesIndex({
                                                             </button>
                                                         )}
                                                     </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div
+                                className={`grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3 ${viewMode === 'table' ? '@min-[49rem]:hidden' : ''}`}
+                            >
+                                {cupones.data.map((c) => (
+                                    <Card
+                                        key={c.id}
+                                        className="min-w-0 overflow-hidden border-muted/80 [overflow-wrap:anywhere] transition-all hover:shadow-md"
+                                    >
+                                        <CardHeader className="pb-2">
+                                            <div className="flex flex-wrap items-start justify-between gap-2">
+                                                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                                                    {tipoIcons[c.tipo] || (
+                                                        <Gift className="h-5 w-5 text-primary" />
+                                                    )}
                                                 </div>
-                                            </CardContent>
-                                        </Card>
-                                    ))}
-                                </div>
-                            )}
+                                                <Badge
+                                                    variant={
+                                                        c.activa
+                                                            ? 'default'
+                                                            : 'secondary'
+                                                    }
+                                                >
+                                                    {c.activa
+                                                        ? 'Activo'
+                                                        : 'Inactivo'}
+                                                </Badge>
+                                            </div>
+                                            <div className="mt-2">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="font-mono text-lg font-bold">
+                                                        {c.codigo}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            navigator.clipboard.writeText(
+                                                                c.codigo,
+                                                            )
+                                                        }
+                                                        className="text-muted-foreground hover:text-foreground"
+                                                        title="Copiar código"
+                                                    >
+                                                        <Copy className="h-3.5 w-3.5" />
+                                                    </button>
+                                                </div>
+                                                {c.descripcion && (
+                                                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                                                        {c.descripcion}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </CardHeader>
+                                        <CardContent className="space-y-2 pb-3 text-sm">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-muted-foreground">
+                                                    {tipoLabels[c.tipo]}
+                                                </span>
+                                                <span className="font-semibold">
+                                                    {formatValor(c)}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-muted-foreground">
+                                                    Usos
+                                                </span>
+                                                <span>
+                                                    {c.max_usos > 0 ? (
+                                                        <>
+                                                            {c.usos_actuales} /{' '}
+                                                            {c.max_usos}
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            {c.usos_actuales}{' '}
+                                                            usos
+                                                        </>
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-muted-foreground">
+                                                    Vence
+                                                </span>
+                                                <span>
+                                                    {c.fecha_fin
+                                                        ? new Date(
+                                                              c.fecha_fin,
+                                                          ).toLocaleDateString(
+                                                              currency.locale,
+                                                          )
+                                                        : 'Sin fecha'}
+                                                </span>
+                                            </div>
+                                            {c.tipo === 'vale_producto' &&
+                                                c.productos &&
+                                                c.productos.length > 0 && (
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="text-muted-foreground">
+                                                            Productos
+                                                        </span>
+                                                        <span className="text-right">
+                                                            {c.productos.length}{' '}
+                                                            productos
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-xs text-muted-foreground">
+                                                        Activo
+                                                    </span>
+                                                    <Switch
+                                                        checked={c.activa}
+                                                        onCheckedChange={() =>
+                                                            handleToggle(c)
+                                                        }
+                                                    />
+                                                </div>
+                                                <div className="flex gap-1">
+                                                    {canEdit && (
+                                                        <button
+                                                            onClick={() =>
+                                                                handleEdit(c)
+                                                            }
+                                                            className="rounded-md p-1.5 transition-colors hover:bg-muted"
+                                                            title="Editar"
+                                                        >
+                                                            <Pencil className="h-4 w-4 text-muted-foreground" />
+                                                        </button>
+                                                    )}
+                                                    {canDelete && (
+                                                        <button
+                                                            onClick={() =>
+                                                                handleDelete(
+                                                                    c.id,
+                                                                    c.codigo,
+                                                                )
+                                                            }
+                                                            className="rounded-md p-1.5 transition-colors hover:bg-muted"
+                                                            title="Eliminar"
+                                                        >
+                                                            <Trash2 className="h-4 w-4 text-red-500" />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                ))}
+                            </div>
                             {cupones.last_page > 1 && (
                                 <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                                     <p className="text-center text-sm text-muted-foreground sm:text-left">
@@ -879,7 +865,9 @@ export default function CuponesIndex({
                                                     )
                                                 }
                                                 dangerouslySetInnerHTML={{
-                                                    __html: sanitize(link.label),
+                                                    __html: sanitize(
+                                                        link.label,
+                                                    ),
                                                 }}
                                             />
                                         ))}
@@ -892,7 +880,7 @@ export default function CuponesIndex({
             </div>
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent className="max-h-[90vh] w-full max-w-3xl overflow-y-auto p-4 sm:p-6">
+                <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle>
                             {editando ? 'Editar Cupón' : 'Nuevo Cupón'}
@@ -1300,7 +1288,7 @@ export default function CuponesIndex({
                             </div>
 
                             <div className="space-y-2">
-                                <div className="flex items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -1356,7 +1344,9 @@ export default function CuponesIndex({
                                                 <div className="[&_img]:max-w-full [&_table]:w-full [&_table]:border-collapse">
                                                     <div
                                                         dangerouslySetInnerHTML={{
-                                                            __html: sanitize(renderedPreview),
+                                                            __html: sanitize(
+                                                                renderedPreview,
+                                                            ),
                                                         }}
                                                     />
                                                 </div>

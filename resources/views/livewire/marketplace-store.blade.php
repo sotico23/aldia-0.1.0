@@ -50,7 +50,7 @@
             </div>
 
             {{-- Datos del perfil --}}
-            <div class="relative -mt-12 mb-4 flex flex-col items-center gap-4 px-2 pb-4 sm:-mt-16 sm:flex-row sm:items-end sm:px-6">
+            <div class="relative -mt-12 mb-4 flex min-w-0 flex-col items-center gap-3 px-3 pb-4 md:-mt-16 md:flex-row md:items-end md:px-6">
                 <div class="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-4 border-white bg-white shadow-md sm:h-32 sm:w-32">
                     @if ($store->user?->profilePhotoUrl())
                         <img
@@ -66,7 +66,7 @@
                     <span class="absolute right-1 bottom-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-500"></span>
                 </div>
 
-                <div class="w-full min-w-0 flex-1 text-center sm:pb-2 sm:text-left">
+                <div class="w-full min-w-0 flex-1 text-center md:pb-2 md:text-left">
                     <h1 class="flex flex-wrap items-center justify-center gap-2 text-2xl font-bold tracking-tight text-slate-900 sm:justify-start sm:text-3xl">
                         <span class="min-w-0 [overflow-wrap:anywhere]">{{ $store->title }}</span>
 
@@ -119,7 +119,7 @@
                     </div>
                 </div>
 
-                <div class="flex w-full shrink-0 flex-wrap items-center justify-center gap-2 sm:w-auto sm:pb-2">
+                <div class="flex w-full min-w-0 flex-wrap items-center justify-center gap-2 md:w-auto md:pb-2">
                     @foreach ([1 => 'Me gusta', -1 => 'No me gusta'] as $reaccion => $etiqueta)
                         <button
                             type="button"
@@ -156,25 +156,25 @@
         </div>
 
         {{-- Pestañas --}}
-        <div class="mx-auto flex max-w-screen-2xl gap-1 overflow-x-auto border-t border-slate-200 px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto flex max-w-screen-2xl flex-wrap gap-1 border-t border-slate-200 px-2 sm:px-6 lg:px-8">
             <button
                 type="button"
                 wire:click="setTab('productos')"
-                class="shrink-0 rounded-t-lg px-4 py-3 text-sm font-bold transition-colors {{ $tabActivo === 'productos' ? 'border-b-4 border-primary text-primary' : 'text-slate-500 hover:bg-slate-50' }}"
+                class="min-w-0 rounded-t-lg px-2 py-3 text-xs font-bold sm:px-4 sm:text-sm transition-colors {{ $tabActivo === 'productos' ? 'border-b-4 border-primary text-primary' : 'text-slate-500 hover:bg-slate-50' }}"
             >
                 Productos
             </button>
             <button
                 type="button"
                 wire:click="setTab('informacion')"
-                class="shrink-0 rounded-t-lg px-4 py-3 text-sm font-bold transition-colors {{ $tabActivo === 'informacion' ? 'border-b-4 border-primary text-primary' : 'text-slate-500 hover:bg-slate-50' }}"
+                class="min-w-0 rounded-t-lg px-2 py-3 text-xs font-bold sm:px-4 sm:text-sm transition-colors {{ $tabActivo === 'informacion' ? 'border-b-4 border-primary text-primary' : 'text-slate-500 hover:bg-slate-50' }}"
             >
                 Información
             </button>
             <button
                 type="button"
                 wire:click="setTab('opiniones')"
-                class="shrink-0 rounded-t-lg px-4 py-3 text-sm font-bold transition-colors {{ $tabActivo === 'opiniones' ? 'border-b-4 border-primary text-primary' : 'text-slate-500 hover:bg-slate-50' }}"
+                class="min-w-0 rounded-t-lg px-2 py-3 text-xs font-bold sm:px-4 sm:text-sm transition-colors {{ $tabActivo === 'opiniones' ? 'border-b-4 border-primary text-primary' : 'text-slate-500 hover:bg-slate-50' }}"
             >
                 Opiniones
                 @if ($reviews->isNotEmpty())
@@ -390,7 +390,7 @@
 
                         <div class="space-y-3 text-sm">
                             @if ($store->description)
-                                <p class="whitespace-pre-line text-slate-600">{{ $store->description }}</p>
+                                <p class="whitespace-pre-line [overflow-wrap:anywhere] text-slate-600">{{ $store->description }}</p>
                             @endif
 
                             @if ($store->user?->comuna || $store->user?->region)
@@ -599,7 +599,7 @@
                                             <p class="text-sm font-bold text-slate-900">{{ $review->user?->name ?? 'Cliente' }}</p>
                                             <span class="text-[11px] text-slate-400">{{ $review->created_at?->diffForHumans() }}</span>
                                         </div>
-                                        <p class="mt-1 text-sm whitespace-pre-line text-slate-600">{{ $review->comentario }}</p>
+                                        <p class="mt-1 text-sm whitespace-pre-line [overflow-wrap:anywhere] text-slate-600">{{ $review->comentario }}</p>
                                     </div>
                                 @endforeach
                             </div>
@@ -614,7 +614,7 @@
     <button
         type="button"
         x-on:click="carritoAbierto = true"
-        class="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white shadow-lg transition-transform hover:scale-105 sm:right-6 sm:bottom-6"
+        class="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-white shadow-lg transition-transform hover:scale-105 sm:right-6 sm:bottom-6 xl:right-70"
     >
         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"/>

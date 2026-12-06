@@ -6,12 +6,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class MensajeConversacion extends Model
 {
     use HasFactory;
 
     protected $table = 'mensajes_conversacion';
+
+    public const ATTACHMENT_RULE = 'nullable|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv|max:10240';
 
     protected static function booted(): void
     {
@@ -29,6 +32,7 @@ class MensajeConversacion extends Model
         'receiver_id',
         'contenido',
         'file_path',
+        'file_name',
         'leido',
     ];
 
@@ -37,6 +41,18 @@ class MensajeConversacion extends Model
         return [
             'leido' => 'boolean',
         ];
+    }
+
+    public static function originalAttachmentName(string $name): string
+    {
+        $name = basename(str_replace('\\', '/', $name));
+
+        return Str::limit(trim(preg_replace('/[[:cntrl:]]/', '', $name)), 255, '');
+    }
+
+    public function attachmentName(): ?string
+    {
+        return $this->file_path ? ($this->file_name ?: basename($this->file_path)) : null;
     }
 
     public function owner(): BelongsTo

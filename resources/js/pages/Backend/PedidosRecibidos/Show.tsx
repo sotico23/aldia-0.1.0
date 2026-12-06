@@ -50,14 +50,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import OrderItems from '@/components/marketplace/order-items';
 import echo from '@/echo';
 import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -517,8 +510,8 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                 </DialogContent>
             </Dialog>
 
-            <div className="flex h-full flex-col space-y-6 bg-slate-50 p-4 sm:p-6">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="@container flex min-w-0 flex-col gap-5 bg-slate-50 px-3 py-4 sm:p-6">
+                <div className="flex flex-col gap-4 @min-[58rem]:flex-row @min-[58rem]:items-start @min-[58rem]:justify-between">
                     <div className="flex min-w-0 items-center gap-3">
                         <Button
                             variant="outline"
@@ -533,7 +526,7 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                         <div className="min-w-0 flex-1">
                             <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold text-gray-900 sm:text-2xl">
                                 <span
-                                    className="min-w-0 break-words"
+                                    className="min-w-0 [overflow-wrap:anywhere]"
                                     title={`Pedido #${pedido.numero_pedido}`}
                                 >
                                     Pedido #{pedido.numero_pedido}
@@ -553,11 +546,11 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
                         {canUpdateEstado && (
                             <form
                                 onSubmit={handleActualizarEstado}
-                                className="flex flex-wrap items-center gap-2 rounded-md border bg-white p-1 shadow-sm"
+                                className="flex w-full min-w-0 items-center gap-2 rounded-md border bg-white p-1 shadow-sm @min-[40rem]:w-auto"
                             >
                                 <Select
                                     value={estadoForm.data.estado}
@@ -566,7 +559,7 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                                     }
                                     disabled={estadoForm.processing}
                                 >
-                                    <SelectTrigger className="w-full min-w-0 border-none shadow-none focus:ring-0 sm:w-[160px]">
+                                    <SelectTrigger className="min-w-0 flex-1 border-none shadow-none focus:ring-0 @min-[40rem]:min-w-40">
                                         <SelectValue placeholder="Estado..." />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -607,7 +600,7 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                             <Button
                                 onClick={handleGenerarVenta}
                                 disabled={pedido.estado === 'cancelado'}
-                                className="bg-green-600 text-white hover:bg-green-700"
+                                className="w-full bg-green-600 text-white hover:bg-green-700 @min-[40rem]:w-auto"
                             >
                                 <CheckCircle className="mr-2 h-4 w-4" />{' '}
                                 Convertir a Venta
@@ -616,9 +609,9 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 @min-[64rem]:grid-cols-3">
                     {/* Información y Productos */}
-                    <div className="space-y-6 md:col-span-2">
+                    <div className="min-w-0 space-y-6 @min-[64rem]:col-span-2">
                         <Card className="overflow-hidden">
                             <CardHeader className="pb-3">
                                 <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
@@ -627,46 +620,7 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="px-2 sm:px-6">
-                                <div className="overflow-x-auto">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Producto</TableHead>
-                                            <TableHead className="text-right">
-                                                Precio
-                                            </TableHead>
-                                            <TableHead className="text-center">
-                                                Cant.
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                Subtotal
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {pedido.items.map((item) => (
-                                            <TableRow key={item.id}>
-                                                <TableCell className="font-medium text-gray-900">
-                                                    {item.nombre_producto}
-                                                </TableCell>
-                                                <TableCell className="text-right text-gray-600">
-                                                    {formatCurrency(
-                                                        item.precio_unitario,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="text-center text-gray-600">
-                                                    {item.cantidad}
-                                                </TableCell>
-                                                <TableCell className="text-right font-medium text-gray-900">
-                                                    {formatCurrency(
-                                                        item.subtotal,
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                                </div>
+                                <OrderItems items={pedido.items} />
 
                                 <div className="mt-6 flex w-full flex-col items-end space-y-2 border-t pt-4">
                                     <div className="flex w-full max-w-xs justify-between text-sm text-gray-600 sm:w-48">

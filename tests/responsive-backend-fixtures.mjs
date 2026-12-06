@@ -4,6 +4,22 @@ const countryFixtures = [
     { id: 2, code: 'PE', name: 'Perú', currency_code: 'PEN', currency_symbol: 'S/', currency_decimals: 2, locale: 'es-PE', timezone: 'America/Lima', phone_code: '+51', tax_name: 'IGV', tax_rate: '18.00', fiscal_id_label: 'RUC', fiscal_id_pattern: null, date_format: 'DD/MM/YYYY', is_active: true },
 ];
 const dateTime = `${today}T09:00:00`;
+const marketplaceOrder = {
+    id: 28,
+    numero_pedido: 'PED-20261206-6PFZR',
+    estado: 'confirmado',
+    subtotal: 54989,
+    impuesto: 0,
+    total: 54989,
+    user_id: 101,
+    nombre_cliente: 'Comprador con un nombre largo',
+    direccion_cliente: 'Dirección de prueba con un nombre largo',
+    created_at: dateTime,
+    items: [{
+        id: 1, nombre_producto: 'Producto extra largo para comprobar el ancho del nombre',
+        precio_unitario: 54989, subtotal: 54989, cantidad: 1,
+    }],
+};
 const almacen = { id: 1, nombre: 'Almacén principal de pruebas' };
 const cliente = { id: 1, nombre: 'Cliente de prueba', name: 'Cliente de prueba', rut: null, direccion: null, comuna: null, ciudad: null, region: null };
 const producto = {
@@ -204,6 +220,37 @@ export default [
         path: '/sii/configuracion/folios',
         component: 'Backend/Sii/Configuracion/Folios',
         props: { cafs: [{ id: 1, tipo: 33, desde: 1, hasta: 100, disponibles: 75, created_at: dateTime }] },
+    },
+    {
+        path: '/mis-pedidos',
+        component: 'marketplace/MisPedidos',
+        props: { compras: [marketplaceOrder], ventas: [marketplaceOrder] },
+    },
+    {
+        path: '/pedidos/28',
+        component: 'marketplace/PedidoDetalle',
+        props: { pedido: marketplaceOrder },
+        ready: 'document.body.innerText.includes("Productos Comprados")',
+        marketplaceDetail: true,
+    },
+    {
+        path: '/pedidos-recibidos/28',
+        component: 'Backend/PedidosRecibidos/Show',
+        props: { pedido: marketplaceOrder },
+        ready: 'document.body.innerText.includes("Productos Solicitados")',
+        marketplaceDetail: true,
+    },
+    {
+        path: '/cupones',
+        component: 'Backend/Cupones/Index',
+        props: {
+            cupones: paginate([{
+                id: 1, codigo: 'DESCUENTO-CON-NOMBRE-LARGO-2026', tipo: 'porcentaje',
+                valor: 10, activa: true, max_usos: 5, usos_actuales: 0,
+                usos_por_cliente: 1, created_at: dateTime,
+            }]),
+            productos: [], filters: {},
+        },
     },
     {
         path: '/instructor/cursos/1/edit',

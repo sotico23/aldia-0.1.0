@@ -49,19 +49,19 @@ export default function MarketplaceIndex({ profiles }: Props) {
                 <meta name="keywords" content={web_settings?.app_keywords} />
             </Head>
 
-            <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6 lg:px-8">
+            <div className="@container mx-auto w-full max-w-7xl min-w-0 px-3 py-5 sm:px-6 lg:px-8">
                 {/* Header Section */}
-                <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                <div className="mb-6 flex min-w-0 flex-col justify-between gap-3 @min-[42rem]:flex-row @min-[42rem]:items-end">
                     <div>
-                        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
                             Tiendas
                         </h1>
-                        <p className="mt-2 flex items-center gap-2 text-lg text-slate-500 dark:text-slate-400">
+                        <p className="mt-2 flex items-center gap-2 text-base text-slate-500 sm:text-lg dark:text-slate-400">
                             Descubre empresas y tiendas disponibles en nuestra
                             red.
                         </p>
                     </div>
-                    <div className="relative max-w-sm sm:w-80">
+                    <div className="relative w-full min-w-0 @min-[42rem]:w-72 @min-[42rem]:shrink-0">
                         <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                             <Search className="h-5 w-5 text-slate-400" />
                         </div>
@@ -75,7 +75,7 @@ export default function MarketplaceIndex({ profiles }: Props) {
 
                 {/* Profiles Grid */}
                 {profiles.data.length > 0 ? (
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
                         {profiles.data.map((store) => (
                             <Link
                                 key={store.id}
@@ -114,7 +114,7 @@ export default function MarketplaceIndex({ profiles }: Props) {
                                     </div>
 
                                     <div>
-                                        <h3 className="line-clamp-1 text-base font-semibold text-slate-900 dark:text-white">
+                                        <h3 className="text-base font-semibold [overflow-wrap:anywhere] text-slate-900 dark:text-white">
                                             {store.title}
                                         </h3>
                                         <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
