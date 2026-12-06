@@ -38,7 +38,8 @@ class FacturacionSiiService
             }
 
             // 1. Obtener folio disponible
-            $infoFolio = $this->cafManager->obtenerSiguienteFolio(33, $ownerId);
+            $ambiente = $config->ambiente ?? 'certificacion';
+            $infoFolio = $this->cafManager->obtenerSiguienteFolio(33, $ownerId, $ambiente);
             $folio = $infoFolio['folio'];
             $caf = $infoFolio['caf'];
 
@@ -74,7 +75,7 @@ class FacturacionSiiService
                 'xml_sin_firma' => $xmlUnsigned,
                 'xml_firmado' => $xmlSigned,
                 'estado' => 'firmado',
-                'ambiente' => $config->ambiente ?? 'certificacion',
+                'ambiente' => $ambiente,
             ]);
 
             return $dte;
@@ -91,7 +92,8 @@ class FacturacionSiiService
                 throw new Exception('Debe configurar los datos del emisor (SII) antes de facturar.');
             }
 
-            $infoFolio = $this->cafManager->obtenerSiguienteFolio($tipoDte, $ownerId);
+            $ambiente = $config->ambiente ?? 'certificacion';
+            $infoFolio = $this->cafManager->obtenerSiguienteFolio($tipoDte, $ownerId, $ambiente);
             $folio = $infoFolio['folio'];
 
             $datosDte = $this->mapearDatosVenta($venta, $folio, $tipoDte);
@@ -118,7 +120,7 @@ class FacturacionSiiService
                 'xml_sin_firma' => $xmlUnsigned,
                 'xml_firmado' => $xmlSigned,
                 'estado' => 'firmado',
-                'ambiente' => $config->ambiente ?? 'certificacion',
+                'ambiente' => $ambiente,
             ]);
 
             $venta->update([

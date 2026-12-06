@@ -13,7 +13,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -44,7 +43,8 @@ class SiiController extends Controller implements HasMiddleware
     {
         $ownerId = auth()->user()->getOwnerId();
 
-        $cafs = $this->cafManager->listarPorOwner($ownerId);
+        $ambiente = ConfiguracionSii::where('owner_id', $ownerId)->value('ambiente') ?? 'certificacion';
+        $cafs = $this->cafManager->listarPorOwner($ownerId, $ambiente);
 
         $documentosRecientes = DteDocumento::where('owner_id', $ownerId)
             ->orderByDesc('created_at')
@@ -54,7 +54,7 @@ class SiiController extends Controller implements HasMiddleware
         return Inertia::render('Backend/Sii/Index', [
             'cafs' => $cafs,
             'documentos' => $documentosRecientes,
-            'ambiente' => ConfiguracionSii::where('owner_id', $ownerId)->value('ambiente') ?? 'certificacion',
+            'ambiente' => $ambiente,
         ]);
     }
 
@@ -73,9 +73,7 @@ class SiiController extends Controller implements HasMiddleware
 
         $xmlCaf = $request->file('archivo_caf')->get();
 
-        DB::transaction(function () use ($xmlCaf) {
-            $this->cafManager->importar($xmlCaf, auth()->user()->getOwnerId());
-        });
+        $this->cafManager->importar($xmlCaf, auth()->user()->getOwnerId());
 
         return redirect()->route('sii.index')
             ->with('success', 'CAF importado correctamente.');
@@ -336,7 +334,8 @@ class SiiController extends Controller implements HasMiddleware
     public function editFolios(): Response
     {
         $ownerId = auth()->user()->getOwnerId();
-        $cafs = $this->cafManager->listarPorOwner($ownerId);
+        $ambiente = ConfiguracionSii::where('owner_id', $ownerId)->value('ambiente') ?? 'certificacion';
+        $cafs = $this->cafManager->listarPorOwner($ownerId, $ambiente);
 
         return Inertia::render('Backend/Sii/Configuracion/Folios', [
             'cafs' => $cafs,

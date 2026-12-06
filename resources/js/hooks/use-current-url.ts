@@ -19,6 +19,13 @@ export type UseCurrentUrlReturn = {
     whenCurrentUrl: WhenCurrentUrlFn;
 };
 
+function normalizePath(path: string): string {
+    const pathname = path.split('?')[0].split('#')[0];
+    const normalized = pathname.replace(/\/+$/, '');
+
+    return normalized === '' ? '/' : normalized;
+}
+
 export function useCurrentUrl(): UseCurrentUrlReturn {
     const page = usePage();
     const currentUrlPath = new URL(page.url, window?.location.origin).pathname;
@@ -27,19 +34,34 @@ export function useCurrentUrl(): UseCurrentUrlReturn {
         urlToCheck: NonNullable<InertiaLinkProps['href']>,
         currentUrl?: string,
     ) => {
-        const urlToCompare = currentUrl ?? currentUrlPath;
+        const urlToCompare = normalizePath(currentUrl ?? currentUrlPath);
         const urlString = toUrl(urlToCheck);
 
-        if (!urlString.startsWith('http')) {
-            return urlString === urlToCompare;
+        let path = urlString;
+        if (urlString.startsWith('http')) {
+            try {
+                path = new URL(urlString).pathname;
+            } catch {
+                return false;
+            }
         }
 
-        try {
-            const absoluteUrl = new URL(urlString);
-            return absoluteUrl.pathname === urlToCompare;
-        } catch {
+        path = normalizePath(path);
+
+        // Anclas como '#comercial' no son rutas: nunca deben marcar un item activo.
+        if (!path.startsWith('/')) {
             return false;
         }
+
+        // La raíz solo coincide con la raíz; el resto también con sus subrutas
+        // (/categorias/5, /categorias/exportar, etc.).
+        if (path === '/') {
+            return urlToCompare === '/';
+        }
+
+        return (
+            urlToCompare === path || urlToCompare.startsWith(`${path}/`)
+        );
     };
 
     const whenCurrentUrl: WhenCurrentUrlFn = <TIfTrue, TIfFalse = null>(

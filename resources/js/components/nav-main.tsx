@@ -58,8 +58,9 @@ function NavSubItem({
     const hasChildren = item.items && item.items.length > 0;
     const href = typeof item.href === 'string' ? item.href : item.href?.url;
     const isActive = !!(href && isCurrentUrl(href));
-    const hasActiveChild =
-        hasChildren && hasActiveDescendant(item.items!, isCurrentUrl);
+    const hasActiveChild = !!(
+        hasChildren && hasActiveDescendant(item.items!, isCurrentUrl)
+    );
 
     if (!hasChildren) {
         return (
@@ -67,7 +68,7 @@ function NavSubItem({
                 <SidebarMenuSubButton
                     asChild
                     isActive={isActive}
-                    className={`transition-colors duration-200 ${isActive ? 'bg-primary/5 font-bold text-primary' : 'text-muted-foreground'}`}
+                    className={`transition-colors duration-200 ${isActive ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : 'text-muted-foreground'}`}
                 >
                     <Link
                         href={item.href as any}
@@ -86,7 +87,7 @@ function NavSubItem({
 
     return (
         <Collapsible
-            key={item.title}
+            key={`${item.title}-${hasActiveChild}`}
             asChild
             defaultOpen={hasActiveChild}
             className="group/collapsible"
@@ -94,7 +95,7 @@ function NavSubItem({
             <SidebarMenuSubItem>
                 <CollapsibleTrigger asChild>
                     <SidebarMenuSubButton
-                        className={`transition-colors duration-200 ${hasActiveChild ? 'bg-primary/5 font-semibold text-primary' : 'text-muted-foreground'}`}
+                        className={`transition-colors duration-200 ${hasActiveChild ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : 'text-muted-foreground'}`}
                     >
                         <span className="flex-1">{item.title}</span>
                         <ChevronDown className="h-3 w-3 transition-transform group-data-[state=open]/collapsible:rotate-180" />
@@ -113,6 +114,58 @@ function NavSubItem({
                     </SidebarMenuSub>
                 </CollapsibleContent>
             </SidebarMenuSubItem>
+        </Collapsible>
+    );
+}
+
+function NavParentItem({
+    item,
+    isCurrentUrl,
+    isParentActive,
+}: {
+    item: NavItem;
+    isCurrentUrl: ReturnType<typeof useCurrentUrl>['isCurrentUrl'];
+    isParentActive: boolean;
+}) {
+    return (
+        <Collapsible
+            // Inertia mantiene montado el sidebar entre navegaciones: la clave
+            // fuerza un remontaje cuando el grupo pasa a estar activo y abre
+            // el submenú con defaultOpen.
+            key={isParentActive ? 'active' : 'inactive'}
+            asChild
+            defaultOpen={isParentActive}
+            className="group/collapsible"
+        >
+            <SidebarMenuItem>
+                <CollapsibleTrigger asChild>
+                    <SidebarMenuButton
+                        tooltip={{
+                            children: item.title,
+                        }}
+                        className={`relative transition-all duration-300 ${isParentActive ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : ''}`}
+                    >
+                        {isParentActive && (
+                            <div className="absolute top-1/2 left-0 h-5 w-1 -translate-y-1/2 animate-in rounded-r-full bg-primary/40 duration-300 slide-in-from-left" />
+                        )}
+                        {item.icon && <item.icon className="size-4" />}
+                        <span>{item.title}</span>
+                        <ChevronDown className="ml-auto h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <SidebarMenuSub className="mt-1 ml-3 space-y-1 border-l-2 border-muted/30 pl-2">
+                        {item.items!.map((subItem) => (
+                            <NavSubItem
+                                key={subItem.title}
+                                item={subItem}
+                                isCurrentUrl={isCurrentUrl}
+                                depth={1}
+                            />
+                        ))}
+                    </SidebarMenuSub>
+                </CollapsibleContent>
+            </SidebarMenuItem>
         </Collapsible>
     );
 }
@@ -194,50 +247,12 @@ export function NavMain({ items = [] }: { items: NavItem[] }) {
                                 }
 
                                 return (
-                                    <Collapsible
+                                    <NavParentItem
                                         key={item.title}
-                                        asChild
-                                        defaultOpen={isParentActive}
-                                        className="group/collapsible"
-                                    >
-                                        <SidebarMenuItem>
-                                            <CollapsibleTrigger asChild>
-                                                <SidebarMenuButton
-                                                    tooltip={{
-                                                        children: item.title,
-                                                    }}
-                                                    className={`relative transition-all duration-300 ${isParentActive ? 'bg-muted/30 font-semibold' : ''}`}
-                                                >
-                                                    {isParentActive && (
-                                                        <div className="absolute top-1/2 left-0 h-5 w-1 -translate-y-1/2 animate-in rounded-r-full bg-primary/40 duration-300 slide-in-from-left" />
-                                                    )}
-                                                    {item.icon && (
-                                                        <item.icon className="size-4" />
-                                                    )}
-                                                    <span>{item.title}</span>
-                                                    <ChevronDown className="ml-auto h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
-                                                </SidebarMenuButton>
-                                            </CollapsibleTrigger>
-                                            <CollapsibleContent>
-                                                <SidebarMenuSub className="mt-1 ml-3 space-y-1 border-l-2 border-muted/30 pl-2">
-                                                    {item.items.map(
-                                                        (subItem) => (
-                                                            <NavSubItem
-                                                                key={
-                                                                    subItem.title
-                                                                }
-                                                                item={subItem}
-                                                                isCurrentUrl={
-                                                                    isCurrentUrl
-                                                                }
-                                                                depth={1}
-                                                            />
-                                                        ),
-                                                    )}
-                                                </SidebarMenuSub>
-                                            </CollapsibleContent>
-                                        </SidebarMenuItem>
-                                    </Collapsible>
+                                        item={item}
+                                        isCurrentUrl={isCurrentUrl}
+                                        isParentActive={isParentActive}
+                                    />
                                 );
                             })}
                         </SidebarMenu>

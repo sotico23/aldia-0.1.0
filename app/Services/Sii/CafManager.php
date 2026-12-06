@@ -3,107 +3,126 @@
 namespace App\Services\Sii;
 
 use App\Models\CafFolio;
+use App\Models\ConfiguracionSii;
+use App\Support\ChileanRut;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use SimpleXMLElement;
 
-/**
- * Gestiona los archivos CAF (Código de Autorización de Folios) que el
- * contribuyente descarga desde el SII y sube al sistema.
- */
 class CafManager
 {
-    /**
-     * Procesa el XML del CAF descargado del SII y lo persiste en la base de datos.
-     *
-     * @throws \RuntimeException si el XML es inválido o el CAF ya está registrado.
-     */
     public function importar(string $xmlCaf, int $ownerId): CafFolio
     {
-        $xml = $this->parsearXml($xmlCaf);
+        $datos = $this->parsearXml($xmlCaf)->CAF->DA;
+        $rut = (string) $datos->RE;
+        $tipoDoc = filter_var((string) $datos->TD, FILTER_VALIDATE_INT);
+        $desde = filter_var((string) $datos->RNG->D, FILTER_VALIDATE_INT);
+        $hasta = filter_var((string) $datos->RNG->H, FILTER_VALIDATE_INT);
+        $fecha = (string) $datos->FA;
 
-        $tipoDoc = (int) $xml->CAF->DA->TD;
-        $desdeF = (int) $xml->CAF->DA->RNG->D;
-        $hastaF = (int) $xml->CAF->DA->RNG->H;
-        $vencimiento = isset($xml->CAF->DA->FA)
-            ? (string) $xml->CAF->DA->FA
+        if ($tipoDoc === false || $tipoDoc < 1 || $tipoDoc > 999
+            || $desde === false || $desde < 1 || $hasta === false || $hasta < $desde
+            || $hasta > 4294967294 || ! ChileanRut::validate($rut)) {
+            throw ValidationException::withMessages(['archivo_caf' => 'El CAF debe contener un RUT, tipo de documento y rango de folios válidos.']);
+        }
+
+        $fechaAutorizacion = CarbonImmutable::canBeCreatedFromFormat($fecha, 'Y-m-d')
+            ? CarbonImmutable::createFromFormat('!Y-m-d', $fecha)
             : null;
 
-        // Evitar duplicados: mismo tipo + mismo rango
-        $existente = CafFolio::where('owner_id', $ownerId)
-            ->where('tipo_documento', $tipoDoc)
-            ->where('folio_desde', $desdeF)
-            ->where('folio_hasta', $hastaF)
-            ->first();
-
-        if ($existente) {
-            throw new \RuntimeException(
-                "El CAF para tipo {$tipoDoc} folios {$desdeF}-{$hastaF} ya está registrado."
-            );
+        if (! $fechaAutorizacion || $fechaAutorizacion->toDateString() !== $fecha) {
+            throw ValidationException::withMessages(['archivo_caf' => 'El CAF debe indicar una fecha de autorización válida.']);
         }
 
-        return CafFolio::create([
-            'owner_id' => $ownerId,
-            'tipo_documento' => $tipoDoc,
-            'folio_desde' => $desdeF,
-            'folio_hasta' => $hastaF,
-            'folio_siguiente' => $desdeF,
-            'xml_caf' => $xmlCaf,
-            'fecha_vencimiento' => $vencimiento,
-            'ambiente' => config('sii.ambiente', 'certificacion'),
-            'agotado' => false,
-        ]);
+        $vencimiento = $fechaAutorizacion->addMonthsNoOverflow(6)->toDateString();
+
+        if ($fechaAutorizacion->isFuture() || $vencimiento < now()->toDateString()) {
+            throw ValidationException::withMessages(['archivo_caf' => 'La fecha de autorización del CAF está fuera de vigencia.']);
+        }
+
+        return DB::transaction(function () use ($xmlCaf, $ownerId, $rut, $tipoDoc, $desde, $hasta, $vencimiento): CafFolio {
+            $config = ConfiguracionSii::where('owner_id', $ownerId)->lockForUpdate()->first();
+
+            if (! $config?->rut || ChileanRut::format($config->rut) !== ChileanRut::format($rut)) {
+                throw ValidationException::withMessages(['archivo_caf' => 'Configura los datos del emisor con el mismo RUT que figura en el CAF.']);
+            }
+
+            $ambiente = $config->ambiente ?? 'certificacion';
+            $seSuperpone = CafFolio::where('owner_id', $ownerId)
+                ->where('tipo_documento', $tipoDoc)
+                ->where('ambiente', $ambiente)
+                ->where('folio_desde', '<=', $hasta)
+                ->where('folio_hasta', '>=', $desde)
+                ->exists();
+
+            if ($seSuperpone) {
+                throw ValidationException::withMessages(['archivo_caf' => 'El rango se superpone con un CAF registrado para este tipo de documento y ambiente.']);
+            }
+
+            return CafFolio::create([
+                'owner_id' => $ownerId,
+                'tipo_documento' => $tipoDoc,
+                'folio_desde' => $desde,
+                'folio_hasta' => $hasta,
+                'folio_siguiente' => $desde,
+                'xml_caf' => $xmlCaf,
+                'fecha_vencimiento' => $vencimiento,
+                'ambiente' => $ambiente,
+                'agotado' => false,
+            ]);
+        });
     }
 
-    /**
-     * Obtiene el próximo folio disponible para un tipo de documento.
-     *
-     * @throws \RuntimeException si no hay CAF vigente con folios disponibles.
-     */
-    public function obtenerSiguienteFolio(int $tipoDocumento, int $ownerId): array
+    /** @return array{folio: int, caf: CafFolio} */
+    public function obtenerSiguienteFolio(int $tipoDocumento, int $ownerId, string $ambiente): array
     {
-        $caf = CafFolio::where('owner_id', $ownerId)
-            ->where('tipo_documento', $tipoDocumento)
-            ->vigente()
-            ->orderBy('folio_siguiente')
-            ->lockForUpdate()
-            ->first();
+        return DB::transaction(function () use ($tipoDocumento, $ownerId, $ambiente): array {
+            $caf = CafFolio::where('owner_id', $ownerId)
+                ->where('tipo_documento', $tipoDocumento)
+                ->where('ambiente', $ambiente)
+                ->vigente()
+                ->whereColumn('folio_siguiente', '<=', 'folio_hasta')
+                ->orderBy('folio_siguiente')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
 
-        if (! $caf) {
-            throw new \RuntimeException(
-                "No hay CAF vigente disponible para tipo de documento {$tipoDocumento}."
-            );
-        }
+            $folio = $caf?->reservarFolio();
 
-        $folio = $caf->reservarFolio();
+            if ($folio === null) {
+                throw new RuntimeException("No hay CAF vigente disponible para tipo {$tipoDocumento} en {$ambiente}.");
+            }
 
-        if (! $folio) {
-            throw new \RuntimeException('El CAF encontrado no tiene folios disponibles.');
-        }
-
-        return ['folio' => $folio, 'caf' => $caf];
+            return ['folio' => $folio, 'caf' => $caf];
+        });
     }
 
-    /** Parsea y valida el XML del CAF. */
     private function parsearXml(string $xmlCaf): SimpleXMLElement
     {
-        libxml_use_internal_errors(true);
-        $xml = simplexml_load_string($xmlCaf);
+        $usarErroresInternos = libxml_use_internal_errors(true);
 
-        if ($xml === false || ! isset($xml->CAF->DA->TD)) {
-            $errores = libxml_get_errors();
+        try {
+            $xml = simplexml_load_string($xmlCaf, SimpleXMLElement::class, LIBXML_NONET);
+        } finally {
             libxml_clear_errors();
-            $msg = collect($errores)->pluck('message')->join('; ');
+            libxml_use_internal_errors($usarErroresInternos);
+        }
 
-            throw new \RuntimeException("XML de CAF inválido: {$msg}");
+        if ($xml === false || $xml->getName() !== 'AUTORIZACION' || ! isset($xml->CAF->DA->RNG)) {
+            throw ValidationException::withMessages(['archivo_caf' => 'El archivo no contiene un XML de autorización CAF válido.']);
         }
 
         return $xml;
     }
 
-    /** Lista los CAFs de un owner agrupados por tipo de documento. */
-    public function listarPorOwner(int $ownerId): Collection
+    /** @return Collection<int, CafFolio> */
+    public function listarPorOwner(int $ownerId, string $ambiente): Collection
     {
         return CafFolio::where('owner_id', $ownerId)
+            ->where('ambiente', $ambiente)
             ->orderBy('tipo_documento')
             ->orderBy('folio_desde')
             ->get();
