@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\Driver\DriverRegistrationController;
 use App\Http\Controllers\Api\InternalAutomationController;
 use App\Http\Controllers\Api\InternalAutomationSendController;
 use App\Http\Controllers\Api\MarketplaceApiController;
+use App\Http\Controllers\Api\MarketplaceOrderChatController;
 use App\Http\Controllers\Api\Pos\PosApiController;
 use App\Http\Controllers\Api\ShopBootstrapController;
 use App\Http\Controllers\Api\TenantDataController;
@@ -290,6 +291,13 @@ Route::prefix('v1/marketplace')->middleware('throttle:60,1')->group(function () 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('orders', [MarketplaceApiController::class, 'orders'])
             ->name('api.marketplace.orders');
+        Route::get('order-chats', [MarketplaceOrderChatController::class, 'index'])->name('api.marketplace.order-chats');
+        Route::prefix('orders/{order}/messages')->where(['order' => '[0-9]+'])->group(function () {
+            Route::get('/', [MarketplaceOrderChatController::class, 'show'])->name('api.marketplace.order-messages.index');
+            Route::post('/', [MarketplaceOrderChatController::class, 'store'])->middleware('throttle:messages')->name('api.marketplace.order-messages.store');
+            Route::put('{message}', [MarketplaceOrderChatController::class, 'update'])->whereNumber('message')->middleware('throttle:messages')->name('api.marketplace.order-messages.update');
+            Route::delete('{message}', [MarketplaceOrderChatController::class, 'destroy'])->whereNumber('message')->name('api.marketplace.order-messages.destroy');
+        });
         Route::post('orders', [MarketplaceApiController::class, 'storeOrder'])
             ->name('api.marketplace.orders.store');
         Route::post('orders/{order}/payment', [MarketplaceApiController::class, 'initiatePayment'])

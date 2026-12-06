@@ -15,6 +15,7 @@ use App\Scopes\OwnerScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -36,7 +37,7 @@ class ConversacionPedidoController extends Controller
                 $query->withoutGlobalScope(OwnerScope::class);
             },
             'mensajes' => function ($query) {
-                $query->with('sender:id,name,profile_photo_path')->orderBy('created_at', 'asc');
+                $query->with('sender:id,name,profile_photo_path')->orderBy('created_at')->orderBy('id');
             },
         ]);
 
@@ -104,7 +105,7 @@ class ConversacionPedidoController extends Controller
 
         $mensajes = $conversacion->mensajes()
             ->with('sender:id,name,profile_photo_path')
-            ->orderBy('created_at', 'asc')
+            ->orderBy('created_at')->orderBy('id')
             ->get()
             ->map(function ($msg) {
                 if ($msg->file_path) {
@@ -116,17 +117,10 @@ class ConversacionPedidoController extends Controller
                 return $msg;
             });
 
-        // Marcar mensajes como leídos
-        $updated = $conversacion->mensajes()
-            ->where(function ($query) {
-                $query->where('receiver_id', Auth::id());
-            })
-            ->where(function ($query) {
-                $query->where('leido', false);
-            })
-            ->update(['leido' => true]);
+        $pendientes = $mensajes->filter(fn (MensajeConversacion $mensaje): bool => (int) $mensaje->receiver_id === Auth::id() && ! $mensaje->leido);
+        if ($pendientes->isNotEmpty()) {
+            DB::transaction(fn () => $pendientes->each(fn (MensajeConversacion $mensaje) => $mensaje->update(['leido' => true])));
 
-        if ($updated > 0) {
             broadcast(new MensajesLeidos($conversacion->id, Auth::id()))->toOthers();
         }
 
@@ -157,13 +151,14 @@ class ConversacionPedidoController extends Controller
             $filePath = $request->file('archivo')->store('chat/conversacion_'.$conversacion->id, 'public');
         }
 
-        $mensaje = MensajeConversacion::create([
+        $mensaje = DB::transaction(fn () => MensajeConversacion::create([
+            'owner_id' => $conversacion->owner_id,
             'conversacion_id' => $conversacion->id,
             'sender_id' => $senderId,
             'receiver_id' => $receiverId,
             'contenido' => $request->contenido ?? '',
             'file_path' => $filePath,
-        ]);
+        ]));
 
         $mensaje->load('sender:id,name,profile_photo_path');
 
@@ -188,5 +183,37 @@ class ConversacionPedidoController extends Controller
         broadcast(new CommunicationMessageSent($mensaje, 'order', $conversacion->id, Auth::id()))->toOthers();
 
         return response()->json(['mensaje' => $mensaje], 201);
+    }
+
+    public function editarMensaje(Request $request, Conversacion $conversacion, int $message): JsonResponse
+    {
+        $validated = $request->validate(['contenido' => ['required', 'string', 'max:5000']]);
+        $mensaje = DB::transaction(function () use ($request, $conversacion, $message, $validated): MensajeConversacion {
+            $mensaje = $this->mensajePropio($request, $conversacion, $message);
+            $mensaje->update(['contenido' => $validated['contenido']]);
+
+            return $mensaje;
+        });
+
+        return response()->json(['mensaje' => $mensaje->load('sender:id,name,profile_photo_path')]);
+    }
+
+    public function eliminarMensaje(Request $request, Conversacion $conversacion, int $message): JsonResponse
+    {
+        DB::transaction(fn () => $this->mensajePropio($request, $conversacion, $message)->delete());
+
+        return response()->json(['success' => true]);
+    }
+
+    private function mensajePropio(Request $request, Conversacion $conversacion, int $message): MensajeConversacion
+    {
+        $userId = $request->user()->id;
+        abort_unless(in_array($userId, [$conversacion->comprador_id, $conversacion->vendedor_id], true), 403);
+
+        return $conversacion->mensajes()
+            ->whereKey($message)
+            ->where('sender_id', $userId)
+            ->lockForUpdate()
+            ->firstOrFail();
     }
 }

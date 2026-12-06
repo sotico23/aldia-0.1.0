@@ -28,6 +28,7 @@ use App\Http\Controllers\Backend\ProductoController;
 use App\Http\Controllers\Backend\PublicacionController;
 use App\Http\Controllers\Backend\SiiController;
 use App\Http\Controllers\Backend\SubscriptionCheckoutController;
+use App\Http\Controllers\Backend\SubscriptionCouponController;
 use App\Http\Controllers\Backend\SystemIntegrationController;
 use App\Http\Controllers\Backend\TareaController;
 use App\Http\Controllers\Backend\TelegramCallbackController;
@@ -234,7 +235,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('mensajes', [MensajeController::class, 'enviar'])->name('mensajes.enviar')->middleware('permission:general.comunidad.edit', 'throttle:messages');
 
     Route::get('planes', [PlanController::class, 'index'])->name('planes.index');
-    Route::post('planes/cupon', [\App\Http\Controllers\Backend\SubscriptionCouponController::class, 'redeem'])
+    Route::post('planes/cupon', [SubscriptionCouponController::class, 'redeem'])
         ->middleware('throttle:10,1')->name('planes.coupons.redeem');
     Route::post('planes/suscribirse', [PlanController::class, 'suscribirse'])->name('planes.subscribe');
     Route::post('planes/pago', [SubscriptionCheckoutController::class, 'start'])->middleware('throttle:10,1')->name('planes.payment.start');
@@ -261,6 +262,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/conversaciones-pedidos/{conversacion}/chat', [ConversacionPedidoController::class, 'show'])->name('conversaciones-pedidos.show');
         Route::get('/conversaciones-pedidos/{conversacion}/mensajes', [ConversacionPedidoController::class, 'getMensajes'])->name('conversaciones-pedidos.mensajes');
         Route::post('/conversaciones-pedidos/{conversacion}/mensajes', [ConversacionPedidoController::class, 'enviarMensaje'])->name('conversaciones-pedidos.enviar')->middleware(['permission:comercial.mensajes-marketplace.create', 'throttle:messages']);
+        Route::put('/conversaciones-pedidos/{conversacion}/mensajes/{message}', [ConversacionPedidoController::class, 'editarMensaje'])->whereNumber('message')->name('conversaciones-pedidos.editar')->middleware('throttle:messages');
+        Route::delete('/conversaciones-pedidos/{conversacion}/mensajes/{message}', [ConversacionPedidoController::class, 'eliminarMensaje'])->whereNumber('message')->name('conversaciones-pedidos.eliminar');
     });
 
     Route::prefix('afiliados')->name('afiliados.')->group(function () {

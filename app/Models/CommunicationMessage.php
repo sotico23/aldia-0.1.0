@@ -12,6 +12,7 @@ class CommunicationMessage extends Model
 
     protected $fillable = [
         'communication_conversation_id',
+        'legacy_order_message_id',
         'type',
         'sender_id',
         'receiver_id',

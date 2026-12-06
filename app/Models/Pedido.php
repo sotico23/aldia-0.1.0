@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Pedido extends Model
@@ -134,6 +135,25 @@ class Pedido extends Model
     public function conversacion(): HasOne
     {
         return $this->hasOne(Conversacion::class);
+    }
+
+    public function ensureOrderConversation(): ?Conversacion
+    {
+        if (! $this->cliente_id || ! $this->user_id || ! $this->public_profile_id) {
+            return null;
+        }
+
+        return $this->conversacion()->first() ?? DB::transaction(function (): Conversacion {
+            $pedido = self::withoutGlobalScope(OwnerScope::class)->lockForUpdate()->findOrFail($this->id);
+
+            return $pedido->conversacion()->firstOrCreate([], [
+                'owner_id' => $pedido->owner_id,
+                'public_profile_id' => $pedido->public_profile_id,
+                'comprador_id' => $pedido->cliente_id,
+                'vendedor_id' => $pedido->user_id,
+                'titulo' => "Pedido #{$pedido->numero_pedido}",
+            ]);
+        });
     }
 
     public function entrega(): HasOne

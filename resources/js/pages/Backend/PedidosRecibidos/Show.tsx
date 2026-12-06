@@ -19,6 +19,10 @@ import {
 } from 'lucide-react';
 import { MessageCircle } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
+import {
+    editarMensaje,
+    eliminarMensaje,
+} from '@/actions/App/Http/Controllers/Backend/ConversacionPedidoController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +34,15 @@ import {
     CardFooter,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import {
     Select,
     SelectContent,
@@ -107,6 +120,13 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
     const [typingUser, setTypingUser] = useState<string | null>(null);
     const [connected, setConnected] = useState(false);
     const [isSending, setIsSending] = useState(false);
+    const [messageAction, setMessageAction] = useState<{
+        id: number;
+        content: string;
+        remove: boolean;
+    } | null>(null);
+    const [messageActionError, setMessageActionError] = useState('');
+    const [isSavingMessage, setIsSavingMessage] = useState(false);
     const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const mEndRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -308,6 +328,50 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
         }
     }, [pedido.conversacion]);
 
+    useEffect(() => {
+        if (!pedido.conversacion?.id) return;
+        const interval = window.setInterval(() => {
+            if (document.visibilityState === 'visible') void fetchMensajes();
+        }, 5000);
+
+        return () => window.clearInterval(interval);
+    }, [fetchMensajes, pedido.conversacion?.id]);
+
+    const saveMessageAction = async () => {
+        if (!messageAction || !pedido.conversacion || isSavingMessage) return;
+        const { id, content, remove } = messageAction;
+        const action = remove
+            ? eliminarMensaje([pedido.conversacion.id, id])
+            : editarMensaje([pedido.conversacion.id, id]);
+        setIsSavingMessage(true);
+        setMessageActionError('');
+        try {
+            const response = await fetch(action.url, {
+                method: action.method.toUpperCase(),
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN':
+                        document.head
+                            .querySelector('meta[name="csrf-token"]')
+                            ?.getAttribute('content') ?? '',
+                },
+                body: remove
+                    ? undefined
+                    : JSON.stringify({ contenido: content.trim() }),
+            });
+            if (!response.ok) throw new Error();
+            setMessageAction(null);
+            await fetchMensajes();
+        } catch {
+            setMessageActionError(
+                'No se pudo guardar el cambio. Inténtalo nuevamente.',
+            );
+        } finally {
+            setIsSavingMessage(false);
+        }
+    };
+
     const scrollToBottom = useCallback(() => {
         mEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, []);
@@ -388,25 +452,99 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Pedido #${pedido.numero_pedido}`} />
+            <Dialog
+                open={messageAction !== null}
+                onOpenChange={(open) => {
+                    if (!open && !isSavingMessage) setMessageAction(null);
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>
+                            {messageAction?.remove
+                                ? 'Eliminar mensaje'
+                                : 'Editar mensaje'}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {messageAction?.remove
+                                ? 'El mensaje se quitará de la conversación.'
+                                : 'El comprador verá el texto actualizado.'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {messageAction && !messageAction.remove && (
+                        <Textarea
+                            aria-label="Mensaje"
+                            value={messageAction.content}
+                            maxLength={5000}
+                            disabled={isSavingMessage}
+                            onChange={(event) =>
+                                setMessageAction({
+                                    ...messageAction,
+                                    content: event.target.value,
+                                })
+                            }
+                        />
+                    )}
+                    {messageActionError && (
+                        <p role="alert" className="text-sm text-destructive">
+                            {messageActionError}
+                        </p>
+                    )}
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            disabled={isSavingMessage}
+                            onClick={() => setMessageAction(null)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            variant={
+                                messageAction?.remove
+                                    ? 'destructive'
+                                    : 'default'
+                            }
+                            disabled={
+                                isSavingMessage ||
+                                (!messageAction?.remove &&
+                                    !messageAction?.content.trim())
+                            }
+                            onClick={() => void saveMessageAction()}
+                        >
+                            {messageAction?.remove ? 'Eliminar' : 'Guardar'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
-            <div className="flex h-full flex-col space-y-6 bg-slate-50 p-6">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
-                        <Button variant="outline" size="icon" asChild>
+            <div className="flex h-full flex-col space-y-6 bg-slate-50 p-4 sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            asChild
+                            className="shrink-0"
+                        >
                             <Link href="/pedidos-recibidos">
                                 <ArrowLeft className="h-4 w-4" />
                             </Link>
                         </Button>
-                        <div>
-                            <h1 className="flex items-center space-x-3 text-2xl font-bold text-gray-900">
-                                <span>Pedido #{pedido.numero_pedido}</span>
+                        <div className="min-w-0 flex-1">
+                            <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold text-gray-900 sm:text-2xl">
+                                <span
+                                    className="min-w-0 break-words"
+                                    title={`Pedido #${pedido.numero_pedido}`}
+                                >
+                                    Pedido #{pedido.numero_pedido}
+                                </span>
                                 <Badge
                                     className={getEstadoColor(pedido.estado)}
                                 >
                                     {pedido.estado.toUpperCase()}
                                 </Badge>
                             </h1>
-                            <p className="mt-1 flex items-center text-sm text-gray-500">
+                            <p className="mt-1 flex flex-wrap items-center text-sm text-gray-500">
                                 <Clock className="mr-1 h-3 w-3" />{' '}
                                 {new Date(pedido.created_at).toLocaleString(
                                     currency.locale,
@@ -415,11 +553,11 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                         </div>
                     </div>
 
-                    <div className="flex items-center space-x-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         {canUpdateEstado && (
                             <form
                                 onSubmit={handleActualizarEstado}
-                                className="flex items-center space-x-2 rounded-md border bg-white p-1 shadow-sm"
+                                className="flex flex-wrap items-center gap-2 rounded-md border bg-white p-1 shadow-sm"
                             >
                                 <Select
                                     value={estadoForm.data.estado}
@@ -428,7 +566,7 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                                     }
                                     disabled={estadoForm.processing}
                                 >
-                                    <SelectTrigger className="w-full border-none shadow-none focus:ring-0 sm:w-[180px]">
+                                    <SelectTrigger className="w-full min-w-0 border-none shadow-none focus:ring-0 sm:w-[160px]">
                                         <SelectValue placeholder="Estado..." />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -481,14 +619,15 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
                     {/* Información y Productos */}
                     <div className="space-y-6 md:col-span-2">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center text-lg">
-                                    <Package className="mr-2 h-5 w-5 text-emerald-500" />{' '}
+                        <Card className="overflow-hidden">
+                            <CardHeader className="pb-3">
+                                <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+                                    <Package className="h-5 w-5 shrink-0 text-emerald-500" />
                                     Productos Solicitados
                                 </CardTitle>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="px-2 sm:px-6">
+                                <div className="overflow-x-auto">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -527,21 +666,22 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                                         ))}
                                     </TableBody>
                                 </Table>
+                                </div>
 
-                                <div className="mt-6 flex flex-col items-end space-y-2 border-t pt-4">
-                                    <div className="flex w-48 justify-between text-sm text-gray-600">
+                                <div className="mt-6 flex w-full flex-col items-end space-y-2 border-t pt-4">
+                                    <div className="flex w-full max-w-xs justify-between text-sm text-gray-600 sm:w-48">
                                         <span>Subtotal:</span>
                                         <span>
                                             {formatCurrency(pedido.subtotal)}
                                         </span>
                                     </div>
-                                    <div className="flex w-48 justify-between text-sm text-gray-600">
+                                    <div className="flex w-full max-w-xs justify-between text-sm text-gray-600 sm:w-48">
                                         <span>IVA:</span>
                                         <span>
                                             {formatCurrency(pedido.impuesto)}
                                         </span>
                                     </div>
-                                    <div className="flex w-48 justify-between border-t pt-2 text-lg font-bold text-gray-900">
+                                    <div className="flex w-full max-w-xs justify-between border-t pt-2 text-lg font-bold text-gray-900 sm:w-48">
                                         <span>Total:</span>
                                         <span>
                                             {formatCurrency(pedido.total)}
@@ -669,6 +809,49 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                                                             <p className="whitespace-pre-wrap">
                                                                 {m.contenido}
                                                             </p>
+                                                        )}
+
+                                                        {isMe && !m._temp && (
+                                                            <div className="flex gap-3 pt-1 text-xs">
+                                                                <button
+                                                                    type="button"
+                                                                    className="underline"
+                                                                    onClick={() => {
+                                                                        setMessageActionError(
+                                                                            '',
+                                                                        );
+                                                                        setMessageAction(
+                                                                            {
+                                                                                id: m.id,
+                                                                                content:
+                                                                                    m.contenido,
+                                                                                remove: false,
+                                                                            },
+                                                                        );
+                                                                    }}
+                                                                >
+                                                                    Editar
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="underline"
+                                                                    onClick={() => {
+                                                                        setMessageActionError(
+                                                                            '',
+                                                                        );
+                                                                        setMessageAction(
+                                                                            {
+                                                                                id: m.id,
+                                                                                content:
+                                                                                    m.contenido,
+                                                                                remove: true,
+                                                                            },
+                                                                        );
+                                                                    }}
+                                                                >
+                                                                    Eliminar
+                                                                </button>
+                                                            </div>
                                                         )}
 
                                                         {m.file_url && (

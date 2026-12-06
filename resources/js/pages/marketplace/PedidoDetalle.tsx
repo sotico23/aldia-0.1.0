@@ -360,12 +360,12 @@ export default function PedidoDetalle({
             <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 w-full min-w-0">
                 {/* Header */}
                 <div className="mb-8 flex flex-col justify-between border-b pb-4 md:flex-row md:items-center">
-                    <div className="mb-4 flex items-center space-x-4 md:mb-0">
+                    <div className="mb-4 flex min-w-0 items-center gap-3 md:mb-0">
                         <Button
                             variant="outline"
                             size="icon"
                             asChild
-                            className="rounded-full shadow-sm"
+                            className="size-10 shrink-0 rounded-full shadow-sm sm:size-11"
                         >
                             <Link href="/mis-pedidos">
                                 <ArrowLeft className="h-4 w-4" />

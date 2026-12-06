@@ -69,6 +69,7 @@ class PedidoRecibidoController extends Controller
     {
         $this->authorize('view', $pedido);
 
+        $pedido->ensureOrderConversation();
         $pedido->load('items', 'cliente', 'conversacion.mensajes.sender');
 
         return Inertia::render('Backend/PedidosRecibidos/Show', [

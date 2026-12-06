@@ -39,6 +39,7 @@ class MensajeConversacionObserver
 
         CommunicationMessage::create([
             'communication_conversation_id' => $unified->id,
+            'legacy_order_message_id' => $mensaje->id,
             'type' => 'order',
             'sender_id' => $mensaje->sender_id,
             'receiver_id' => $mensaje->receiver_id,
@@ -47,40 +48,54 @@ class MensajeConversacionObserver
             'read_at' => $mensaje->leido ? now() : null,
         ]);
 
-        $unified->update(['last_message_at' => now()]);
+        $conversacion->update(['ultimo_mensaje_at' => $mensaje->created_at]);
     }
 
     public function updated(MensajeConversacion $mensaje): void
     {
-        $unified = CommunicationConversation::where('type', 'order')
-            ->where('metadata->legacy_id', $mensaje->conversacion_id)
-            ->where('metadata->table', 'conversaciones')
-            ->first();
+        $this->mirror($mensaje)?->update([
+            'legacy_order_message_id' => $mensaje->id,
+            'content' => $mensaje->contenido,
+            ...($mensaje->wasChanged('leido') ? ['read_at' => $mensaje->leido ? $mensaje->updated_at : null] : []),
+        ]);
+    }
 
-        if (! $unified) {
-            return;
-        }
-
-        CommunicationMessage::where('communication_conversation_id', $unified->id)
-            ->where('sender_id', $mensaje->sender_id)
-            ->where('created_at', $mensaje->created_at)
-            ->update(['read_at' => $mensaje->leido ? $mensaje->updated_at : null]);
+    public function deleting(MensajeConversacion $mensaje): void
+    {
+        $this->mirror($mensaje)?->delete();
     }
 
     public function deleted(MensajeConversacion $mensaje): void
     {
+        $conversacion = $mensaje->conversacion;
+        $conversacion?->update(['ultimo_mensaje_at' => $conversacion->mensajes()->max('created_at')]);
+    }
+
+    private function mirror(MensajeConversacion $mensaje): ?CommunicationMessage
+    {
+        $linked = CommunicationMessage::where('legacy_order_message_id', $mensaje->id)->first();
+        if ($linked) {
+            return $linked;
+        }
+
         $unified = CommunicationConversation::where('type', 'order')
             ->where('metadata->legacy_id', $mensaje->conversacion_id)
             ->where('metadata->table', 'conversaciones')
             ->first();
 
         if (! $unified) {
-            return;
+            return null;
         }
 
-        CommunicationMessage::where('communication_conversation_id', $unified->id)
+        $matches = CommunicationMessage::where('communication_conversation_id', $unified->id)
+            ->whereNull('legacy_order_message_id')
             ->where('sender_id', $mensaje->sender_id)
+            ->where('receiver_id', $mensaje->receiver_id)
             ->where('created_at', $mensaje->created_at)
-            ->delete();
+            ->where('content', $mensaje->getOriginal('contenido') ?? '')
+            ->where('file_path', $mensaje->file_path)
+            ->limit(2)->get();
+
+        return $matches->count() === 1 ? $matches->first() : null;
     }
 }
