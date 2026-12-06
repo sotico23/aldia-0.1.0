@@ -46,6 +46,8 @@ beforeEach(function () {
 });
 
 test('marketplace show page includes paypal payment option when configured', function () {
+    $this->withoutVite();
+
     PaymentConfig::create([
         'owner_id' => $this->vendor->id,
         'commerce_code' => 'PRESET',
@@ -59,25 +61,24 @@ test('marketplace show page includes paypal payment option when configured', fun
     $response = $this->actingAs($this->buyer)
         ->get(route('marketplace.show', $this->publicProfile->slug));
 
-    $response->assertSuccessful();
-    $response->assertInertia(fn ($page) => $page
-        ->component('marketplace/show')
-        ->has('paymentConfig')
-        ->where('paymentConfig.paypal_active', true)
-        ->missing('paymentConfig.paypal_client_secret')
-        ->missing('paymentConfig.paypal_client_id')
-    );
+    $response->assertOk()
+        ->assertViewIs('marketplace.show')
+        ->assertViewHas('paymentConfig.paypal_active', true)
+        ->assertViewHas('paymentConfig', fn (array $config): bool => ! array_key_exists('paypal_client_secret', $config)
+            && ! array_key_exists('paypal_client_id', $config))
+        ->assertDontSee('test-client-id')
+        ->assertDontSee('test-secret');
 });
 
 test('marketplace show page does not include paypal when not configured', function () {
+    $this->withoutVite();
+
     $response = $this->actingAs($this->buyer)
         ->get(route('marketplace.show', $this->publicProfile->slug));
 
-    $response->assertSuccessful();
-    $response->assertInertia(fn ($page) => $page
-        ->component('marketplace/show')
-        ->where('paymentConfig', null)
-    );
+    $response->assertOk()
+        ->assertViewIs('marketplace.show')
+        ->assertViewHas('paymentConfig.paypal_active', false);
 });
 
 test('checkout with paypal creates pedido and redirects to paypal pay route', function () {
