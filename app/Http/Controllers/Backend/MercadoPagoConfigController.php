@@ -65,6 +65,7 @@ class MercadoPagoConfigController extends Controller implements HasMiddleware
         if (! $config->exists) {
             $config->commerce_code = 'PRESET';
             $config->api_key = 'PRESET';
+            $config->is_active = false;
         }
 
         $config->mercadopago_public_key = $validated['mercadopago_public_key'];

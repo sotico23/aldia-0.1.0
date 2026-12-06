@@ -43,7 +43,7 @@ class BookingController extends Controller
             'profile' => $profile,
             'services' => $services,
             'paymentConfig' => [
-                'webpay_active' => (bool) $paymentConfig?->is_active,
+                'webpay_active' => (bool) $paymentConfig?->is_active && $paymentConfig?->commerce_code !== 'PRESET',
                 'paypal_active' => (bool) $paymentConfig?->paypal_active,
                 'mercadopago_active' => (bool) $paymentConfig?->mercadopago_active,
             ],

@@ -1,5 +1,32 @@
+@php
+    $etiquetasMetodosPago = $etiquetasMetodosPago ?? [
+        'efectivo' => 'Efectivo',
+        'transferencia' => 'Transferencia bancaria',
+        'webpay' => 'Webpay (Tarjeta débito / crédito)',
+        'paypal' => 'PayPal',
+        'mercadopago' => 'Mercado Pago',
+        'binance_pay' => 'Binance Pay',
+        'cripto' => 'Criptomonedas',
+    ];
+    $paymentDetails = $paymentDetails ?? [
+        'bank_accounts' => [],
+        'binance_pay' => null,
+        'crypto_wallets' => [],
+    ];
+@endphp
 <div
-    x-data="{ carritoAbierto: false, filtrosAbiertos: false }"
+    x-data="{
+        carritoAbierto: false,
+        filtrosAbiertos: false,
+        metodoPago: @js($metodosPago[0] ?? 'efectivo'),
+        copiado: '',
+        copiarTexto(valor, etiqueta) {
+            if (!valor) return;
+            navigator.clipboard?.writeText(valor);
+            this.copiado = etiqueta;
+            setTimeout(() => { if (this.copiado === etiqueta) this.copiado = ''; }, 2000);
+        }
+    }"
     x-cloak
     class="min-h-screen bg-slate-50 pb-20"
 >
@@ -438,6 +465,90 @@
                                 </div>
                             @endif
                         </div>
+
+                        {{-- Métodos de pago aceptados --}}
+                        <div class="mt-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+                            <div class="mb-4 border-b border-slate-100 pb-3">
+                                <h3 class="text-base font-bold text-slate-900">Métodos de pago aceptados</h3>
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                    @foreach ($metodosPago as $metodo)
+                                        <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                                            {{ $etiquetasMetodosPago[$metodo] ?? ucfirst($metodo) }}
+                                        </span>
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            @if (! empty($paymentDetails['bank_accounts']))
+                                <div class="mb-4">
+                                    <p class="mb-2 text-xs font-bold tracking-wider text-slate-500 uppercase">Cuentas bancarias para transferencia</p>
+                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        @foreach ($paymentDetails['bank_accounts'] as $account)
+                                            <div class="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-700">
+                                                <p class="font-bold text-slate-900">{{ $account['bank_name'] }} · {{ $account['account_type'] }}</p>
+                                                <p class="mt-1 font-mono font-semibold">N° {{ $account['account_number'] }}</p>
+                                                <p class="mt-0.5">Titular: {{ $account['holder_name'] }}@if (! empty($account['holder_rut'])) · RUT: {{ $account['holder_rut'] }}@endif</p>
+                                                @if (! empty($account['email']))
+                                                    <p>Email: {{ $account['email'] }}</p>
+                                                @endif
+                                                @if (! empty($account['notes']))
+                                                    <p class="mt-1 text-slate-500">{{ $account['notes'] }}</p>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if (! empty($paymentDetails['binance_pay']))
+                                <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs text-slate-700">
+                                    <p class="font-bold text-slate-900">Binance Pay</p>
+                                    <div class="mt-2 flex flex-wrap items-center gap-4">
+                                        @if (! empty($paymentDetails['binance_pay']['qr_url']))
+                                            <img src="{{ $paymentDetails['binance_pay']['qr_url'] }}" alt="QR Binance Pay" class="h-28 w-28 rounded-lg border bg-white object-contain p-1">
+                                        @endif
+                                        <div class="space-y-1">
+                                            @if (! empty($paymentDetails['binance_pay']['pay_id']))
+                                                <p><span class="font-semibold">Pay ID / UID:</span> <span class="font-mono">{{ $paymentDetails['binance_pay']['pay_id'] }}</span></p>
+                                            @endif
+                                            @if (! empty($paymentDetails['binance_pay']['holder_label']))
+                                                <p><span class="font-semibold">Alias:</span> {{ $paymentDetails['binance_pay']['holder_label'] }}</p>
+                                            @endif
+                                            @if (! empty($paymentDetails['binance_pay']['notes']))
+                                                <p class="text-slate-600">{{ $paymentDetails['binance_pay']['notes'] }}</p>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if (! empty($paymentDetails['crypto_wallets']))
+                                <div>
+                                    <p class="mb-2 text-xs font-bold tracking-wider text-slate-500 uppercase">Billeteras Cripto</p>
+                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        @foreach ($paymentDetails['crypto_wallets'] as $wallet)
+                                            <div class="flex gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-700">
+                                                @if (! empty($wallet['qr_url']))
+                                                    <img src="{{ $wallet['qr_url'] }}" alt="QR {{ $wallet['currency'] }}" class="h-16 w-16 shrink-0 rounded border bg-white object-contain p-0.5">
+                                                @endif
+                                                <div class="min-w-0 flex-1 space-y-0.5">
+                                                    <p class="font-bold text-slate-900">{{ $wallet['wallet_name'] }} · {{ $wallet['currency'] }}@if (! empty($wallet['network'])) ({{ $wallet['network'] }})@endif</p>
+                                                    @if (! empty($wallet['address']))
+                                                        <p class="font-mono break-all text-slate-800">{{ $wallet['address'] }}</p>
+                                                    @endif
+                                                    @if (! empty($wallet['pay_id']))
+                                                        <p>Memo/Tag: {{ $wallet['pay_id'] }}</p>
+                                                    @endif
+                                                    @if (! empty($wallet['notes']))
+                                                        <p class="text-slate-500">{{ $wallet['notes'] }}</p>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
                     </div>
                 @endif
 
@@ -654,12 +765,93 @@
 
                         <select
                             name="metodo_pago"
+                            x-model="metodoPago"
                             class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-primary focus:outline-none"
                         >
                             @foreach ($metodosPago as $metodo)
-                                <option value="{{ $metodo }}">{{ ucfirst($metodo) }}</option>
+                                <option value="{{ $metodo }}">{{ $etiquetasMetodosPago[$metodo] ?? ucfirst($metodo) }}</option>
                             @endforeach
                         </select>
+
+                        <template x-if="copiado">
+                            <p class="text-[11px] font-semibold text-emerald-600" x-text="'✓ ' + copiado + ' copiado'"></p>
+                        </template>
+
+                        {{-- Detalle de cuentas bancarias si elige Transferencia --}}
+                        @if (! empty($paymentDetails['bank_accounts']))
+                            <div x-show="metodoPago === 'transferencia'" class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
+                                <p class="font-bold text-slate-900">Datos para transferencia:</p>
+                                @foreach ($paymentDetails['bank_accounts'] as $account)
+                                    <div class="rounded border border-slate-200 bg-white p-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-semibold text-slate-900">{{ $account['bank_name'] }} · {{ $account['account_type'] }}</span>
+                                            <button type="button" x-on:click="copiarTexto(@js($account['account_number']), 'Cuenta')" class="text-[11px] font-semibold text-primary hover:underline">Copiar</button>
+                                        </div>
+                                        <p class="font-mono text-slate-800">N° {{ $account['account_number'] }}</p>
+                                        <p class="text-[11px] text-slate-600">{{ $account['holder_name'] }}@if (! empty($account['holder_rut'])) · {{ $account['holder_rut'] }}@endif</p>
+                                        @if (! empty($account['email']))
+                                            <p class="text-[11px] text-slate-500">{{ $account['email'] }}</p>
+                                        @endif
+                                        @if (! empty($account['notes']))
+                                            <p class="mt-0.5 text-[11px] text-slate-500">{{ $account['notes'] }}</p>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        {{-- Detalle de Binance Pay --}}
+                        @if (! empty($paymentDetails['binance_pay']))
+                            <div x-show="metodoPago === 'binance_pay'" class="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-slate-700">
+                                <p class="font-bold text-slate-900">Paga con Binance Pay</p>
+                                @if (! empty($paymentDetails['binance_pay']['qr_url']))
+                                    <div class="flex justify-center">
+                                        <img src="{{ $paymentDetails['binance_pay']['qr_url'] }}" alt="QR de Binance Pay" class="h-36 w-36 rounded-lg border bg-white object-contain p-1">
+                                    </div>
+                                @endif
+                                @if (! empty($paymentDetails['binance_pay']['pay_id']))
+                                    <div class="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1.5">
+                                        <span>Pay ID: <strong class="font-mono">{{ $paymentDetails['binance_pay']['pay_id'] }}</strong></span>
+                                        <button type="button" x-on:click="copiarTexto(@js($paymentDetails['binance_pay']['pay_id']), 'Binance Pay ID')" class="text-[11px] font-semibold text-primary hover:underline">Copiar</button>
+                                    </div>
+                                @endif
+                                @if (! empty($paymentDetails['binance_pay']['holder_label']))
+                                    <p class="text-[11px]">Alias: {{ $paymentDetails['binance_pay']['holder_label'] }}</p>
+                                @endif
+                                @if (! empty($paymentDetails['binance_pay']['notes']))
+                                    <p class="text-[11px] text-slate-600">{{ $paymentDetails['binance_pay']['notes'] }}</p>
+                                @endif
+                            </div>
+                        @endif
+
+                        {{-- Detalle de Billeteras Cripto --}}
+                        @if (! empty($paymentDetails['crypto_wallets']))
+                            <div x-show="metodoPago === 'cripto'" class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
+                                <p class="font-bold text-slate-900">Billeteras cripto aceptadas:</p>
+                                @foreach ($paymentDetails['crypto_wallets'] as $wallet)
+                                    <div class="space-y-1 rounded border border-slate-200 bg-white p-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-semibold text-slate-900">{{ $wallet['wallet_name'] }} · {{ $wallet['currency'] }}@if (! empty($wallet['network'])) ({{ $wallet['network'] }})@endif</span>
+                                            @if (! empty($wallet['address']))
+                                                <button type="button" x-on:click="copiarTexto(@js($wallet['address']), @js($wallet['currency']))" class="text-[11px] font-semibold text-primary hover:underline">Copiar</button>
+                                            @endif
+                                        </div>
+                                        @if (! empty($wallet['address']))
+                                            <p class="font-mono text-[11px] break-all text-slate-800">{{ $wallet['address'] }}</p>
+                                        @endif
+                                        @if (! empty($wallet['pay_id']))
+                                            <p class="text-[11px] text-slate-600">Memo / Tag: {{ $wallet['pay_id'] }}</p>
+                                        @endif
+                                        @if (! empty($wallet['qr_url']))
+                                            <img src="{{ $wallet['qr_url'] }}" alt="QR {{ $wallet['currency'] }}" class="mt-1 h-24 w-24 rounded border object-contain p-0.5">
+                                        @endif
+                                        @if (! empty($wallet['notes']))
+                                            <p class="text-[11px] text-slate-500">{{ $wallet['notes'] }}</p>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
 
                         <button
                             type="submit"

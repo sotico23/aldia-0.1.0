@@ -120,7 +120,7 @@ return [
     ],
 
     'mobile' => [
-        'payment_scheme' => env('MOBILE_PAYMENT_SCHEME', 'aldia'),
+        'payment_scheme' => env('MOBILE_PAYMENT_SCHEME', 'cl.redcliente.shop'),
     ],
 
     'currency' => [

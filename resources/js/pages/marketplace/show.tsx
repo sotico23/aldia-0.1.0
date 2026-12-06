@@ -29,10 +29,16 @@ import {
     ShieldCheck,
     Building2,
     User as UserIcon,
+    Landmark,
+    QrCode,
+    Coins,
 } from 'lucide-react';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { FormInput } from '@/components/form-input';
+import PaymentDetailsPreview, {
+    type StorePaymentDetails,
+} from '@/components/marketplace/PaymentDetailsPreview';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -204,6 +210,7 @@ export default function MarketplaceShow({
     almacenes = [],
     userReaction,
     paymentConfig,
+    paymentDetails,
     reviews = [],
     hasPurchased = false,
     userReview = null,
@@ -215,7 +222,10 @@ export default function MarketplaceShow({
         is_active: boolean;
         paypal_active: boolean;
         mercadopago_active: boolean;
+        binance_pay_active?: boolean;
+        crypto_active?: boolean;
     };
+    paymentDetails?: StorePaymentDetails | null;
     reviews?: StoreReview[];
     hasPurchased?: boolean;
     userReview?: StoreReview | null;
@@ -2283,7 +2293,7 @@ export default function MarketplaceShow({
                                                                     Método de
                                                                     Pago
                                                                 </Label>
-                                                                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                                                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                                                                     <button
                                                                         type="button"
                                                                         onClick={() =>
@@ -2299,7 +2309,26 @@ export default function MarketplaceShow({
                                                                     >
                                                                         <Wallet className="mb-2 h-5 w-5" />
                                                                         <span className="text-[10px] font-black tracking-tight uppercase">
-                                                                            Local
+                                                                            Efectivo
+                                                                        </span>
+                                                                    </button>
+
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            setDatosCheckout(
+                                                                                {
+                                                                                    ...datosCheckout,
+                                                                                    metodo_pago:
+                                                                                        'transferencia',
+                                                                                },
+                                                                            )
+                                                                        }
+                                                                        className={`flex flex-col items-center justify-center rounded-2xl border p-3 transition-all ${datosCheckout.metodo_pago === 'transferencia' ? 'border-primary bg-primary/5 text-primary shadow-sm' : 'border-slate-100 text-slate-400 hover:border-slate-200 hover:bg-slate-50'}`}
+                                                                    >
+                                                                        <Landmark className="mb-2 h-5 w-5" />
+                                                                        <span className="text-[10px] font-black tracking-tight uppercase">
+                                                                            Transferencia
                                                                         </span>
                                                                     </button>
 
@@ -2366,7 +2395,53 @@ export default function MarketplaceShow({
                                                                             </span>
                                                                         </button>
                                                                     )}
+
+                                                                    {paymentConfig?.binance_pay_active && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                setDatosCheckout(
+                                                                                    {
+                                                                                        ...datosCheckout,
+                                                                                        metodo_pago:
+                                                                                            'binance_pay',
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                            className={`flex flex-col items-center justify-center rounded-2xl border p-3 transition-all ${datosCheckout.metodo_pago === 'binance_pay' ? 'border-amber-500 bg-amber-50 text-amber-700 shadow-sm' : 'border-slate-100 text-slate-400 hover:border-slate-200 hover:bg-slate-50'}`}
+                                                                        >
+                                                                            <QrCode className="mb-2 h-5 w-5" />
+                                                                            <span className="text-[10px] font-black tracking-tight uppercase">
+                                                                                Binance
+                                                                            </span>
+                                                                        </button>
+                                                                    )}
+
+                                                                    {paymentConfig?.crypto_active && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                setDatosCheckout(
+                                                                                    {
+                                                                                        ...datosCheckout,
+                                                                                        metodo_pago:
+                                                                                            'cripto',
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                            className={`flex flex-col items-center justify-center rounded-2xl border p-3 transition-all ${datosCheckout.metodo_pago === 'cripto' ? 'border-amber-500 bg-amber-50 text-amber-700 shadow-sm' : 'border-slate-100 text-slate-400 hover:border-slate-200 hover:bg-slate-50'}`}
+                                                                        >
+                                                                            <Coins className="mb-2 h-5 w-5" />
+                                                                            <span className="text-[10px] font-black tracking-tight uppercase">
+                                                                                Cripto
+                                                                            </span>
+                                                                        </button>
+                                                                    )}
                                                                 </div>
+                                                                <PaymentDetailsPreview
+                                                                    metodoPago={datosCheckout.metodo_pago}
+                                                                    paymentDetails={paymentDetails}
+                                                                />
                                                             </div>
 
                                                             <p className="text-sm font-semibold">
@@ -2394,8 +2469,7 @@ export default function MarketplaceShow({
                                                             >
                                                                 {procesando
                                                                     ? 'Enviando...'
-                                                                    : datosCheckout.metodo_pago ===
-                                                                        'efectivo'
+                                                                    : ['efectivo', 'transferencia', 'binance_pay', 'cripto'].includes(datosCheckout.metodo_pago)
                                                                       ? 'Confirmar Pedido'
                                                                       : `Pagar con ${datosCheckout.metodo_pago.charAt(0).toUpperCase() + datosCheckout.metodo_pago.slice(1)}`}
                                                             </Button>

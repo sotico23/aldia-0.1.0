@@ -36,7 +36,9 @@ class AvailablePaymentMethod implements ValidationRule
             'mercado pago', 'mercadopago', 'mp' => 'mercadopago',
             'tarjeta de débito', 'tarjeta de crédito', 'webpay plus' => 'webpay',
             'efectivo', 'cash' => 'efectivo',
-            'transferencia' => 'transferencia',
+            'transferencia', 'transferencia bancaria' => 'transferencia',
+            'binance', 'binance pay', 'binance_pay' => 'binance_pay',
+            'cripto', 'crypto', 'criptomonedas', 'billeteras cripto' => 'cripto',
             default => $normalized,
         };
     }
@@ -47,8 +49,7 @@ class AvailablePaymentMethod implements ValidationRule
             return;
         }
 
-        $available = app(PaymentGatewayResolver::class)->availableForOwner($this->resolveStoreUserId());
-        $allowed = array_merge(['efectivo', 'transferencia'], $available);
+        $allowed = app(PaymentGatewayResolver::class)->availableStorefrontMethodsForOwner($this->resolveStoreUserId());
 
         if (! in_array($value, $allowed, true)) {
             $fail('El método de pago seleccionado no está disponible para esta tienda.');

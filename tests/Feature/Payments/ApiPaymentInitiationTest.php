@@ -159,8 +159,8 @@ test('un comprador no puede pagar el pedido de otro cliente', function () {
 });
 
 test('el retorno de pago redirige al deep link de la app', function () {
-    config(['services.mobile.payment_scheme' => 'aldia']);
+    config(['services.mobile.payment_scheme' => 'cl.redcliente.shop']);
 
     $this->get('/api/v1/marketplace/payments/return?gateway=mercadopago&pedido=1&status=approved')
-        ->assertRedirect('aldia://payment?gateway=mercadopago&pedido=1&status=approved');
+        ->assertRedirect('cl.redcliente.shop://payment?gateway=mercadopago&pedido=1&status=approved');
 });

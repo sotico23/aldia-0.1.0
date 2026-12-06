@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\PaymentConfig;
 use App\Models\PublicProfile;
+use App\Models\TenantBankAccount;
+use App\Models\TenantCryptoWallet;
 use App\Models\User;
 use App\Scopes\OwnerScope;
 
@@ -51,28 +53,168 @@ class PaymentGatewayResolver
      * Métodos de pago públicos de una tienda para consumo de la APK.
      * Nunca expone credenciales: solo identificadores, etiquetas y disponibilidad.
      *
-     * @return list<array{id: string, label: string, enabled: bool}>
+     * @return list<array<string, mixed>>
      */
     public function publicMethodsForProfile(PublicProfile $profile): array
     {
         $available = $this->availableForOwner($profile->user_id);
+        $details = $this->publicPaymentDetailsForProfile($profile);
 
-        $methods = [
-            'efectivo' => 'Efectivo',
-            'transferencia' => 'Transferencia',
-            'webpay' => 'Tarjeta de débito / crédito (Webpay)',
-            'paypal' => 'PayPal',
-            'mercadopago' => 'Mercado Pago',
+        return [
+            [
+                'id' => 'efectivo',
+                'label' => 'Efectivo',
+                'enabled' => true,
+            ],
+            [
+                'id' => 'transferencia',
+                'label' => 'Transferencia',
+                'enabled' => true,
+                'bank_accounts' => $details['bank_accounts'],
+            ],
+            [
+                'id' => 'webpay',
+                'label' => 'Tarjeta de débito / crédito (Webpay)',
+                'enabled' => in_array('webpay', $available, true),
+            ],
+            [
+                'id' => 'paypal',
+                'label' => 'PayPal',
+                'enabled' => in_array('paypal', $available, true),
+            ],
+            [
+                'id' => 'mercadopago',
+                'label' => 'Mercado Pago',
+                'enabled' => in_array('mercadopago', $available, true),
+            ],
+            [
+                'id' => 'binance_pay',
+                'label' => 'Binance Pay',
+                'enabled' => $details['binance_pay'] !== null,
+                'binance_pay' => $details['binance_pay'],
+            ],
+            [
+                'id' => 'cripto',
+                'label' => 'Criptomonedas',
+                'enabled' => $details['crypto_wallets'] !== [],
+                'wallets' => $details['crypto_wallets'],
+            ],
         ];
+    }
 
-        return collect($methods)
-            ->map(fn (string $label, string $id): array => [
-                'id' => $id,
-                'label' => $label,
-                'enabled' => in_array($id, ['efectivo', 'transferencia'], true) || in_array($id, $available, true),
-            ])
+    /**
+     * Lista ordenada de identificadores de métodos de pago habilitados en tienda web/checkout.
+     *
+     * @return list<string>
+     */
+    public function availableStorefrontMethodsForOwner(int $userId): array
+    {
+        $methods = array_merge(['efectivo', 'transferencia'], $this->availableForOwner($userId));
+        $details = $this->publicPaymentDetailsForOwner($userId);
+
+        if ($details['binance_pay'] !== null) {
+            $methods[] = 'binance_pay';
+        }
+
+        if ($details['crypto_wallets'] !== []) {
+            $methods[] = 'cripto';
+        }
+
+        return $methods;
+    }
+
+    /**
+     * @return array{
+     *     bank_accounts: list<array<string, mixed>>,
+     *     binance_pay: array<string, mixed>|null,
+     *     crypto_wallets: list<array<string, mixed>>
+     * }
+     */
+    public function publicPaymentDetailsForProfile(PublicProfile $profile): array
+    {
+        $ownerId = $this->resolveOwnerId($profile->user_id) ?? $profile->owner_id;
+
+        if (! $ownerId) {
+            return [
+                'bank_accounts' => [],
+                'binance_pay' => null,
+                'crypto_wallets' => [],
+            ];
+        }
+
+        return $this->publicPaymentDetailsForOwnerId((int) $ownerId);
+    }
+
+    /**
+     * @return array{
+     *     bank_accounts: list<array<string, mixed>>,
+     *     binance_pay: array<string, mixed>|null,
+     *     crypto_wallets: list<array<string, mixed>>
+     * }
+     */
+    public function publicPaymentDetailsForOwner(int $userId): array
+    {
+        $ownerId = $this->resolveOwnerId($userId);
+
+        if (! $ownerId) {
+            return [
+                'bank_accounts' => [],
+                'binance_pay' => null,
+                'crypto_wallets' => [],
+            ];
+        }
+
+        return $this->publicPaymentDetailsForOwnerId($ownerId);
+    }
+
+    /**
+     * @return array{
+     *     bank_accounts: list<array<string, mixed>>,
+     *     binance_pay: array<string, mixed>|null,
+     *     crypto_wallets: list<array<string, mixed>>
+     * }
+     */
+    private function publicPaymentDetailsForOwnerId(int $ownerId): array
+    {
+        $bankAccounts = TenantBankAccount::withoutGlobalScope(OwnerScope::class)
+            ->where('owner_id', $ownerId)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (TenantBankAccount $account): array => $account->toPublicArray())
             ->values()
             ->all();
+
+        $wallets = TenantCryptoWallet::withoutGlobalScope(OwnerScope::class)
+            ->where('owner_id', $ownerId)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $binancePayModel = $wallets->first(fn (TenantCryptoWallet $wallet): bool => (bool) $wallet->is_binance_pay
+            && (filled($wallet->qr_path) || filled($wallet->pay_id) || filled($wallet->address)));
+
+        $cryptoWallets = $wallets
+            ->filter(fn (TenantCryptoWallet $wallet): bool => ! $wallet->is_binance_pay
+                && (filled($wallet->address) || filled($wallet->qr_path) || filled($wallet->pay_id)))
+            ->map(fn (TenantCryptoWallet $wallet): array => $wallet->toPublicArray())
+            ->values()
+            ->all();
+
+        return [
+            'bank_accounts' => $bankAccounts,
+            'binance_pay' => $binancePayModel?->toPublicArray(),
+            'crypto_wallets' => $cryptoWallets,
+        ];
+    }
+
+    private function resolveOwnerId(int $userId): ?int
+    {
+        $user = User::withoutGlobalScope(OwnerScope::class)->find($userId);
+
+        return $user?->getOwnerId();
     }
 
     /**

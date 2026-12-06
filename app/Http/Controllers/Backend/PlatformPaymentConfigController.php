@@ -66,6 +66,7 @@ class PlatformPaymentConfigController extends Controller implements HasMiddlewar
         if (! $config->exists) {
             $config->commerce_code = 'PRESET';
             $config->api_key = 'PRESET';
+            $config->is_active = false;
         }
 
         $config->use_platform_config = $validated['use_platform_config'];

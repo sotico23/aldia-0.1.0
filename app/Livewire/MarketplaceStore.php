@@ -4,13 +4,13 @@ namespace App\Livewire;
 
 use App\Models\Almacen;
 use App\Models\Categoria;
-use App\Models\PaymentConfig;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\PublicProfile;
 use App\Models\StoreReaction;
 use App\Models\StoreReview;
 use App\Scopes\OwnerScope;
+use App\Services\PaymentGatewayResolver;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -350,22 +350,23 @@ class MarketplaceStore extends Component
             return [];
         }
 
-        $config = PaymentConfig::resolveForOwner($store->user_id);
-        $metodos = ['efectivo', 'transferencia'];
+        return app(PaymentGatewayResolver::class)->availableStorefrontMethodsForOwner($store->user_id);
+    }
 
-        if ($config?->is_active) {
-            $metodos[] = 'webpay';
-        }
-
-        if ($config?->paypal_active) {
-            $metodos[] = 'paypal';
-        }
-
-        if ($config?->mercadopago_active) {
-            $metodos[] = 'mercadopago';
-        }
-
-        return $metodos;
+    /**
+     * @return array<string, string>
+     */
+    public function etiquetasMetodosPago(): array
+    {
+        return [
+            'efectivo' => 'Efectivo',
+            'transferencia' => 'Transferencia bancaria',
+            'webpay' => 'Webpay (Tarjeta débito / crédito)',
+            'paypal' => 'PayPal',
+            'mercadopago' => 'Mercado Pago',
+            'binance_pay' => 'Binance Pay',
+            'cripto' => 'Criptomonedas',
+        ];
     }
 
     public function render(): View
@@ -402,6 +403,8 @@ class MarketplaceStore extends Component
             'haComprado' => $this->haComprado($store),
             'yaOpino' => Auth::check() && $reviews->contains('user_id', Auth::id()),
             'metodosPago' => $this->metodosPago(),
+            'etiquetasMetodosPago' => $this->etiquetasMetodosPago(),
+            'paymentDetails' => app(PaymentGatewayResolver::class)->publicPaymentDetailsForProfile($store),
             'usuarioAutenticado' => Auth::check(),
         ]);
     }

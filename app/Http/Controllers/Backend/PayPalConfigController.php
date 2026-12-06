@@ -65,6 +65,7 @@ class PayPalConfigController extends Controller implements HasMiddleware
         if (! $config->exists) {
             $config->commerce_code = 'PRESET'; // Placeholder para obligatorios de Webpay si la tabla los pide
             $config->api_key = 'PRESET';
+            $config->is_active = false;
         }
 
         $config->paypal_client_id = $validated['paypal_client_id'];

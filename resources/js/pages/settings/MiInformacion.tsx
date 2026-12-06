@@ -19,6 +19,11 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import PaymentAccountsSection, {
+    type BankAccountItem,
+    type BinancePayItem,
+    type CryptoWalletItem,
+} from '@/components/settings/PaymentAccountsSection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -64,6 +69,10 @@ interface ProfileData {
 
 interface PageProps {
     profile: ProfileData;
+    canManagePaymentAccounts?: boolean;
+    bankAccounts?: BankAccountItem[];
+    binancePay?: BinancePayItem | null;
+    cryptoWallets?: CryptoWalletItem[];
     [key: string]: unknown;
 }
 
@@ -76,7 +85,13 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 export default function MiInformacion() {
     const { currency } = useCountry();
-    const { profile } = usePage<PageProps>().props;
+    const {
+        profile,
+        canManagePaymentAccounts = false,
+        bankAccounts = [],
+        binancePay = null,
+        cryptoWallets = [],
+    } = usePage<PageProps>().props;
     const [editando, setEditando] = useState(false);
     const [guardando, setGuardando] = useState(false);
     const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -766,6 +781,14 @@ export default function MiInformacion() {
                             </p>
                         </div>
                     </div>
+
+                    {canManagePaymentAccounts && (
+                        <PaymentAccountsSection
+                            bankAccounts={bankAccounts}
+                            binancePay={binancePay}
+                            cryptoWallets={cryptoWallets}
+                        />
+                    )}
 
                     <div className="rounded-lg border bg-card p-6 shadow-sm md:col-span-2">
                         <div className="mb-4 flex items-center gap-2">

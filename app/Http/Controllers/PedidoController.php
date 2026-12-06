@@ -15,6 +15,7 @@ use App\Notifications\ActualizacionEstadoPedidoNotification;
 use App\Notifications\NuevoPedidoNotification;
 use App\Rules\AvailablePaymentMethod;
 use App\Scopes\OwnerScope;
+use App\Services\PaymentGatewayResolver;
 use App\Traits\ErpSyncTrait;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -227,6 +228,7 @@ class PedidoController extends Controller
                 'name' => $pedido->user->name,
                 'telefono' => $pedido->user->telefono,
             ],
+            'paymentDetails' => app(PaymentGatewayResolver::class)->publicPaymentDetailsForProfile($publicProfile),
         ]);
     }
 
@@ -289,8 +291,13 @@ class PedidoController extends Controller
             'cliente:id,name',
         ]);
 
+        $paymentDetails = $pedido->publicProfile
+            ? app(PaymentGatewayResolver::class)->publicPaymentDetailsForProfile($pedido->publicProfile)
+            : null;
+
         return Inertia::render('marketplace/PedidoDetalle', [
             'pedido' => $pedido,
+            'paymentDetails' => $paymentDetails,
         ]);
     }
 

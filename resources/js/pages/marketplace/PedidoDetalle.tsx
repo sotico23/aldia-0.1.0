@@ -14,6 +14,9 @@ import {
     AlertCircle,
 } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
+import PaymentDetailsPreview, {
+    type StorePaymentDetails,
+} from '@/components/marketplace/PaymentDetailsPreview';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -83,9 +86,11 @@ interface Pedido {
 export default function PedidoDetalle({
     pedido,
     auth,
+    paymentDetails,
 }: {
     pedido: Pedido;
     auth: any;
+    paymentDetails?: StorePaymentDetails | null;
 }) {
     const { currency } = useCountry();
 
@@ -478,6 +483,15 @@ export default function PedidoDetalle({
                                 </div>
                             </CardContent>
                         </Card>
+
+                        {['transferencia', 'binance_pay', 'cripto'].includes(
+                            (pedido.metodo_pago || '').toLowerCase(),
+                        ) && (
+                            <PaymentDetailsPreview
+                                metodoPago={pedido.metodo_pago}
+                                paymentDetails={paymentDetails}
+                            />
+                        )}
                     </div>
 
                     {/* Chat */}

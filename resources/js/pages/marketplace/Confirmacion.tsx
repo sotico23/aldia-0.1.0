@@ -7,6 +7,9 @@ import {
     ArrowLeft,
     MessageCircle,
 } from 'lucide-react';
+import PaymentDetailsPreview, {
+    type StorePaymentDetails,
+} from '@/components/marketplace/PaymentDetailsPreview';
 import AppLayout from '@/layouts/app-layout';
 
 interface PedidoItem {
@@ -25,6 +28,7 @@ interface Pedido {
     subtotal: number;
     impuesto: number;
     nombre_cliente: string;
+    metodo_pago?: string | null;
     created_at: string;
     items: PedidoItem[];
 }
@@ -40,13 +44,6 @@ interface Vendedor {
     telefono?: string;
 }
 
-interface Props {
-    pedido: Pedido;
-    tienda: Tienda;
-    conversacion?: Conversacion;
-    vendedor?: Vendedor;
-}
-
 interface Conversacion {
     id: number;
     titulo: string;
@@ -56,6 +53,8 @@ interface Props {
     pedido: Pedido;
     tienda: Tienda;
     conversacion?: Conversacion;
+    vendedor?: Vendedor;
+    paymentDetails?: StorePaymentDetails | null;
 }
 
 const estadoSteps = [
@@ -71,6 +70,7 @@ export default function Confirmacion({
     tienda,
     conversacion,
     vendedor,
+    paymentDetails,
 }: Props) {
     const currentStepIndex = estadoSteps.findIndex(
         (s) => s.key === pedido.estado,
@@ -188,6 +188,17 @@ export default function Confirmacion({
                         </div>
                     </div>
                 </div>
+
+                {['transferencia', 'binance_pay', 'cripto'].includes(
+                    (pedido.metodo_pago || '').toLowerCase(),
+                ) && (
+                    <div className="mt-6">
+                        <PaymentDetailsPreview
+                            metodoPago={pedido.metodo_pago}
+                            paymentDetails={paymentDetails}
+                        />
+                    </div>
+                )}
 
                 <div className="mt-6 flex flex-wrap gap-4">
                     <Link

@@ -19,6 +19,13 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('mi-informacion', [UserProfileController::class, 'show'])->name('mi-informacion.show');
     Route::patch('mi-informacion', [UserProfileController::class, 'update'])->name('mi-informacion.update');
+    Route::post('mi-informacion/cuentas-bancarias', [UserProfileController::class, 'storeBankAccount'])->name('mi-informacion.bank-accounts.store');
+    Route::patch('mi-informacion/cuentas-bancarias/{bankAccount}', [UserProfileController::class, 'updateBankAccount'])->name('mi-informacion.bank-accounts.update');
+    Route::delete('mi-informacion/cuentas-bancarias/{bankAccount}', [UserProfileController::class, 'destroyBankAccount'])->name('mi-informacion.bank-accounts.destroy');
+    Route::post('mi-informacion/binance-pay', [UserProfileController::class, 'upsertBinancePay'])->name('mi-informacion.binance-pay.upsert');
+    Route::post('mi-informacion/billeteras-cripto', [UserProfileController::class, 'storeCryptoWallet'])->name('mi-informacion.crypto-wallets.store');
+    Route::patch('mi-informacion/billeteras-cripto/{cryptoWallet}', [UserProfileController::class, 'updateCryptoWallet'])->name('mi-informacion.crypto-wallets.update');
+    Route::delete('mi-informacion/billeteras-cripto/{cryptoWallet}', [UserProfileController::class, 'destroyCryptoWallet'])->name('mi-informacion.crypto-wallets.destroy');
 
     Route::get('comunidad', [ComunidadController::class, 'index'])->name('comunidad.index');
 });

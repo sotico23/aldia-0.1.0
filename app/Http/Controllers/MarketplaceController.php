@@ -11,6 +11,7 @@ use App\Models\PublicProfile;
 use App\Models\StoreReaction;
 use App\Models\StoreReview;
 use App\Scopes\OwnerScope;
+use App\Services\PaymentGatewayResolver;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -92,7 +93,9 @@ class MarketplaceController extends Controller
             ->orderBy('nombre')
             ->get();
 
-        $paymentConfig = PaymentConfig::resolveForOwner($publicProfile->user_id);
+        $resolver = app(PaymentGatewayResolver::class);
+        $availableGateways = $resolver->availableForOwner($publicProfile->user_id);
+        $paymentDetails = $resolver->publicPaymentDetailsForProfile($publicProfile);
 
         return view('marketplace.show', [
             'store' => $publicProfile,
@@ -101,11 +104,14 @@ class MarketplaceController extends Controller
             'reviews' => $reviews,
             'hasPurchased' => $hasPurchased,
             'userReview' => $userReview,
-            'paymentConfig' => $paymentConfig ? [
-                'is_active' => (bool) $paymentConfig->is_active,
-                'paypal_active' => (bool) $paymentConfig->paypal_active,
-                'mercadopago_active' => (bool) $paymentConfig->mercadopago_active,
-            ] : null,
+            'paymentConfig' => [
+                'is_active' => in_array('webpay', $availableGateways, true),
+                'paypal_active' => in_array('paypal', $availableGateways, true),
+                'mercadopago_active' => in_array('mercadopago', $availableGateways, true),
+                'binance_pay_active' => $paymentDetails['binance_pay'] !== null,
+                'crypto_active' => $paymentDetails['crypto_wallets'] !== [],
+            ],
+            'paymentDetails' => $paymentDetails,
         ]);
     }
 
@@ -254,7 +260,11 @@ class MarketplaceController extends Controller
             ->limit(4)
             ->get();
 
+        $resolver = app(PaymentGatewayResolver::class);
         $paymentConfig = PaymentConfig::resolveForOwner($publicProfile->user_id);
+        $availableGateways = $resolver->availableForOwner($publicProfile->user_id);
+        $paymentDetails = $resolver->publicPaymentDetailsForProfile($publicProfile);
+        $hasCrypto = $paymentDetails['binance_pay'] !== null || $paymentDetails['crypto_wallets'] !== [];
 
         return Inertia::render('marketplace/category', [
             'store' => $publicProfile,
@@ -262,11 +272,14 @@ class MarketplaceController extends Controller
             'productos' => $productos,
             'randomProductos' => $randomProductos,
             'ivaRate' => (float) config('taxes.iva_rate'),
-            'paymentConfig' => $paymentConfig ? [
-                'is_active' => (bool) $paymentConfig->is_active,
-                'paypal_active' => (bool) $paymentConfig->paypal_active,
-                'mercadopago_active' => (bool) $paymentConfig->mercadopago_active,
+            'paymentConfig' => ($paymentConfig || $hasCrypto) ? [
+                'is_active' => in_array('webpay', $availableGateways, true),
+                'paypal_active' => in_array('paypal', $availableGateways, true),
+                'mercadopago_active' => in_array('mercadopago', $availableGateways, true),
+                'binance_pay_active' => $paymentDetails['binance_pay'] !== null,
+                'crypto_active' => $paymentDetails['crypto_wallets'] !== [],
             ] : null,
+            'paymentDetails' => $paymentDetails,
         ]);
     }
 }

@@ -80,7 +80,7 @@ class WebpayController extends Controller
             'status' => $status,
         ]);
 
-        return redirect()->to(config('services.mobile.payment_scheme', 'aldia')."://payment?{$query}");
+        return redirect()->to(config('services.mobile.payment_scheme', 'cl.redcliente.shop')."://payment?{$query}");
     }
 
     /** Inicia una transacción Webpay y registra la sesión de pago local. */

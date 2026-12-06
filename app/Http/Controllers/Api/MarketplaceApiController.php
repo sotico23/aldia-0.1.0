@@ -4,15 +4,15 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Almacen;
-use App\Rules\AvailablePaymentMethod;
-use App\Services\CheckoutPaymentService;
-use App\Services\PaymentGatewayResolver;
 use App\Models\Categoria;
 use App\Models\Pedido;
 use App\Models\PedidoItem;
 use App\Models\Producto;
 use App\Models\PublicProfile;
+use App\Rules\AvailablePaymentMethod;
 use App\Scopes\OwnerScope;
+use App\Services\CheckoutPaymentService;
+use App\Services\PaymentGatewayResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -77,9 +77,14 @@ class MarketplaceApiController extends Controller
             ->where('is_active', true)
             ->firstOrFail();
 
+        $details = $resolver->publicPaymentDetailsForProfile($store);
+
         return response()->json([
             'success' => true,
             'methods' => $resolver->publicMethodsForProfile($store),
+            'bank_accounts' => $details['bank_accounts'],
+            'binance_pay' => $details['binance_pay'],
+            'crypto_wallets' => $details['crypto_wallets'],
         ]);
     }
 
@@ -131,7 +136,7 @@ class MarketplaceApiController extends Controller
             'status' => $validated['status'],
         ]);
 
-        return redirect()->to(config('services.mobile.payment_scheme', 'aldia')."://payment?{$query}");
+        return redirect()->to(config('services.mobile.payment_scheme', 'cl.redcliente.shop')."://payment?{$query}");
     }
 
     public function masterOverview(Request $request): JsonResponse
@@ -220,7 +225,7 @@ class MarketplaceApiController extends Controller
     }
 
     /** GET /api/v1/marketplace/stores/{slug} */
-    public function show(string $slug): JsonResponse
+    public function show(string $slug, PaymentGatewayResolver $resolver): JsonResponse
     {
         $store = $this->activeStore($slug);
 
@@ -229,6 +234,8 @@ class MarketplaceApiController extends Controller
             'store' => $this->storeResource($store, true),
             'categorias' => $this->categoriesFor($store),
             'almacenes' => $this->warehouses($store),
+            'payment_methods' => $resolver->publicMethodsForProfile($store),
+            'payment_details' => $resolver->publicPaymentDetailsForProfile($store),
         ]);
     }
 
@@ -607,6 +614,11 @@ class MarketplaceApiController extends Controller
         $store = $order->getRelation('publicProfile');
         $items = $order->getRelation('items') ?? collect();
 
+        $paymentDetails = null;
+        if ($store && in_array(mb_strtolower((string) $order->metodo_pago), ['transferencia', 'binance_pay', 'cripto'], true)) {
+            $paymentDetails = app(PaymentGatewayResolver::class)->publicPaymentDetailsForProfile($store);
+        }
+
         return [
             'id' => $order->id,
             'numero_pedido' => $order->numero_pedido,
@@ -627,6 +639,7 @@ class MarketplaceApiController extends Controller
             'total' => (float) $order->total,
             'metodo_pago' => $order->metodo_pago ?? 'Efectivo',
             'payment_status' => $order->payment_status ?? 'pending',
+            'payment_details' => $paymentDetails,
             'nombre_cliente' => $order->nombre_cliente ?? '',
             'telefono_cliente' => $order->telefono_cliente ?? '',
             'direccion_cliente' => $order->direccion_cliente ?? '',
