@@ -101,7 +101,7 @@ export const mainNavItems: ExtendedNavItem[] = [
         permission: 'comercial.*',
         items: [
             {
-                title: 'Fundamental',
+                title: 'Base Comercial',
                 href: '#',
                 items: [
                     {

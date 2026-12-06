@@ -15,10 +15,10 @@ class PermissionHelper
      */
     private static array $sidebarModuleMap = [
         // COMERCIAL (Gestión Comercial)
-        'comercial.categorias' => 'COMERCIAL:Fundamental',
-        'comercial.productos' => 'COMERCIAL:Fundamental',
-        'comercial.clientes' => 'COMERCIAL:Fundamental',
-        'inventario.almacenes' => 'COMERCIAL:Fundamental',
+        'comercial.categorias' => 'COMERCIAL:Base Comercial',
+        'comercial.productos' => 'COMERCIAL:Base Comercial',
+        'comercial.clientes' => 'COMERCIAL:Base Comercial',
+        'inventario.almacenes' => 'COMERCIAL:Base Comercial',
         'comercial.prospectos' => 'COMERCIAL:CRM & Ventas',
         'comercial.oportunidades' => 'COMERCIAL:CRM & Ventas',
         'comercial.cotizaciones' => 'COMERCIAL:CRM & Ventas',
@@ -145,7 +145,7 @@ class PermissionHelper
      * Orden de subgrupos dentro de cada módulo (debe coincidir con el Sidebar)
      */
     private static array $subgroupOrder = [
-        'COMERCIAL' => ['Fundamental', 'CRM & Ventas'],
+        'COMERCIAL' => ['Base Comercial', 'CRM & Ventas'],
         'OPERACIONES' => ['Inventario', 'Producción', 'Monitoreo'],
         'FACTURACIÓN' => ['Facturación', 'Cobranzas', 'Pagos', 'Contabilidad', 'Impuestos', 'Billeteras'],
         'FINANZAS' => ['Configuración', 'Webpay', 'PayPal', 'MercadoPago', 'Movimientos', 'Comisiones', 'SII (DTE)', 'Tesorería', 'Cupones'],

@@ -20,7 +20,7 @@ class CommercialGuideController extends Controller
     {
         $commercial = CommercialGuides::all();
         $groups = [
-            'Fundamental' => array_slice($commercial, 0, 4, preserve_keys: true),
+            'Base Comercial' => array_slice($commercial, 0, 4, preserve_keys: true),
             'CRM & Ventas' => array_slice($commercial, 4, preserve_keys: true),
             ...PlatformGuides::groups(),
         ];

@@ -22,7 +22,7 @@ test('organiza las guías de la plataforma desde el catálogo de aprendizaje', f
             ->component('LMS/Courses/CommercialGuides')
             ->where('guide', null)
             ->has('groups', 18)
-            ->where('groups.0.title', 'Fundamental')
+            ->where('groups.0.title', 'Base Comercial')
             ->has('groups.0.guides', 4)
             ->where('groups.1.title', 'CRM & Ventas')
             ->has('groups.1.guides', 7)

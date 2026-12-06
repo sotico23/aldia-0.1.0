@@ -47,7 +47,7 @@ test('el izquierdo filtra los submenus por los permisos del visitante', function
     $this->actingAs(sidebarUser(['comercial.productos.viewAny']));
 
     Livewire::test(AppSidebar::class)
-        ->assertSee('Gestión Comercial')->assertSee('Productos')->assertSee('Fundamental')
+        ->assertSee('Gestión Comercial')->assertSee('Productos')->assertSee('Base Comercial')
         ->assertDontSee('Clientes')->assertDontSee('CRM & Ventas')->assertDontSee('Gestión Humana');
 });
 

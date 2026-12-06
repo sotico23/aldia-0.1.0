@@ -14,7 +14,7 @@ return [
         'permission' => 'comercial.*',
         'items' => [
             [
-                'title' => 'Fundamental',
+                'title' => 'Base Comercial',
                 'href' => '#',
                 'items' => [
                     [
