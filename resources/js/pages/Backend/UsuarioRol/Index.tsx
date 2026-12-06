@@ -50,6 +50,7 @@ import {
     storeRole,
     updateRole,
     destroyRole,
+    resetUserPassword,
     updateStoreVerification,
 } from '@/actions/App/Http/Controllers/Backend/UsuarioRolController';
 import InputError from '@/components/input-error';
@@ -356,6 +357,10 @@ export default function Index({
     const [resettingPasswordUser, setResettingPasswordUser] =
         useState<User | null>(null);
     const [isPasswordResetOpen, setIsPasswordResetOpen] = useState(false);
+    const passwordForm = useForm({
+        password: '',
+        password_confirmation: '',
+    });
     const [banningUser, setBanningUser] = useState<User | null>(null);
     const [isBanConfirmOpen, setIsBanConfirmOpen] = useState(false);
     const [deletingUser, setDeletingUser] = useState<User | null>(null);
@@ -1245,7 +1250,7 @@ export default function Index({
                                                                             }}
                                                                         >
                                                                             <KeyRound className="h-3 w-3" />{' '}
-                                                                            Password
+                                                                            Contraseña
                                                                         </Button>
                                                                     </TooltipTrigger>
                                                                     <TooltipContent>
@@ -1516,7 +1521,8 @@ export default function Index({
                                                                                 true,
                                                                             );
                                                                         }}
-                                                                        title="Reset password"
+                                                                        title="Cambiar contraseña"
+                                                                        aria-label="Cambiar contraseña"
                                                                     >
                                                                         <KeyRound className="h-4 w-4" />
                                                                     </Button>
@@ -2445,7 +2451,7 @@ export default function Index({
                                                                     }}
                                                                 >
                                                                     <KeyRound className="h-3 w-3" />{' '}
-                                                                    Password
+                                                                    Contraseña
                                                                 </Button>
                                                             </TooltipTrigger>
                                                             <TooltipContent>
@@ -2893,6 +2899,21 @@ export default function Index({
                             />
                         </div>
                         <DialogFooter className="p-0">
+                            {masterData && editingUser && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="w-full rounded-xl"
+                                    onClick={() => {
+                                        setResettingPasswordUser(editingUser);
+                                        setIsUserEditOpen(false);
+                                        setIsPasswordResetOpen(true);
+                                    }}
+                                >
+                                    <KeyRound className="h-4 w-4" />
+                                    Cambiar contraseña
+                                </Button>
+                            )}
                             <Button type="submit" className="w-full rounded-xl">
                                 Guardar Cambios
                             </Button>
@@ -2904,14 +2925,21 @@ export default function Index({
             {/* === MODAL: RESTABLECER CONTRASEÑA === */}
             <Dialog
                 open={isPasswordResetOpen}
-                onOpenChange={setIsPasswordResetOpen}
+                onOpenChange={(open) => {
+                    if (!open && !passwordForm.processing) {
+                        setIsPasswordResetOpen(false);
+                        setResettingPasswordUser(null);
+                        passwordForm.reset();
+                        passwordForm.clearErrors();
+                    }
+                }}
             >
                 <DialogContent className="gap-0 p-0 sm:max-w-[425px]">
                     <div className="px-4 pt-4 sm:px-6 sm:pt-6">
                         <DialogHeader className="p-0">
                             <DialogTitle className="flex items-center gap-2 text-xl font-bold">
                                 <KeyRound className="h-5 w-5 text-primary" />
-                                Restablecer Contraseña
+                                Cambiar contraseña
                             </DialogTitle>
                             <DialogDescription>
                                 Ingresa la nueva contraseña para{' '}
@@ -2923,30 +2951,19 @@ export default function Index({
                         onSubmit={(e) => {
                             e.preventDefault();
                             if (!resettingPasswordUser) return;
-                            const password = (
-                                document.getElementById(
-                                    'reset-password',
-                                ) as HTMLInputElement
-                            )?.value;
-                            const passwordConfirmation = (
-                                document.getElementById(
-                                    'reset-password-confirmation',
-                                ) as HTMLInputElement
-                            )?.value;
-                            router.post(
-                                route(
-                                    'usuarios-roles.user.reset-password',
-                                    resettingPasswordUser.id,
-                                ),
-                                {
-                                    password,
-                                    password_confirmation: passwordConfirmation,
-                                },
+                            passwordForm.post(
+                                resetUserPassword.url(resettingPasswordUser.id),
                                 {
                                     preserveScroll: true,
                                     onSuccess: () => {
                                         setIsPasswordResetOpen(false);
                                         setResettingPasswordUser(null);
+                                        passwordForm.setDefaults({
+                                            password: '',
+                                            password_confirmation: '',
+                                        });
+                                        passwordForm.reset();
+                                        passwordForm.clearErrors();
                                     },
                                 },
                             );
@@ -2954,32 +2971,59 @@ export default function Index({
                         className="space-y-4 px-4 py-4 sm:px-6"
                     >
                         <div className="space-y-2">
-                            <Label className="text-sm font-medium">
+                            <Label
+                                htmlFor="reset-password"
+                                className="text-sm font-medium"
+                            >
                                 Nueva Contraseña
                             </Label>
                             <Input
                                 id="reset-password"
                                 type="password"
+                                autoComplete="new-password"
+                                value={passwordForm.data.password}
+                                onChange={(event) =>
+                                    passwordForm.setData(
+                                        'password',
+                                        event.target.value,
+                                    )
+                                }
                                 className="h-10 rounded-xl"
                                 required
                                 minLength={8}
                             />
+                            <InputError message={passwordForm.errors.password} />
                         </div>
                         <div className="space-y-2">
-                            <Label className="text-sm font-medium">
+                            <Label
+                                htmlFor="reset-password-confirmation"
+                                className="text-sm font-medium"
+                            >
                                 Confirmar Contraseña
                             </Label>
                             <Input
                                 id="reset-password-confirmation"
                                 type="password"
+                                autoComplete="new-password"
+                                value={passwordForm.data.password_confirmation}
+                                onChange={(event) =>
+                                    passwordForm.setData(
+                                        'password_confirmation',
+                                        event.target.value,
+                                    )
+                                }
                                 className="h-10 rounded-xl"
                                 required
                                 minLength={8}
                             />
                         </div>
                         <DialogFooter className="p-0">
-                            <Button type="submit" className="w-full rounded-xl">
-                                Restablecer
+                            <Button
+                                type="submit"
+                                className="w-full rounded-xl"
+                                disabled={passwordForm.processing}
+                            >
+                                Guardar contraseña
                             </Button>
                         </DialogFooter>
                     </form>
