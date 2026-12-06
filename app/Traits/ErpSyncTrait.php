@@ -18,66 +18,59 @@ use Illuminate\Support\Facades\DB;
 
 trait ErpSyncTrait
 {
-    /**
-     * Sincroniza un pedido confirmado con el ERP (Ventas, Tesorería, Contabilidad, Inventario).
-     *
-     * @throws StockInsufficientException
-     */
-    public function syncPedidoToErp(Pedido $pedido): void
+    public function syncPedidoToErp(Pedido $pedido): ?Venta
     {
-        if ($pedido->erp_synced_at !== null) {
-            return;
-        }
-
-        $publicProfile = $pedido->publicProfile()->withoutGlobalScope(OwnerScope::class)->first();
-        if (! $publicProfile) {
-            return;
-        }
-
-        $vendedorId = $publicProfile->user_id;
-        $vendedorOwnerId = $publicProfile->owner_id;
-
-        DB::transaction(function () use ($pedido, $vendedorId, $vendedorOwnerId) {
-            // 1. Validar stock insuficiente ANTES de procesar
-            $this->validarStockPedido($pedido);
-
-            // 2. Asegurar registro de Cliente para el Vendedor
-            $clienteEmail = $pedido->cliente->email ?? "guest_{$pedido->id}@marketplace.com";
-            $clienteErp = Cliente::withoutGlobalScope(OwnerScope::class)
-                ->where('email', $clienteEmail)
-                ->first();
-
-            if (! $clienteErp) {
-                $clienteErp = Cliente::withoutGlobalScope(OwnerScope::class)->create([
-                    'email' => $clienteEmail,
-                    'user_id' => $vendedorId,
-                    'nombre' => $pedido->nombre_cliente,
-                    'telefono' => $pedido->telefono_cliente ?? '',
-                    'direccion' => $pedido->direccion_cliente ?? '',
-                    'activo' => true,
-                    'owner_id' => $vendedorOwnerId,
-                ]);
+        return DB::transaction(function () use ($pedido): ?Venta {
+            $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->lockForUpdate()->findOrFail($pedido->id);
+            $perfil = $pedido->pickupStore;
+            if ($pedido->estado === 'cancelado' || ! $perfil) {
+                return null;
             }
 
-            // 3. Mapear método de pago
-            $metodoPagoErp = match (strtolower($pedido->metodo_pago ?? '')) {
-                'efectivo' => 'efectivo',
-                'tarjeta', 'debito', 'credito', 'webpay', 'paypal', 'mercadopago' => 'tarjeta',
-                'transferencia' => 'transferencia',
-                default => 'otro'
-            };
+            $existente = $pedido->ventaMarketplaceRegistrada();
+            if ($existente) {
+                $existente->update([
+                    'pedido_marketplace_id' => $pedido->id,
+                    'numero' => $existente->numero ?: $pedido->numeroVentaMarketplace(),
+                ]);
+                $pedido->update(['erp_synced_at' => $pedido->erp_synced_at ?? $existente->created_at ?? now()]);
 
-            // 4. Crear Venta
-            $venta = Venta::withoutGlobalScope(OwnerScope::class)->create([
-                'numero' => str_replace('PED-', 'VMT-', $pedido->numero_pedido),
-                'cliente_id' => $clienteErp->id,
+                return $existente;
+            }
+            if ($pedido->erp_synced_at) {
+                return null;
+            }
+
+            $ownerId = $perfil->owner_id;
+            $vendedorId = $perfil->user_id;
+            $fecha = now();
+            $cliente = Cliente::withoutGlobalScope(OwnerScope::class)->firstOrCreate([
+                'owner_id' => $ownerId,
+                'email' => $pedido->cliente?->email ?? "guest_{$pedido->id}@marketplace.com",
+            ], [
                 'user_id' => $vendedorId,
-                'owner_id' => $vendedorOwnerId,
-                'fecha' => now(),
+                'nombre' => $pedido->nombre_cliente,
+                'telefono' => $pedido->telefono_cliente ?? '',
+                'direccion' => $pedido->direccion_cliente ?? '',
+                'activo' => true,
+            ]);
+
+            $venta = Venta::create([
+                'pedido_marketplace_id' => $pedido->id,
+                'numero' => $pedido->numeroVentaMarketplace(),
+                'cliente_id' => $cliente->id,
+                'user_id' => $vendedorId,
+                'owner_id' => $ownerId,
+                'fecha' => $fecha->toDateString(),
                 'subtotal' => $pedido->subtotal,
                 'iva' => $pedido->impuesto,
                 'total' => $pedido->total,
-                'metodo_pago' => $metodoPagoErp,
+                'metodo_pago' => match (strtolower($pedido->metodo_pago ?? '')) {
+                    'efectivo' => 'efectivo',
+                    'tarjeta', 'debito', 'credito', 'webpay', 'paypal', 'mercadopago' => 'tarjeta',
+                    'transferencia' => 'transferencia',
+                    default => 'otro',
+                },
                 'estado' => 'pagada',
                 'delivery_recipient_name' => $pedido->nombre_cliente,
                 'delivery_phone' => $pedido->telefono_cliente,
@@ -85,130 +78,102 @@ trait ErpSyncTrait
                 'notas' => "Originado desde Pedido Marketplace #{$pedido->numero_pedido}. ".($pedido->notas ?? ''),
             ]);
 
-            // 5. Obtener almacén por defecto para el vendedor
-            $almacenId = $this->obtenerAlmacenDefault($vendedorOwnerId);
+            $almacenes = Almacen::withoutGlobalScope(OwnerScope::class)
+                ->where('owner_id', $ownerId)->where('activo', true)->select('id');
+            $salidas = [];
+            $items = $pedido->items()->withoutGlobalScope(OwnerScope::class)->orderBy('producto_id')->orderBy('id')->get();
+            foreach ($items as $item) {
+                $producto = Producto::withoutGlobalScope(OwnerScope::class)->whereKey($item->producto_id)->where('owner_id', $ownerId)->first();
+                $cantidad = (float) $item->cantidad;
+                if (! $producto) {
+                    throw new StockInsufficientException("Producto #{$item->producto_id}", $cantidad, 0, $item->producto_id);
+                }
 
-            // 6. Procesar items: DetalleVenta + InventoryMovement
-            $productosMap = Producto::whereIn('id', collect($pedido->items)->pluck('producto_id'))
-                ->get()
-                ->keyBy('id');
+                if (! $producto->is_service) {
+                    $inventarios = Inventario::withoutGlobalScope(OwnerScope::class)
+                        ->where('producto_id', $producto->id)
+                        ->whereIn('almacen_id', clone $almacenes)
+                        ->where('cantidad', '>', 0)
+                        ->orderBy('almacen_id')
+                        ->lockForUpdate()
+                        ->get();
 
-            foreach ($pedido->items as $item) {
-                $producto = $productosMap->get($item->producto_id);
-                $contenido = (float) ($producto->contenido_por_unidad ?? 1.0);
-                $pesoBase = (float) ($producto->peso_base ?? 0.0);
-                $subtotalMetrica = ($item->cantidad * $contenido) + ($item->cantidad * $pesoBase);
+                    $disponible = round((float) $inventarios->sum('cantidad'), 3);
+                    if ($disponible < $cantidad) {
+                        throw new StockInsufficientException($producto->nombre, $cantidad, $disponible, $producto->id);
+                    }
 
-                DetalleVenta::create([
+                    $pendiente = $cantidad;
+                    foreach ($inventarios as $inventario) {
+                        $descuento = min($pendiente, $inventario->cantidad);
+                        $inventario->decrement('cantidad', $descuento);
+                        InventoryMovement::create([
+                            'venta_id' => $venta->id,
+                            'owner_id' => $ownerId,
+                            'user_id' => $vendedorId,
+                            'product_id' => $producto->id,
+                            'source_warehouse_id' => $inventario->almacen_id,
+                            'type' => 'EGRESO',
+                            'quantity' => $descuento,
+                            'description' => "Venta marketplace #{$pedido->numero_pedido} - Venta #{$venta->id}",
+                        ]);
+                        $salidas[$inventario->almacen_id] = ($salidas[$inventario->almacen_id] ?? 0) + $descuento;
+                        $pendiente = round($pendiente - $descuento, 3);
+                        if ($pendiente <= 0) {
+                            break;
+                        }
+                    }
+                }
+
+                $detalle = new DetalleVenta([
                     'venta_id' => $venta->id,
-                    'producto_id' => $item->producto_id,
-                    'cantidad' => $item->cantidad,
+                    'producto_id' => $producto->id,
+                    'cantidad' => $cantidad,
                     'precio_unitario' => $item->precio_unitario,
                     'subtotal' => $item->subtotal,
-                    'subtotal_metrica' => $subtotalMetrica,
                 ]);
-
-                // Generar movimiento de inventario (EGRESO)
-                InventoryMovement::registrarMovimiento(
-                    productId: (int) $item->producto_id,
-                    userId: $vendedorId,
-                    type: 'EGRESO',
-                    quantity: (int) $item->cantidad,
-                    sourceWarehouseId: $almacenId,
-                    description: "Venta marketplace #{$pedido->numero_pedido} - Venta #{$venta->id}",
-                    ownerId: $vendedorOwnerId,
-                );
+                $detalle->setRelation('producto', $producto)->forceFill(['owner_id' => $ownerId])->save();
             }
 
-            // 7. Registro en Tesorería
-            Tesoreria::withoutGlobalScope(OwnerScope::class)->create([
+            if ($salidas !== []) {
+                $venta->update(['almacen_id' => array_key_first($salidas)]);
+                $venta->almacenes()->attach(array_map(fn (float $cantidad): array => ['cantidad_descontada' => $cantidad], $salidas));
+            }
+
+            Tesoreria::create([
                 'tipo' => 'ingreso',
                 'monto' => $pedido->total,
                 'cuenta' => 'Caja/Banco',
                 'descripcion' => "Venta Marketplace - Pedido #{$pedido->numero_pedido}",
-                'fecha' => now(),
+                'fecha' => $fecha,
+                'referencia' => $venta->numero,
                 'user_id' => $vendedorId,
-                'owner_id' => $vendedorOwnerId,
+                'owner_id' => $ownerId,
             ]);
 
-            // 8. Asiento Contable
-            $asiento = Asiento::withoutGlobalScope(OwnerScope::class)->create([
-                'fecha' => now(),
-                'numero' => 'AS-VMT-'.time(),
+            $asiento = Asiento::create([
+                'fecha' => $fecha,
+                'numero' => 'AS-'.$venta->numero,
                 'descripcion' => "Registro de venta marketplace #{$pedido->numero_pedido}",
                 'tipo' => 'venta',
                 'total_debe' => $pedido->total,
                 'total_haber' => $pedido->total,
                 'estado' => true,
-                'owner_id' => $vendedorOwnerId,
+                'owner_id' => $ownerId,
             ]);
-
-            $asiento->detalles()->create([
-                'cuenta' => 'Caja/Banco', 'cuenta_codigo' => '1.1.01', 'debe' => $pedido->total, 'haber' => 0, 'owner_id' => $vendedorOwnerId,
+            $asiento->detalles()->createMany([
+                ['cuenta' => 'Caja/Banco', 'cuenta_codigo' => '1.1.01', 'debe' => $pedido->total, 'haber' => 0, 'owner_id' => $ownerId],
+                ['cuenta' => 'Ventas Marketplace', 'cuenta_codigo' => '4.1.01', 'debe' => 0, 'haber' => $pedido->total - $pedido->impuesto, 'owner_id' => $ownerId],
             ]);
-
-            $asiento->detalles()->create([
-                'cuenta' => 'Ventas Marketplace', 'cuenta_codigo' => '4.1.01', 'debe' => 0, 'haber' => $pedido->subtotal, 'owner_id' => $vendedorOwnerId,
-            ]);
-
             if ($pedido->impuesto > 0) {
                 $asiento->detalles()->create([
-                    'cuenta' => 'IVA Débito Fiscal', 'cuenta_codigo' => '2.1.03', 'debe' => 0, 'haber' => $pedido->impuesto, 'owner_id' => $vendedorOwnerId,
+                    'cuenta' => 'IVA Débito Fiscal', 'cuenta_codigo' => '2.1.03', 'debe' => 0, 'haber' => $pedido->impuesto, 'owner_id' => $ownerId,
                 ]);
             }
 
-            // 9. Marcar sync solo si todo fue exitoso
-            $pedido->update(['erp_synced_at' => now()]);
-        });
-    }
+            $pedido->update(['erp_synced_at' => $fecha]);
 
-    /**
-     * Valida que todo el pedido tenga stock suficiente antes de procesar.
-     *
-     * @throws StockInsufficientException
-     */
-    private function validarStockPedido(Pedido $pedido): void
-    {
-        foreach ($pedido->items as $item) {
-            $producto = Producto::withoutGlobalScope(OwnerScope::class)
-                ->where('id', $item->producto_id)
-                ->first();
-
-            if (! $producto) {
-                throw new StockInsufficientException(
-                    productName: "Producto #{$item->producto_id}",
-                    requested: (float) $item->cantidad,
-                    available: 0,
-                    productId: (int) $item->producto_id,
-                );
-            }
-
-            $stockTotal = Inventario::withoutGlobalScope(OwnerScope::class)
-                ->where('producto_id', $item->producto_id)
-                ->sum('cantidad');
-
-            if ((float) $stockTotal < (float) $item->cantidad) {
-                throw new StockInsufficientException(
-                    productName: $producto->nombre,
-                    requested: (float) $item->cantidad,
-                    available: (float) $stockTotal,
-                    productId: $producto->id,
-                );
-            }
-        }
-    }
-
-    /**
-     * Obtiene el almacén principal del tenant para generar movimientos de egreso.
-     */
-    private function obtenerAlmacenDefault(int $ownerId): ?int
-    {
-        $almacen = Almacen::withoutGlobalScope(OwnerScope::class)
-            ->where('owner_id', $ownerId)
-            ->where('activo', true)
-            ->orderBy('id')
-            ->first();
-
-        return $almacen?->id;
+            return $venta;
+        }, attempts: 3);
     }
 }

@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Backend\ConversacionPedidoController;
 use App\Http\Controllers\Controller;
 use App\Models\Conversacion;
+use App\Models\MensajeConversacion;
 use App\Models\Pedido;
 use App\Scopes\OwnerScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MarketplaceOrderChatController extends Controller
 {
@@ -53,6 +56,27 @@ class MarketplaceOrderChatController extends Controller
     public function destroy(Request $request, int $order, int $message): JsonResponse
     {
         return $this->chat->eliminarMensaje($request, $this->conversation($request, $order), $message);
+    }
+
+    public function attachment(MensajeConversacion $message): StreamedResponse
+    {
+        $disk = Storage::disk('public');
+        abort_unless($message->file_path && $disk->exists($message->file_path), 404);
+
+        $previewType = match (strtolower(pathinfo($message->file_path, PATHINFO_EXTENSION))) {
+            'pdf' => 'application/pdf',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'gif' => 'image/gif',
+            'webp' => 'image/webp',
+            default => null,
+        };
+
+        return $disk->response($message->file_path, $message->attachmentName(), [
+            'Content-Type' => $previewType ?? 'application/octet-stream',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ], $previewType ? 'inline' : 'attachment');
     }
 
     private function conversation(Request $request, int $order): Conversacion

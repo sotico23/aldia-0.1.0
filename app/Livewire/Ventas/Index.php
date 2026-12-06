@@ -310,7 +310,7 @@ class Index extends Component
                 ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', $this->form['almacen_ids'] ?? []))->orderBy('nombre')->get(['id', 'nombre']) : collect(),
             'productos' => $this->formOpen ? Producto::where('owner_id', $owner)
                 ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', array_column($this->form['productos'] ?? [], 'producto_id')))->orderBy('nombre')->get(['id', 'nombre', 'codigo', 'envase_retornable']) : collect(),
-            'ventaDetalle' => $this->detalle === null ? null : $base->with(['cliente', 'almacen', 'detalleVentas.producto', 'almacenes'])->find($this->detalle),
+            'ventaDetalle' => $this->detalle === null ? null : $base->with(['cliente', 'almacen', 'detalleVentas.producto', 'almacenes', 'egresosMarketplace.sourceWarehouse'])->find($this->detalle),
             'repartidores' => $this->ventaEntrega === null ? [] : app(EntregaController::class)->repartidoresDisponibles($owner),
             'moneda' => Currency::fromCountry(auth()->user()->country ?? 'CL')->value,
         ])->layout('components.app-layout', [

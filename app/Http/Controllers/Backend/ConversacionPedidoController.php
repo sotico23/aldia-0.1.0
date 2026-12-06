@@ -87,7 +87,7 @@ class ConversacionPedidoController extends Controller
                     ],
                 ];
                 if ($msg->file_path) {
-                    $data['file_url'] = asset('storage/'.$msg->file_path);
+                    $data['file_url'] = $msg->attachmentUrl();
                     $data['file_name'] = $msg->attachmentName();
                     $data['is_image'] = in_array(pathinfo($msg->file_path, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp']);
                 }
@@ -124,7 +124,7 @@ class ConversacionPedidoController extends Controller
 
         return response()->json(['mensajes' => $mensajes->map(fn (MensajeConversacion $mensaje): array => [
             ...$mensaje->toArray(),
-            'file_url' => $mensaje->file_path ? asset('storage/'.$mensaje->file_path) : null,
+            'file_url' => $mensaje->attachmentUrl(),
             'file_name' => $mensaje->attachmentName(),
             'is_image' => $mensaje->file_path && in_array(pathinfo($mensaje->file_path, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp'], true),
         ])]);
@@ -182,7 +182,7 @@ class ConversacionPedidoController extends Controller
         }
 
         if ($mensaje->file_path) {
-            $mensaje->file_url = asset('storage/'.$mensaje->file_path);
+            $mensaje->file_url = $mensaje->attachmentUrl();
             $mensaje->file_name = $mensaje->attachmentName();
             $mensaje->is_image = in_array(pathinfo($mensaje->file_path, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp']);
         }

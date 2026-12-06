@@ -7,6 +7,7 @@
         'nota_credito' => 'Nota de crédito',
         'cotizacion' => 'Cotización',
     ][$ventaDetalle->tipo_documento] ?? 'Orden de venta';
+    $egresosPorProducto = $ventaDetalle->egresosMarketplace->groupBy('product_id');
     $almacenesLabel = $ventaDetalle->almacenes->pluck('nombre')->join(', ')
         ?: ($ventaDetalle->almacen?->nombre ?: '—');
 @endphp
@@ -21,7 +22,7 @@
                 </svg>
             </button>
             <span class="inline-flex rounded-full bg-white/20 px-3 py-1 text-[10px] font-bold uppercase tracking-widest">Detalle de venta</span>
-            <h2 id="titulo-venta-detalle" class="mt-3 text-2xl font-black uppercase tracking-tight sm:text-3xl">{{ $ventaDetalle->numero }}</h2>
+            <h2 id="titulo-venta-detalle" class="mt-3 break-words text-2xl font-black uppercase tracking-tight sm:text-3xl">{{ $ventaDetalle->numero_factura }}</h2>
             <p class="mt-1 text-sm text-white/80">{{ $cliente?->nombre ?: 'Cliente general' }} · {{ $ventaDetalle->fecha?->format('d-m-Y') }}</p>
         </header>
 
@@ -59,7 +60,12 @@
                             <tbody class="divide-y divide-slate-100">
                                 @forelse($ventaDetalle->detalleVentas as $linea)
                                     <tr>
-                                        <td class="py-2 pr-2 text-slate-800">{{ $linea->producto?->nombre ?: 'Producto eliminado' }}</td>
+                                        <td class="py-2 pr-2 text-slate-800">
+                                            {{ $linea->producto?->nombre ?: 'Producto eliminado' }}
+                                            @if ($egresos = $egresosPorProducto->get($linea->producto_id))
+                                                <p class="mt-1 text-xs text-slate-500">{{ $egresos->pluck('sourceWarehouse.nombre')->filter()->unique()->join(', ') }}</p>
+                                            @endif
+                                        </td>
                                         <td class="py-2 text-center text-slate-600">{{ $linea->cantidad }}</td>
                                         <td class="whitespace-nowrap py-2 text-right text-slate-600">{{ $money($linea->precio_unitario, $ventaDetalle->currency) }}</td>
                                         <td class="whitespace-nowrap py-2 text-right font-semibold text-slate-800">{{ $money($linea->subtotal, $ventaDetalle->currency) }}</td>
@@ -98,7 +104,8 @@
                     <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                         <h3 class="mb-3 border-b border-slate-100 pb-3 font-bold text-slate-800">Resumen</h3>
                         <dl class="space-y-2 text-sm">
-                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Fecha</dt><dd class="font-semibold text-slate-800">{{ $ventaDetalle->fecha?->format('d-m-Y H:i') }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Fecha</dt><dd class="font-semibold text-slate-800">{{ $ventaDetalle->fecha?->format('d-m-Y') }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Hora de registro</dt><dd class="font-semibold text-slate-800">{{ $ventaDetalle->created_at?->format('H:i') ?: '—' }}</dd></div>
                             <div class="flex justify-between gap-3"><dt class="text-slate-500">Almacén</dt><dd class="text-right font-semibold text-slate-800">{{ $almacenesLabel }}</dd></div>
                             <div class="flex justify-between gap-3"><dt class="text-slate-500">Método de pago</dt><dd class="font-semibold text-slate-800">{{ $ventaDetalle->metodo_pago ?: '—' }}</dd></div>
                             <div class="flex justify-between gap-3 border-t border-slate-100 pt-2"><dt class="text-slate-500">Subtotal</dt><dd class="font-semibold text-slate-800">{{ $money($ventaDetalle->subtotal, $ventaDetalle->currency) }}</dd></div>

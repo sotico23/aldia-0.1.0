@@ -132,6 +132,29 @@ class Pedido extends Model
         return $this->hasMany(PedidoItem::class);
     }
 
+    public function numeroVentaMarketplace(): string
+    {
+        return str_starts_with($this->numero_pedido, 'PED-')
+            ? 'VMT-'.substr($this->numero_pedido, 4)
+            : 'VMT-'.$this->numero_pedido;
+    }
+
+    public function ventaMarketplaceRegistrada(): ?Venta
+    {
+        $ownerId = $this->pickupStore?->owner_id ?? $this->owner_id;
+
+        return Venta::withoutGlobalScope(OwnerScope::class)
+            ->where('owner_id', $ownerId)
+            ->where(function ($query): void {
+                $query->where('pedido_marketplace_id', $this->id)
+                    ->orWhereIn('numero', [$this->numeroVentaMarketplace(), 'V-'.$this->numero_pedido])
+                    ->orWhere('notas', 'Generado automáticamente desde Pedido #'.$this->numero_pedido);
+            })
+            ->orderByRaw('CASE WHEN pedido_marketplace_id = ? THEN 0 WHEN numero = ? THEN 1 ELSE 2 END', [$this->id, $this->numeroVentaMarketplace()])
+            ->oldest('id')
+            ->first();
+    }
+
     public function conversacion(): HasOne
     {
         return $this->hasOne(Conversacion::class);

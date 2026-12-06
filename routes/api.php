@@ -275,6 +275,8 @@ Route::prefix('v1/driver')->group(function () {
 // pedidos requieren el PAT de Sanctum emitido por /api/v1/auth/login.
 // -----------------------------------------------------------------------------
 Route::prefix('v1/marketplace')->middleware('throttle:60,1')->group(function () {
+    Route::get('order-message-attachments/{message}', [MarketplaceOrderChatController::class, 'attachment'])
+        ->whereNumber('message')->middleware('signed:relative')->name('api.marketplace.order-messages.attachment');
     Route::get('stores', [MarketplaceApiController::class, 'stores'])
         ->name('api.marketplace.stores');
     Route::get('stores/{slug}', [MarketplaceApiController::class, 'show'])

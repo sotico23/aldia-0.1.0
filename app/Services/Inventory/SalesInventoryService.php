@@ -299,6 +299,23 @@ class SalesInventoryService
     public function restoreSaleInventory(Venta $venta): void
     {
         DB::transaction(function () use ($venta) {
+            $egresos = $venta->egresosMarketplace()->where('owner_id', $venta->owner_id)->get();
+            if ($egresos->isNotEmpty()) {
+                foreach ($egresos as $egreso) {
+                    InventoryMovement::registrarMovimiento(
+                        productId: $egreso->product_id,
+                        userId: auth()->id() ?? $venta->user_id,
+                        type: 'INGRESO',
+                        quantity: (float) $egreso->quantity,
+                        destinationWarehouseId: $egreso->source_warehouse_id,
+                        description: "Restauración por cancelación Venta #{$venta->id}",
+                        ownerId: $venta->owner_id,
+                    );
+                }
+
+                return;
+            }
+
             $venta->load(['detalleVentas.producto', 'almacenes']);
             $almacenIds = $venta->almacenes->pluck('id')->toArray();
 

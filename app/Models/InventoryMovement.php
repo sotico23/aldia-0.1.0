@@ -49,6 +49,7 @@ class InventoryMovement extends Model
 
     protected $fillable = [
         'owner_id',
+        'venta_id',
         'user_id',
         'product_id',
         'source_warehouse_id',

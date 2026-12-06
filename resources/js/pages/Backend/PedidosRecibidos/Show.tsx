@@ -1,4 +1,5 @@
 import { Head, Link, useForm, router } from '@inertiajs/react';
+import { generarVenta } from '@/actions/App/Http/Controllers/Backend/PedidoRecibidoController';
 import {
     ArrowLeft,
     Clock,
@@ -101,7 +102,7 @@ interface Pedido {
     conversacion?: { id: number; mensajes: Mensaje[] };
 }
 
-export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
+export default function Show({ pedido, auth, ventaRegistrada }: { pedido: Pedido; auth: any; ventaRegistrada?: boolean }) {
     const { currency } = useCountry();
 
     const [mensajes, setMensajes] = useState<Mensaje[]>(
@@ -113,6 +114,8 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
     const [typingUser, setTypingUser] = useState<string | null>(null);
     const [connected, setConnected] = useState(false);
     const [isSending, setIsSending] = useState(false);
+    const [convirtiendo, setConvirtiendo] = useState(false);
+    const [errorVenta, setErrorVenta] = useState('');
     const [messageAction, setMessageAction] = useState<{
         id: number;
         content: string;
@@ -169,12 +172,18 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
     };
 
     const handleGenerarVenta = () => {
+        if (convirtiendo || ventaRegistrada) return;
         if (
             confirm(
                 '¿Estás seguro de que quieres convertir este pedido en una Venta Oficial?',
             )
         ) {
-            router.post(`/pedidos-recibidos/${pedido.id}/venta`);
+            setConvirtiendo(true);
+            setErrorVenta('');
+            router.post(generarVenta.url(pedido.id), {}, {
+                onError: (errors) => setErrorVenta(errors.venta ?? 'No se pudo registrar la venta.'),
+                onFinish: () => setConvirtiendo(false),
+            });
         }
     };
 
@@ -596,16 +605,19 @@ export default function Show({ pedido, auth }: { pedido: Pedido; auth: any }) {
                             </form>
                         )}
 
-                        {canGenerarVenta && (
+                        {ventaRegistrada ? (
+                            <Badge variant="secondary">Venta registrada</Badge>
+                        ) : canGenerarVenta && (
                             <Button
                                 onClick={handleGenerarVenta}
-                                disabled={pedido.estado === 'cancelado'}
+                                disabled={pedido.estado === 'cancelado' || convirtiendo}
                                 className="w-full bg-green-600 text-white hover:bg-green-700 @min-[40rem]:w-auto"
                             >
                                 <CheckCircle className="mr-2 h-4 w-4" />{' '}
                                 Convertir a Venta
                             </Button>
                         )}
+                        {errorVenta && <p role="alert" className="w-full text-sm text-destructive">{errorVenta}</p>}
                     </div>
                 </div>
 

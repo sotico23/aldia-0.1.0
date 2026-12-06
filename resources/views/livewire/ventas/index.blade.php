@@ -114,7 +114,7 @@
                             <article class="space-y-3 rounded-lg border border-border bg-background p-4" wire:key="tarjeta-{{ $venta->id }}">
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div class="min-w-0">
-                                        <p class="break-all text-sm font-semibold">{{ $venta->numero }}</p>
+                                        <p class="break-all text-sm font-semibold">{{ $venta->numero_factura }}</p>
                                         <p class="text-sm text-muted-foreground">{{ $venta->cliente?->nombre ?: 'Cliente general' }}</p>
                                     </div>
                                     @include('livewire.ventas.estado')
@@ -161,7 +161,7 @@
                                 <tbody class="divide-y divide-border">
                                     @foreach($registros as $venta)
                                         <tr wire:key="fila-{{ $venta->id }}">
-                                            <td class="px-3 py-3 font-medium">{{ $venta->numero }}</td>
+                                            <td class="px-3 py-3 font-medium">{{ $venta->numero_factura }}</td>
                                             <td class="px-3 py-3">{{ $venta->cliente?->nombre ?: 'Cliente general' }}</td>
                                             <td class="whitespace-nowrap px-3 py-3">{{ $venta->fecha?->format('d-m-Y') }}</td>
                                             <td class="whitespace-nowrap px-3 py-3 font-semibold">{{ $money($venta->total, $venta->currency) }}</td>

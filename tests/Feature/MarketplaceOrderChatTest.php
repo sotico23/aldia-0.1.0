@@ -77,6 +77,7 @@ test('a nonparticipant cannot open or write to an order chat', function () {
 });
 
 test('order attachments can be sent without text and read in the sellers web chat', function (string $filename, string $mime, bool $image) {
+    $this->freezeTime();
     Storage::fake('public');
     Sanctum::actingAs($this->buyer);
 
@@ -99,6 +100,34 @@ test('order attachments can be sent without text and read in the sellers web cha
     ['Factura PDF.pdf', 'application/pdf', false],
     ['Detalle Word.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', false],
     ['Foto cámara.jpg', 'image/jpeg', true],
+]);
+
+test('the mobile chat attachment link streams files without a public storage symlink', function (string $name, string $bytes, string $mime) {
+    Storage::fake('public');
+    Sanctum::actingAs($this->buyer);
+    $upload = $this->post(route('api.marketplace.order-messages.store', $this->order), [
+        'archivo' => UploadedFile::fake()->createWithContent($name, $bytes),
+    ], ['Accept' => 'application/json'])->assertCreated();
+    $id = $upload->json('mensaje.id');
+    $url = $upload->json('mensaje.file_url');
+
+    expect(parse_url($url, PHP_URL_PATH))->toBe("/api/v1/marketplace/order-message-attachments/{$id}");
+
+    auth()->forgetGuards();
+    $response = $this->get($url)
+        ->assertOk()
+        ->assertHeader('Content-Type', $mime)
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+    expect($response->headers->get('Content-Disposition'))->toStartWith('inline;')
+        ->and($response->streamedContent())->toBe($bytes);
+
+    $this->get(route('api.marketplace.order-messages.attachment', $id))->assertForbidden();
+    $this->get($url.'&extra=changed')->assertForbidden();
+    $this->travel(11)->minutes();
+    $this->get($url)->assertForbidden();
+})->with([
+    ['factura.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF", 'application/pdf'],
+    ['foto.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/rkAAAAASUVORK5CYII='), 'image/png'],
 ]);
 
 test('the order chat rejects attachments outside the supported formats', function () {

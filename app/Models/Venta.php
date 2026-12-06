@@ -26,6 +26,7 @@ class Venta extends Model
 
     protected $fillable = [
         'numero',
+        'pedido_marketplace_id',
         'owner_id',
         'cliente_id',
         'almacen_id',
@@ -76,6 +77,10 @@ class Venta extends Model
      */
     public function pedidoOrigen(): ?Pedido
     {
+        if ($this->pedido_marketplace_id) {
+            return Pedido::withoutGlobalScope(OwnerScope::class)->find($this->pedido_marketplace_id);
+        }
+
         $numeroPedido = null;
 
         if (preg_match('/#(PED-[A-Za-z0-9-]+)/', (string) $this->notas, $matches)) {
@@ -300,7 +305,21 @@ class Venta extends Model
     protected function numeroFactura(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->numero,
+            get: function (): ?string {
+                if (filled($this->numero)) {
+                    return $this->numero;
+                }
+
+                return preg_match('/^Generado automáticamente desde Pedido #(PED-[A-Za-z0-9-]+)$/u', (string) $this->notas, $matches)
+                    ? 'V-'.$matches[1].'-'.$this->id
+                    : $this->numero;
+            },
         );
+    }
+
+    public function egresosMarketplace(): HasMany
+    {
+        return $this->hasMany(InventoryMovement::class)
+            ->withoutGlobalScope('hierarchy')->where('type', 'EGRESO');
     }
 }

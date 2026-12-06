@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Exceptions\StockInsufficientException;
+use App\Livewire\Ventas\Index;
 use App\Models\Almacen;
 use App\Models\Categoria;
 use App\Models\Inventario;
@@ -11,9 +12,11 @@ use App\Models\Pedido;
 use App\Models\PedidoItem;
 use App\Models\Producto;
 use App\Models\PublicProfile;
-use App\Models\Venta;
 use App\Models\User;
+use App\Models\Venta;
 use App\Traits\ErpSyncTrait;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
     $this->storeOwner = User::factory()->create();
@@ -29,6 +32,7 @@ beforeEach(function () {
         'user_id' => $this->storeOwner->id,
     ]);
     $this->producto = Producto::factory()->create([
+        'owner_id' => $this->storeOwner->getOwnerId(),
         'precio_venta' => 20000,
         'categoria_id' => $this->categoria->id,
     ]);
@@ -82,6 +86,70 @@ test('syncPedidoToErp decrementa stock del producto en inventarios', function ()
     expect($pedido->erp_synced_at)->not->toBeNull();
 });
 
+test('manual and automatic conversion reuse one numbered sale and record the actual warehouses and time', function () {
+    $this->travelTo(now()->setTime(14, 27, 3));
+    $ownerId = $this->storeOwner->getOwnerId();
+    $this->storeOwner->givePermissionTo(
+        Permission::findOrCreate('comercial.oportunidades.viewAny'),
+        Permission::findOrCreate('ventas.ventas.create'),
+        Permission::findOrCreate('ventas.ventas.viewAny'),
+    );
+    $secondWarehouse = Almacen::factory()->create(['owner_id' => $ownerId, 'nombre' => 'Despacho norte']);
+    Inventario::where('producto_id', $this->producto->id)->update(['cantidad' => 1]);
+    Inventario::create(['owner_id' => $ownerId, 'producto_id' => $this->producto->id, 'almacen_id' => $secondWarehouse->id, 'cantidad' => 5]);
+
+    $pedido = Pedido::factory()->create([
+        'owner_id' => $ownerId, 'user_id' => $this->storeOwner->id, 'public_profile_id' => $this->publicProfile->id,
+        'numero_pedido' => 'PED-MARKETPLACE-001', 'estado' => 'entregado',
+    ]);
+    PedidoItem::create([
+        'pedido_id' => $pedido->id, 'producto_id' => $this->producto->id,
+        'nombre_producto' => $this->producto->nombre, 'cantidad' => 2.5,
+        'precio_unitario' => 1000, 'subtotal' => 2500,
+    ]);
+
+    $this->actingAs($this->storeOwner);
+    $route = route('pedidos-recibidos.generar-venta', $pedido);
+    $this->post($route)->assertRedirect(route('ventas.index'))->assertSessionHasNoErrors();
+    $this->post($route)->assertRedirect(route('ventas.index'))->assertSessionHasNoErrors();
+
+    $syncer = new class
+    {
+        use ErpSyncTrait;
+    };
+    $venta = Venta::sole();
+    expect($syncer->syncPedidoToErp($pedido)->is($venta))->toBeTrue()
+        ->and($venta->numero)->toBe('VMT-MARKETPLACE-001')
+        ->and($venta->pedido_marketplace_id)->toEqual($pedido->id)
+        ->and($venta->almacenes->pluck('nombre')->all())->toContain($this->almacen->nombre, 'Despacho norte');
+    $this->assertDatabaseCount('tesorerias', 1);
+    $this->assertDatabaseCount('inventory_movements', 2);
+    $this->assertDatabaseHas('inventarios', ['almacen_id' => $secondWarehouse->id, 'cantidad' => 3.5]);
+    Livewire::test(Index::class)->call('ver', $venta->id)
+        ->assertSee('VMT-MARKETPLACE-001')->assertSee('Despacho norte')->assertSee('14:27');
+});
+
+test('an existing marketplace sale with a missing number is reused without creating inventory movements', function () {
+    $ownerId = $this->storeOwner->getOwnerId();
+    $pedido = Pedido::factory()->create([
+        'owner_id' => $ownerId, 'user_id' => $this->storeOwner->id, 'public_profile_id' => $this->publicProfile->id,
+        'numero_pedido' => 'PED-MARKETPLACE-OLD',
+    ]);
+    $venta = Venta::factory()->create([
+        'owner_id' => $ownerId, 'numero' => null,
+        'notas' => 'Generado automáticamente desde Pedido #'.$pedido->numero_pedido,
+    ]);
+    $syncer = new class
+    {
+        use ErpSyncTrait;
+    };
+
+    expect($syncer->syncPedidoToErp($pedido)->is($venta))->toBeTrue()
+        ->and($venta->fresh()->numero)->toBe('VMT-MARKETPLACE-OLD');
+    $this->assertDatabaseCount('ventas', 1);
+    $this->assertDatabaseEmpty('inventory_movements');
+});
+
 test('syncPedidoToErp guarda destinatario y dirección del pedido en la venta', function () {
     $pedido = Pedido::factory()->create([
         'user_id' => $this->storeOwner->id,
@@ -117,6 +185,7 @@ test('syncPedidoToErp guarda destinatario y dirección del pedido en la venta', 
 
 test('syncPedidoToErp crea movimiento de inventario por cada item', function () {
     $producto2 = Producto::factory()->create([
+        'owner_id' => $this->storeOwner->getOwnerId(),
         'precio_venta' => 35000,
         'categoria_id' => $this->categoria->id,
     ]);
@@ -234,6 +303,7 @@ test('syncPedidoToErp no modifica erp_synced_at cuando falla por stock', functio
 
 test('syncPedidoToErp es atomico: rollback completo si falla un item', function () {
     $producto2 = Producto::factory()->create([
+        'owner_id' => $this->storeOwner->getOwnerId(),
         'precio_venta' => 50000,
         'categoria_id' => $this->categoria->id,
     ]);

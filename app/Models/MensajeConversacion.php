@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class MensajeConversacion extends Model
@@ -53,6 +54,20 @@ class MensajeConversacion extends Model
     public function attachmentName(): ?string
     {
         return $this->file_path ? ($this->file_name ?: basename($this->file_path)) : null;
+    }
+
+    public function attachmentUrl(): ?string
+    {
+        if (! $this->file_path) {
+            return null;
+        }
+
+        return url(URL::temporarySignedRoute(
+            'api.marketplace.order-messages.attachment',
+            now()->addMinutes(10),
+            ['message' => $this->id],
+            absolute: false,
+        ));
     }
 
     public function owner(): BelongsTo
