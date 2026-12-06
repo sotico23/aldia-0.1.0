@@ -1,5 +1,13 @@
 <div class="flex flex-wrap items-center gap-1.5">
     <button type="button" class="{{ $button }}" wire:click="ver({{ $venta->id }})">Ver</button>
+    @if($venta->tipo_documento === 'factura' && ! in_array($venta->estado, ['anulada', 'cancelada'], true))
+        @if(auth()->user()->can('finanzas.sii.viewAny') && auth()->user()->can('finanzas.sii.create'))
+            <form method="POST" action="{{ route('sii.ventas.emitir', $venta) }}">
+                @csrf
+                <button type="submit" class="{{ $button }}">Emitir DTE en certificación</button>
+            </form>
+        @endif
+    @endif
     <a class="{{ $button }}" href="{{ route('ventas.download', $venta) }}">PDF formal SII</a>
     <a class="{{ $button }}" href="{{ route('ventas.download-informal', $venta) }}">PDF informal</a>
     @if(\Illuminate\Support\Facades\Route::has('ventas.ticket'))

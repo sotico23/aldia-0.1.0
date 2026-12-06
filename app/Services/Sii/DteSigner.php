@@ -2,182 +2,175 @@
 
 namespace App\Services\Sii;
 
+use App\Support\ChileanRut;
 use DOMDocument;
-use Exception;
+use DOMElement;
+use RuntimeException;
 use SimpleXMLElement;
 
-/**
- * Servicio para firmar digitalmente documentos tributarios electrónicos (DTE)
- * y generar el Timbre Electrónico DTE (TED).
- */
 class DteSigner
 {
-    /**
-     * Firma un XML de DTE.
-     *
-     * @param  string  $xml  Unsigned XML content.
-     * @param  string  $pfxPath  Absolute path to the .pfx file.
-     * @param  string  $pfxPassword  Password of the .pfx certificate.
-     * @return string Signed XML content.
-     */
+    private const DS = 'http://www.w3.org/2000/09/xmldsig#';
+
+    private const C14N = 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315';
+
     public function firmarDte(string $xml, string $pfxPath, string $pfxPassword = ''): string
     {
-        $certs = $this->leerCertificado($pfxPath, $pfxPassword);
+        return $this->firmar($xml, 'Documento', $pfxPath, $pfxPassword);
+    }
 
-        $dom = new DOMDocument;
-        $dom->preserveWhiteSpace = false;
-        $dom->formatOutput = false;
-        $dom->loadXML($xml);
+    public function firmarSobre(string $xml, string $pfxPath, string $pfxPassword): string
+    {
+        return $this->firmar($xml, 'SetDTE', $pfxPath, $pfxPassword);
+    }
 
-        // La firma del DTE se realiza sobre el nodo <Documento>
-        $nodeToSign = $dom->getElementsByTagName('Documento')->item(0);
-        if (! $nodeToSign) {
-            throw new Exception('No se encontró el nodo <Documento> para firmar.');
+    public function rutFirmante(string $path, string $password): string
+    {
+        $certificado = openssl_x509_parse($this->leerCertificado($path, $password)['cert']);
+        $rut = strtoupper((string) ($certificado['subject']['serialNumber'] ?? ''));
+        if (preg_match('/1\.3\.6\.1\.4\.1\.8321\.1\s*:+\s*([0-9.]+-[0-9Kk])(?=,|$)/', $certificado['extensions']['subjectAltName'] ?? '', $coincidencia)) {
+            $rut = $coincidencia[1];
         }
 
-        $id = $nodeToSign->getAttribute('ID');
+        if (! ChileanRut::validate($rut)) {
+            throw new RuntimeException('El certificado digital no identifica un RUT firmante válido.');
+        }
 
-        // Canonicalización del nodo a firmar
-        $c14n = $nodeToSign->C14N(true, false);
-        $digest = base64_encode(sha1($c14n, true));
+        return str_replace('.', '', ChileanRut::format($rut));
+    }
 
-        // Construir la estructura de la Firma Digital (DSig)
-        $signature = $dom->createElement('Signature');
-        $signature->setAttribute('xmlns', 'http://www.w3.org/2000/09/xmldsig#');
+    private function firmar(string $xml, string $nodo, string $path, string $password): string
+    {
+        $certs = $this->leerCertificado($path, $password);
+        $dom = new DOMDocument;
+        $dom->loadXML($xml, LIBXML_NONET);
+        $target = $dom->getElementsByTagName($nodo)->item(0);
+
+        if (! $target instanceof DOMElement || ! $target->hasAttribute('ID')) {
+            throw new RuntimeException("El XML no contiene un nodo {$nodo} con ID.");
+        }
+
+        $signature = $dom->createElementNS(self::DS, 'Signature');
         $dom->documentElement->appendChild($signature);
+        $signedInfo = $this->agregar($signature, 'SignedInfo');
+        $this->agregar($signedInfo, 'CanonicalizationMethod')->setAttribute('Algorithm', self::C14N);
+        $this->agregar($signedInfo, 'SignatureMethod')->setAttribute('Algorithm', self::DS.'rsa-sha1');
+        $reference = $this->agregar($signedInfo, 'Reference');
+        $reference->setAttribute('URI', '#'.$target->getAttribute('ID'));
+        $transforms = $this->agregar($reference, 'Transforms');
+        $this->agregar($transforms, 'Transform')->setAttribute('Algorithm', self::C14N);
+        $this->agregar($reference, 'DigestMethod')->setAttribute('Algorithm', self::DS.'sha1');
+        $this->agregar($reference, 'DigestValue');
+        $this->agregar($signature, 'SignatureValue');
 
-        $signedInfo = $dom->createElement('SignedInfo');
-        $signature->appendChild($signedInfo);
+        $keyInfo = $this->agregar($signature, 'KeyInfo');
+        $rsa = openssl_pkey_get_details(openssl_pkey_get_private($certs['pkey']))['rsa'] ?? null;
+        if (! $rsa) {
+            throw new RuntimeException('El certificado digital debe usar una clave RSA.');
+        }
 
-        $canonicalizationMethod = $dom->createElement('CanonicalizationMethod');
-        $canonicalizationMethod->setAttribute('Algorithm', 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315');
-        $signedInfo->appendChild($canonicalizationMethod);
+        $keyValue = $this->agregar($this->agregar($keyInfo, 'KeyValue'), 'RSAKeyValue');
+        $this->agregar($keyValue, 'Modulus', base64_encode($rsa['n']));
+        $this->agregar($keyValue, 'Exponent', base64_encode($rsa['e']));
+        $x509Data = $this->agregar($keyInfo, 'X509Data');
+        $this->agregar($x509Data, 'X509Certificate', preg_replace('/-----[^-]+-----|\s+/', '', $certs['cert']));
 
-        $signatureMethod = $dom->createElement('SignatureMethod');
-        $signatureMethod->setAttribute('Algorithm', 'http://www.w3.org/2000/09/xmldsig#rsa-sha1');
-        $signedInfo->appendChild($signatureMethod);
-
-        $reference = $dom->createElement('Reference');
-        $reference->setAttribute('URI', "#{$id}");
-        $signedInfo->appendChild($reference);
-
-        $transforms = $dom->createElement('Transforms');
-        $reference->appendChild($transforms);
-
-        $transform = $dom->createElement('Transform');
-        $transform->setAttribute('Algorithm', 'http://www.w3.org/2000/09/xmldsig#enveloped-signature');
-        $transforms->appendChild($transform);
-
-        $digestMethod = $dom->createElement('DigestMethod');
-        $digestMethod->setAttribute('Algorithm', 'http://www.w3.org/2000/09/xmldsig#sha1');
-        $reference->appendChild($digestMethod);
-
-        $digestValue = $dom->createElement('DigestValue', $digest);
-        $reference->appendChild($digestValue);
-
-        // Generar la firma RSA-SHA1 sobre SignedInfo
-        $signedInfoC14N = $signedInfo->C14N(true, false);
-        openssl_sign($signedInfoC14N, $signatureValueBinary, $certs['pkey'], OPENSSL_ALGO_SHA1);
-
-        $signatureValue = $dom->createElement('SignatureValue', base64_encode($signatureValueBinary));
-        $signature->appendChild($signatureValue);
-
-        $keyInfo = $dom->createElement('KeyInfo');
-        $signature->appendChild($keyInfo);
-
-        $x509Data = $dom->createElement('X509Data');
-        $keyInfo->appendChild($x509Data);
-
-        // El SII requiere el certificado limpio (sin headers/footers) en X509Certificate
-        $cleanCert = str_replace(['-----BEGIN CERTIFICATE-----', '-----END CERTIFICATE-----', "\r", "\n"], '', $certs['cert']);
-        $x509Certificate = $dom->createElement('X509Certificate', $cleanCert);
-        $x509Data->appendChild($x509Certificate);
+        $dom->loadXML($dom->saveXML(), LIBXML_NONET);
+        $target = $dom->getElementsByTagName($nodo)->item(0);
+        $signature = $dom->documentElement->lastElementChild;
+        $signature->getElementsByTagNameNS(self::DS, 'DigestValue')->item(0)->textContent = base64_encode(sha1($target->C14N(), true));
+        $signedInfo = $signature->getElementsByTagNameNS(self::DS, 'SignedInfo')->item(0);
+        $signature->getElementsByTagNameNS(self::DS, 'SignatureValue')->item(0)->textContent = $this->firmaRsa($signedInfo->C14N(), $certs['pkey']);
 
         return $dom->saveXML();
     }
 
-    /**
-     * Genera el Timbre Electrónico DTE (TED) que va dentro del XML y se usa para el QR.
-     */
     public function generarTed(SimpleXMLElement $xml, string $xmlCaf): string
     {
-        $caf = simplexml_load_string($xmlCaf);
-        $privateKeyCaf = (string) $caf->CAF->DA->RSAPK;
+        $caf = @simplexml_load_string($xmlCaf, SimpleXMLElement::class, LIBXML_NONET);
+        $documento = $xml->Documento;
+        $encabezado = $documento->Encabezado;
+        $idDoc = $encabezado->IdDoc;
+        $emisor = (string) $encabezado->Emisor->RUTEmisor;
+        $folio = (int) $idDoc->Folio;
+        $fecha = (string) $idDoc->FchEmis;
 
-        // El TED requiere un subconjunto de datos del DTE y el CAF
-        // Nota: El formato del DD (Documento Digital) para el TED es muy estricto en espacios.
-        $dd = $this->construirDD($xml, $caf);
-
-        // El SII usa RSA-SHA1 para firmar el DD con la clave privada del CAF
-        $pkey = openssl_get_privatekey($privateKeyCaf);
-        openssl_sign($dd, $signatureBinary, $pkey, OPENSSL_ALGO_SHA1);
-        $signatureBase64 = base64_encode($signatureBinary);
-
-        // Retornar el nodo <TED> completo
-        return '<TED version="1.0">'.
-                 '<DD>'.$dd.'</DD>'.
-                 '<FRMT algoritmo="SHA1withRSA">'.$signatureBase64.'</FRMT>'.
-               '</TED>';
-    }
-
-    private function leerCertificado(string $path, string $password): array
-    {
-        if (! file_exists($path)) {
-            throw new Exception("Archivo de certificado no encontrado en: {$path}");
+        if (! $caf || ! isset($caf->CAF->FRMA, $caf->RSASK)
+            || str_replace('.', '', ChileanRut::format((string) $caf->CAF->DA->RE)) !== $emisor
+            || (int) $caf->CAF->DA->TD !== (int) $idDoc->TipoDTE
+            || $folio < (int) $caf->CAF->DA->RNG->D || $folio > (int) $caf->CAF->DA->RNG->H
+            || $fecha < (string) $caf->CAF->DA->FA) {
+            throw new RuntimeException('El CAF no puede timbrar este DTE.');
         }
 
-        $pfx = file_get_contents($path);
-        $certs = [];
-        if (! openssl_pkcs12_read($pfx, $certs, $password)) {
-            throw new Exception('No se pudo leer el archivo .pfx con la clave proporcionada.');
+        $ted = new SimpleXMLElement('<TED version="1.0"><DD/></TED>');
+        $dd = $ted->DD;
+        $campos = [
+            'RE' => $emisor,
+            'TD' => (string) $idDoc->TipoDTE,
+            'F' => (string) $folio,
+            'FE' => $fecha,
+            'RR' => (string) $encabezado->Receptor->RUTRecep,
+            'RSR' => mb_substr((string) $encabezado->Receptor->RznSocRecep, 0, 40),
+            'MNT' => (string) $encabezado->Totales->MntTotal,
+            'IT1' => mb_substr((string) $documento->Detalle[0]->NmbItem, 0, 40),
+        ];
+
+        foreach ($campos as $campo => $valor) {
+            $dd->addChild($campo, htmlspecialchars($valor, ENT_XML1, 'UTF-8'));
+        }
+
+        $ddNode = dom_import_simplexml($dd);
+        $cafNode = dom_import_simplexml($caf->CAF);
+        $ddNode->appendChild($ddNode->ownerDocument->importNode($cafNode, true));
+        $dd->addChild('TSTED', now('America/Santiago')->format('Y-m-d\TH:i:s'));
+        $ddXml = preg_replace('/>\s+</', '><', $ddNode->ownerDocument->saveXML($ddNode));
+        $clave = openssl_pkey_get_private(trim((string) $caf->RSASK));
+        $rsa = $clave ? openssl_pkey_get_details($clave)['rsa'] ?? null : null;
+        if (! $rsa || base64_decode((string) $caf->CAF->DA->RSAPK->M, true) !== $rsa['n']
+            || base64_decode((string) $caf->CAF->DA->RSAPK->E, true) !== $rsa['e']) {
+            throw new RuntimeException('La clave privada del CAF no corresponde a su clave pública.');
+        }
+
+        $firma = $this->firmaRsa(mb_convert_encoding($ddXml, 'ISO-8859-1', 'UTF-8'), trim((string) $caf->RSASK));
+
+        return '<TED version="1.0">'.$ddXml.'<FRMT algoritmo="SHA1withRSA">'.$firma.'</FRMT></TED>';
+    }
+
+    /** @return array{cert: string, pkey: string} */
+    private function leerCertificado(string $path, string $password): array
+    {
+        if (! is_readable($path) || ! openssl_pkcs12_read(file_get_contents($path), $certs, $password)
+            || empty($certs['cert']) || empty($certs['pkey'])) {
+            throw new RuntimeException('No se pudo leer el certificado digital de la empresa.');
+        }
+
+        $vigencia = openssl_x509_parse($certs['cert']);
+        if (! $vigencia || $vigencia['validFrom_time_t'] > now()->timestamp || $vigencia['validTo_time_t'] <= now()->timestamp) {
+            throw new RuntimeException('El certificado digital de la empresa está fuera de vigencia.');
         }
 
         return $certs;
     }
 
-    /**
-     * Construye el contenido del nodo <DD> (Datos DTE) para el Timbre.
-     */
-    private function construirDD(SimpleXMLElement $xml, SimpleXMLElement $caf): string
+    private function firmaRsa(string $contenido, string $clave): string
     {
-        // Extraemos datos necesarios del XML del DTE
-        $tipoDoc = (string) $xml->Documento->Encabezado->IdDoc->TipoDTE;
-        $folio = (string) $xml->Documento->Encabezado->IdDoc->Folio;
-        $fchEmis = (string) $xml->Documento->Encabezado->IdDoc->FchEmis;
-        $rutRecep = (string) $xml->Documento->Encabezado->IdDoc->RUTRecep;
-        $mntTotal = (string) $xml->Documento->Encabezado->Totales->MntTotal;
-        $rznSocRecep = (string) $xml->Documento->Encabezado->Receptor->RznSocRecep;
+        $key = openssl_pkey_get_private($clave);
+        if (! $key || ! openssl_sign($contenido, $firma, $key, OPENSSL_ALGO_SHA1)) {
+            throw new RuntimeException('No fue posible firmar el XML tributario.');
+        }
 
-        // Razón Social Receptor (truncar a 40 chars para el timbre)
-        $rznSocRecep = substr($rznSocRecep, 0, 40);
+        return base64_encode($firma);
+    }
 
-        // Primer ítem para el timbre
-        $nmbItem = (string) $xml->Documento->Detalle[0]->NmbItem;
-        $nmbItem = substr($nmbItem, 0, 40);
+    private function agregar(DOMElement $padre, string $nombre, ?string $valor = null): DOMElement
+    {
+        $dom = $padre->ownerDocument;
+        $elemento = $dom->createElementNS(self::DS, $nombre);
+        if ($valor !== null) {
+            $elemento->appendChild($dom->createTextNode($valor));
+        }
 
-        // Datos del CAF
-        $re = (string) $caf->CAF->DA->RE; // RUT Emisor
-        $td = (string) $caf->CAF->DA->TD; // Tipo Doc
-        $d = (string) $caf->CAF->DA->RNG->D; // Desde
-        $h = (string) $caf->CAF->DA->RNG->H; // Hasta
-        $fa = (string) $caf->CAF->DA->FA; // Fecha Autorización
-
-        // Nota: SimpleXML no mantiene el formato exacto del nodo <CAF>
-        // El SII exige que el nodo <CAF> vaya EXACTO como se recibió.
-        $cafFragment = $caf->CAF->asXML();
-        $cafFragment = str_replace(['<?xml version="1.0"?>', '<?xml version="1.0" encoding="ISO-8859-1"?>'], '', $cafFragment);
-        $cafFragment = trim($cafFragment);
-
-        // Estructura DD del SII
-        return "<RE>{$re}</RE>".
-               "<TD>{$td}</TD>".
-               "<F>{$folio}</F>".
-               "<FE>{$fchEmis}</FE>".
-               "<RR>{$rutRecep}</RR>".
-               "<RSR>{$rznSocRecep}</RSR>".
-               "<MNT>{$mntTotal}</MNT>".
-               "<IT1>{$nmbItem}</IT1>".
-               $cafFragment.
-               '<TSTZ>'.date('Y-m-d\TH:i:s').'</TSTZ>';
+        return $padre->appendChild($elemento);
     }
 }

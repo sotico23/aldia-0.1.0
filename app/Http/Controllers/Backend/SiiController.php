@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Backend;
 use App\Http\Controllers\Controller;
 use App\Models\ConfiguracionSii;
 use App\Models\DteDocumento;
+use App\Models\Venta;
 use App\Services\Sii\CafManager;
+use App\Services\Sii\FacturacionSiiService;
 use App\Services\SiiService;
 use App\Support\ChileanRut;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,6 +18,7 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,7 +27,7 @@ class SiiController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:finanzas.sii.create', only: ['createCaf', 'storeCaf']),
+            new Middleware('permission:finanzas.sii.create', only: ['createCaf', 'storeCaf', 'emitirVenta']),
             new Middleware('permission:finanzas.sii.edit', only: [
                 'saveConfiguracion', 'updateCertificado', 'probarCertificado',
                 'updateEmisor', 'updateAmbiente', 'refrescarToken',
@@ -80,6 +84,26 @@ class SiiController extends Controller implements HasMiddleware
     }
 
     // ─── Documentos DTE ─────────────────────────────────────────────────────
+
+    public function emitirVenta(Request $request, Venta $venta, FacturacionSiiService $facturacion): RedirectResponse
+    {
+        abort_unless((int) $venta->owner_id === (int) $request->user()->getOwnerId(), 403);
+
+        try {
+            $dte = $facturacion->procesarVenta($venta);
+        } catch (QueryException $exception) {
+            throw $exception;
+        } catch (\RuntimeException $exception) {
+            throw ValidationException::withMessages(['venta' => $exception->getMessage()]);
+        }
+
+        return redirect()->route('sii.documentos')->with(
+            $dte->estado === 'enviado' ? 'success' : 'error',
+            $dte->estado === 'enviado'
+                ? "Sobre recibido en certificación. Track ID: {$dte->track_id}."
+                : ($dte->estado_sii ?? 'El DTE está registrado y su envío está pendiente de confirmación.'),
+        );
+    }
 
     /** Lista de DTEs emitidos con filtros. */
     public function documentos(Request $request): Response

@@ -18,6 +18,7 @@ class DteDocumento extends Model
         'tipo_documento',
         'folio',
         'caf_folio_id',
+        'dte_envio_id',
         'rut_emisor',
         'rut_receptor',
         'razon_social_receptor',
@@ -56,7 +57,7 @@ class DteDocumento extends Model
 
     public function envio(): BelongsTo
     {
-        return $this->belongsTo(DteEnvio::class);
+        return $this->belongsTo(DteEnvio::class, 'dte_envio_id');
     }
 
     /** Nombre legible del tipo de documento. */

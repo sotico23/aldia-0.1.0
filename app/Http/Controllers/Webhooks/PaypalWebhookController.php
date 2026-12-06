@@ -245,7 +245,10 @@ class PaypalWebhookController extends Controller
                     }
 
                     $expectedCurrency = $lockedPedido->currency ?? $this->resolveCurrencyForPedido($lockedPedido);
-                    if ($currency !== $expectedCurrency) {
+                    // Los cobros en CLP se envían a PayPal convertidos a USD,
+                    // así que USD es válido cuando el pedido está en CLP.
+                    $isConvertedClp = $expectedCurrency === 'CLP' && $currency === 'USD';
+                    if ($currency !== $expectedCurrency && ! $isConvertedClp) {
                         Log::error('PayPal webhook: currency mismatch spoofing attempt', [
                             'pedido_id' => $lockedPedido->id,
                             'expected' => $expectedCurrency,

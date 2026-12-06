@@ -9,7 +9,10 @@ use App\Models\Producto;
 use App\Models\PublicProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -154,6 +157,37 @@ test('a buyer cannot cancel another buyer order and can cancel their own', funct
     $this->postJson("/api/v1/marketplace/orders/{$order->id}/cancel")
         ->assertOk()
         ->assertJsonPath('order.estado', 'cancelado');
+});
+
+test('the mobile orders list reflects changes made in received orders', function () {
+    $store = eatsStore();
+    $seller = User::findOrFail($store->user_id);
+    $seller->givePermissionTo(Permission::findOrCreate('comercial.oportunidades.viewAny'));
+    $buyer = User::factory()->create();
+    $order = Pedido::factory()->create([
+        'user_id' => $seller->id,
+        'owner_id' => $store->owner_id,
+        'public_profile_id' => $store->id,
+        'cliente_id' => $buyer->id,
+        'estado' => 'pendiente',
+    ]);
+    Bus::fake();
+    Notification::fake();
+
+    foreach (['pendiente', 'confirmado', 'preparando', 'enviado', 'entregado', 'cancelado'] as $estado) {
+        $this->actingAs($seller, 'web')
+            ->from(route('pedidos-recibidos.show', $order))
+            ->put(route('pedidos-recibidos.estado', $order), ['estado' => $estado])
+            ->assertRedirect(route('pedidos-recibidos.show', $order))
+            ->assertSessionHasNoErrors();
+
+        Sanctum::actingAs($buyer);
+        $this->getJson(route('api.marketplace.orders'))
+            ->assertOk()
+            ->assertJsonCount(1, 'orders')
+            ->assertJsonPath('orders.0.id', $order->id)
+            ->assertJsonPath('orders.0.estado', $estado);
+    }
 });
 
 test('Master sees sales metrics and Explore promotes only the three active sales leaders', function () {

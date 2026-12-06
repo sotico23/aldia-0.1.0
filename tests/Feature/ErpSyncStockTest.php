@@ -11,6 +11,7 @@ use App\Models\Pedido;
 use App\Models\PedidoItem;
 use App\Models\Producto;
 use App\Models\PublicProfile;
+use App\Models\Venta;
 use App\Models\User;
 use App\Traits\ErpSyncTrait;
 
@@ -79,6 +80,39 @@ test('syncPedidoToErp decrementa stock del producto en inventarios', function ()
     // Pedido marcado como sincronizado
     $pedido->refresh();
     expect($pedido->erp_synced_at)->not->toBeNull();
+});
+
+test('syncPedidoToErp guarda destinatario y dirección del pedido en la venta', function () {
+    $pedido = Pedido::factory()->create([
+        'user_id' => $this->storeOwner->id,
+        'public_profile_id' => $this->publicProfile->id,
+        'numero_pedido' => 'PED-DELIV-001',
+        'nombre_cliente' => 'Ana Destinataria',
+        'telefono_cliente' => '+56987654321',
+        'direccion_cliente' => 'Av. Siempre Viva 742',
+    ]);
+
+    PedidoItem::create([
+        'pedido_id' => $pedido->id,
+        'producto_id' => $this->producto->id,
+        'nombre_producto' => $this->producto->nombre,
+        'precio_unitario' => $this->producto->precio_venta,
+        'cantidad' => 1,
+        'subtotal' => $this->producto->precio_venta,
+    ]);
+
+    $syncer = new class
+    {
+        use ErpSyncTrait;
+    };
+
+    $syncer->syncPedidoToErp($pedido);
+
+    $venta = Venta::withoutGlobalScopes()->where('numero', 'VMT-DELIV-001')->firstOrFail();
+
+    expect($venta->delivery_recipient_name)->toBe('Ana Destinataria')
+        ->and($venta->delivery_phone)->toBe('+56987654321')
+        ->and($venta->delivery_address)->toBe('Av. Siempre Viva 742');
 });
 
 test('syncPedidoToErp crea movimiento de inventario por cada item', function () {

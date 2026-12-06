@@ -122,7 +122,7 @@ class MarketplaceApiController extends Controller
     }
 
     /** GET /api/v1/marketplace/payments/return — retorno sin sesión web, abre la app. */
-    public function paymentReturn(Request $request): RedirectResponse
+    public function paymentReturn(Request $request, CheckoutPaymentService $payments): RedirectResponse
     {
         $validated = $request->validate([
             'gateway' => ['required', 'string', 'max:50'],
@@ -130,11 +130,35 @@ class MarketplaceApiController extends Controller
             'status' => ['required', 'string', 'max:50'],
         ]);
 
-        $query = http_build_query([
+        $status = $validated['status'];
+        $message = null;
+        $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->find($validated['pedido']);
+
+        if ($validated['gateway'] === 'paypal' && $status === 'approved') {
+            if (! $pedido) {
+                $status = 'error';
+                $message = 'No se encontró el pedido.';
+            } else {
+                $result = $payments->capturePaypal(
+                    $pedido,
+                    $request->query('token') ?: $pedido->payment_id,
+                );
+
+                if (! $result['success']) {
+                    $status = 'error';
+                    $message = $result['message'] ?? 'No se pudo capturar el pago.';
+                }
+            }
+        } elseif (in_array($status, ['cancelled', 'rejected'], true) && $pedido && $pedido->payment_status !== 'completed') {
+            $pedido->update(['payment_status' => $status === 'cancelled' ? 'cancelled' : 'failed']);
+        }
+
+        $query = http_build_query(array_filter([
             'gateway' => $validated['gateway'],
             'pedido' => $validated['pedido'],
-            'status' => $validated['status'],
-        ]);
+            'status' => $status,
+            'message' => $message,
+        ], fn ($value): bool => $value !== null));
 
         return redirect()->to(config('services.mobile.payment_scheme', 'cl.redcliente.shop')."://payment?{$query}");
     }

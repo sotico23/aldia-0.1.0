@@ -121,6 +121,10 @@ return [
 
     'mobile' => [
         'payment_scheme' => env('MOBILE_PAYMENT_SCHEME', 'cl.redcliente.shop'),
+        // Dominio público que usan las pasarelas para el retorno. Si se deja
+        // vacío se deriva del host de la petición (importante cuando APP_URL
+        // apunta a otro dominio distinto al que usa la APK).
+        'payment_return_base_url' => env('PAYMENT_RETURN_BASE_URL'),
     ],
 
     'currency' => [

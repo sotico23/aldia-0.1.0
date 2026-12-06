@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Scopes\OwnerScope;
 use App\Traits\BelongsToOwner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -64,6 +65,47 @@ class Venta extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Pedido de Marketplace/POS móvil originario de esta venta.
+     *
+     * Las ventas creadas desde un pedido no tenían una FK, así que se localiza
+     * por el número registrado en las notas, por el número de venta o por la
+     * entrega asociada. Sirve para recuperar destinatario y dirección originales.
+     */
+    public function pedidoOrigen(): ?Pedido
+    {
+        $numeroPedido = null;
+
+        if (preg_match('/#(PED-[A-Za-z0-9-]+)/', (string) $this->notas, $matches)) {
+            $numeroPedido = $matches[1];
+        }
+
+        if (! $numeroPedido && filled($this->numero)) {
+            $numeroPedido = str_starts_with($this->numero, 'VMT-')
+                ? 'PED-'.substr($this->numero, 4)
+                : $this->numero;
+        }
+
+        $pedido = null;
+        if ($numeroPedido) {
+            $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
+                ->where('numero_pedido', $numeroPedido)
+                ->first();
+        }
+
+        if (! $pedido) {
+            $entrega = Entrega::withoutGlobalScope(OwnerScope::class)
+                ->where('venta_id', $this->id)
+                ->first();
+
+            if ($entrega?->pedido_id) {
+                $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->find($entrega->pedido_id);
+            }
+        }
+
+        return $pedido;
     }
 
     /**

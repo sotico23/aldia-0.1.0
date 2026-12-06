@@ -114,16 +114,24 @@ class Index extends Component
     {
         $this->autorizarEntrega();
         $venta = $this->ventasParaEntrega()->with('cliente')->findOrFail($id);
+        $pedidoOrigen = $venta->pedidoOrigen();
+        $entregaOrigen = $venta->entrega;
         $this->resetValidation();
         $this->ventaEntrega = $venta->id;
         $this->envio = [
-            'cliente' => $venta->delivery_recipient_name ?: $venta->cliente?->nombre,
-            'direccion' => $venta->delivery_address ?: collect([
-                $venta->cliente?->direccion,
-                $venta->cliente?->comuna,
-                $venta->cliente?->ciudad,
-                $venta->cliente?->region,
-            ])->filter()->join(', '),
+            'cliente' => $venta->delivery_recipient_name
+                ?: $pedidoOrigen?->nombre_cliente
+                ?: $entregaOrigen?->cliente
+                ?: $venta->cliente?->nombre,
+            'direccion' => $venta->delivery_address
+                ?: $pedidoOrigen?->direccion_cliente
+                ?: $entregaOrigen?->direccion
+                ?: collect([
+                    $venta->cliente?->direccion,
+                    $venta->cliente?->comuna,
+                    $venta->cliente?->ciudad,
+                    $venta->cliente?->region,
+                ])->filter()->join(', '),
             'fecha_entrega' => now()->toDateString(),
             'estado_asignacion' => 'asignado',
             'repartidor_id' => '',

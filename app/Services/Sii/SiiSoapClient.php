@@ -82,7 +82,7 @@ class SiiSoapClient
         [$rutCompanyCorp, $rutCompanyDv] = explode('-', $rutEmisor);
         [$rutSenderCorp, $rutSenderDv] = explode('-', $rutEnvia);
 
-        $response = Http::timeout(30)->connectTimeout(5)->withHeaders([
+        $response = Http::timeout(30)->connectTimeout(5)->withoutRedirecting()->withHeaders([
             'Cookie' => "TOKEN={$token}", // Autenticación vía Cookie
             'User-Agent' => 'Mozilla/4.0 (compatible; PROYECTO ERP ALDIA)',
         ])->asMultipart()
@@ -107,23 +107,28 @@ class SiiSoapClient
                     'name' => 'archivo',
                     'contents' => $xmlSobre,
                     'filename' => $fileName,
+                    'headers' => ['Content-Type' => 'text/xml'],
                 ],
             ]);
 
-        if ($response->failed()) {
+        if (! $response->successful()) {
             throw new Exception('Error de conexión al enviar sobre al SII: '.$response->status());
         }
 
-        $xml = simplexml_load_string($response->body());
-        if (! $xml) {
-            throw new Exception('Respuesta del SII no es un XML válido: '.$response->body());
+        $xml = @simplexml_load_string($response->body(), \SimpleXMLElement::class, LIBXML_NONET);
+        $status = $xml === false ? '' : trim((string) $xml->STATUS);
+        if (! ctype_digit($status) || strlen($status) > 10) {
+            throw new Exception('La respuesta del SII carece de un estado de recepción válido.');
         }
 
         // Si el estado es 0, el envío fue recibido correctamente y entrega un TrackID
+        $xmlRespuesta = dom_import_simplexml($xml)->ownerDocument;
+        $xmlRespuesta->encoding = 'UTF-8';
+
         return [
-            'status' => (string) $xml->STATUS,
+            'status' => $status,
             'track_id' => (string) $xml->TRACKID,
-            'response' => $response->body(),
+            'response' => $xmlRespuesta->saveXML(),
         ];
     }
 }

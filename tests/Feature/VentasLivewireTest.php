@@ -4,6 +4,7 @@ use App\Events\EntregaAsignadaRepartidor;
 use App\Livewire\Ventas\Index;
 use App\Models\Almacen;
 use App\Models\Cliente;
+use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Repartidor;
 use App\Models\User;
@@ -128,6 +129,7 @@ test('envía al repartidor una venta pendiente sin salir del listado', function 
     $venta = Venta::factory()->for($owner, 'user')->create([
         'owner_id' => $owner->getOwnerId(),
         'estado' => 'pendiente',
+        'delivery_recipient_name' => 'María Receptora',
         'delivery_address' => 'Avenida Central 123',
     ]);
     $repartidor = Repartidor::factory()->create([
@@ -139,6 +141,7 @@ test('envía al repartidor una venta pendiente sin salir del listado', function 
 
     Livewire::test(Index::class)
         ->call('prepararEntrega', $venta->id)
+        ->assertSet('envio.cliente', 'María Receptora')
         ->assertSet('envio.direccion', 'Avenida Central 123')
         ->set('envio.repartidor_id', (string) $repartidor->id)
         ->call('enviarEntrega')
@@ -149,6 +152,44 @@ test('envía al repartidor una venta pendiente sin salir del listado', function 
 
     expect($venta->fresh()->estado)->toBe('pendiente')
         ->and($venta->entrega()->sole()->pedido->repartidor_id)->toBe($repartidor->user_id);
+});
+
+test('precarga destinatario y dirección del pedido de marketplace en el modal de reparto', function () {
+    $owner = User::factory()->create();
+    foreach (['ventas.ventas.viewAny', 'flota.entregas.viewAny', 'flota.entregas.create'] as $permiso) {
+        $owner->givePermissionTo(Permission::findOrCreate($permiso));
+    }
+
+    $pedido = Pedido::factory()->create([
+        'owner_id' => $owner->getOwnerId(),
+        'user_id' => $owner->id,
+        'numero_pedido' => 'PED-20261205-TEST1',
+        'nombre_cliente' => 'Destinatario Marketplace',
+        'telefono_cliente' => '+56911112222',
+        'direccion_cliente' => 'Calle Comercio 456, Santiago',
+    ]);
+
+    $cliente = Cliente::factory()->create([
+        'owner_id' => $owner->getOwnerId(),
+        'user_id' => $owner->id,
+        'nombre' => 'Cliente general',
+        'direccion' => null,
+    ]);
+
+    $venta = Venta::factory()->for($owner, 'user')->create([
+        'owner_id' => $owner->getOwnerId(),
+        'cliente_id' => $cliente->id,
+        'estado' => 'pendiente',
+        'numero' => 'VMT-20261205-TEST1',
+        'notas' => 'Originado desde Pedido Marketplace #PED-20261205-TEST1.',
+    ]);
+
+    $this->actingAs($owner);
+
+    Livewire::test(Index::class)
+        ->call('prepararEntrega', $venta->id)
+        ->assertSet('envio.cliente', 'Destinatario Marketplace')
+        ->assertSet('envio.direccion', 'Calle Comercio 456, Santiago');
 });
 
 test('importa un CSV y actualiza el listado sin redirigir', function () {

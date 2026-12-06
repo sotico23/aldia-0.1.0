@@ -28,6 +28,7 @@
     @endif
     @unless($formOpen)
         @error('estado') <p class="text-sm text-destructive" role="alert">{{ $message }}</p> @enderror
+        @error('venta') <p class="text-sm text-destructive" role="alert">{{ $message }}</p> @enderror
     @endunless
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">

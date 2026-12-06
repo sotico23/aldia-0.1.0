@@ -95,6 +95,7 @@ Route::middleware(['permission:finanzas.sii.viewAny'])->group(function () {
         Route::get('/caf/subir', [SiiController::class, 'createCaf'])->name('caf.create');
         Route::post('/caf', [SiiController::class, 'storeCaf'])->name('caf.store');
         Route::get('/documentos', [SiiController::class, 'documentos'])->name('documentos');
+        Route::post('/ventas/{venta}/emitir', [SiiController::class, 'emitirVenta'])->name('ventas.emitir');
         Route::get('/configuracion', [SiiController::class, 'configuracion'])->name('config');
         Route::post('/configuracion', [SiiController::class, 'saveConfiguracion'])->name('config.save');
 

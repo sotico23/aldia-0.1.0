@@ -69,7 +69,7 @@ trait ErpSyncTrait
 
             // 4. Crear Venta
             $venta = Venta::withoutGlobalScope(OwnerScope::class)->create([
-                'numero_factura' => str_replace('PED-', 'VMT-', $pedido->numero_pedido),
+                'numero' => str_replace('PED-', 'VMT-', $pedido->numero_pedido),
                 'cliente_id' => $clienteErp->id,
                 'user_id' => $vendedorId,
                 'owner_id' => $vendedorOwnerId,
@@ -79,6 +79,9 @@ trait ErpSyncTrait
                 'total' => $pedido->total,
                 'metodo_pago' => $metodoPagoErp,
                 'estado' => 'pagada',
+                'delivery_recipient_name' => $pedido->nombre_cliente,
+                'delivery_phone' => $pedido->telefono_cliente,
+                'delivery_address' => $pedido->direccion_cliente,
                 'notas' => "Originado desde Pedido Marketplace #{$pedido->numero_pedido}. ".($pedido->notas ?? ''),
             ]);
 

@@ -143,6 +143,10 @@ interface Venta {
     };
     fecha?: string;
     estado: string;
+    delivery_recipient_name?: string | null;
+    delivery_address?: string | null;
+    delivery_commune?: string | null;
+    notas?: string | null;
     detalle_ventas: DetalleVenta[];
 }
 
@@ -159,6 +163,12 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 function direccionDeVenta(venta: Venta): string {
+    if (venta.delivery_address) {
+        return [venta.delivery_address, venta.delivery_commune]
+            .filter(Boolean)
+            .join(', ');
+    }
+
     return [
         venta.cliente?.direccion,
         venta.cliente?.comuna,
@@ -289,7 +299,8 @@ export default function Index({
             setData((prev) => ({
                 ...prev,
                 venta_id: ventaId,
-                cliente: venta.cliente?.nombre || '',
+                cliente:
+                    venta.delivery_recipient_name || venta.cliente?.nombre || '',
                 direccion: direccionDeVenta(venta),
                 fecha_entrega: venta.fecha
                     ? venta.fecha.split('T')[0]

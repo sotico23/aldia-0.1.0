@@ -164,3 +164,74 @@ test('el retorno de pago redirige al deep link de la app', function () {
     $this->get('/api/v1/marketplace/payments/return?gateway=mercadopago&pedido=1&status=approved')
         ->assertRedirect('cl.redcliente.shop://payment?gateway=mercadopago&pedido=1&status=approved');
 });
+
+test('las urls de retorno usan el dominio público configurado y no APP_URL', function () {
+    config([
+        'services.mobile.payment_return_base_url' => 'https://redcliente.cl',
+        'services.mobile.payment_scheme' => 'cl.redcliente.shop',
+    ]);
+
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response(['access_token' => 'pp-token']),
+        'api-m.sandbox.paypal.com/v2/checkout/orders' => Http::response([
+            'id' => 'ORDER-HOST',
+            'links' => [['rel' => 'approve', 'href' => 'https://sandbox.paypal.test/checkout']],
+        ]),
+    ]);
+
+    $this->postJson('/api/v1/marketplace/orders/'.$this->pedido->id.'/payment', [
+        'gateway' => 'paypal',
+    ])->assertOk();
+
+    Http::assertSent(function (Request $request): bool {
+        if (! str_contains($request->url(), '/v2/checkout/orders')) {
+            return false;
+        }
+
+        $returnUrl = $request->data()['application_context']['return_url'] ?? '';
+
+        return str_contains(
+            $returnUrl,
+            'https://redcliente.cl/api/v1/marketplace/payments/return',
+        );
+    });
+});
+
+test('el retorno aprobado de paypal captura el cobro y confirma el pedido', function () {
+    config(['services.mobile.payment_scheme' => 'cl.redcliente.shop']);
+
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response(['access_token' => 'pp-token']),
+        'api-m.sandbox.paypal.com/v2/checkout/orders/ORDER-API-001/capture' => Http::response([
+            'id' => 'ORDER-API-001',
+            'status' => 'COMPLETED',
+            'purchase_units' => [[
+                'payments' => ['captures' => [[
+                    'id' => 'CAP-001',
+                    'status' => 'COMPLETED',
+                    'amount' => ['value' => '3.85', 'currency_code' => 'USD'],
+                ]]],
+            ]],
+        ]),
+    ]);
+
+    $this->pedido->update([
+        'metodo_pago' => 'paypal',
+        'payment_id' => 'ORDER-API-001',
+        'payment_status' => 'created',
+        'total' => 3500,
+        'subtotal' => 3500,
+    ]);
+
+    $this->get('/api/v1/marketplace/payments/return?gateway=paypal&pedido='.$this->pedido->id.'&status=approved&token=ORDER-API-001')
+        ->assertRedirect('cl.redcliente.shop://payment?gateway=paypal&pedido='.$this->pedido->id.'&status=approved');
+
+    expect($this->pedido->fresh()->payment_status)->toBe(PaymentStatus::Completed)
+        ->and($this->pedido->fresh()->estado)->toBe('confirmado');
+
+    $this->assertDatabaseHas('transactions', [
+        'gateway' => 'paypal',
+        'gateway_transaction_id' => 'CAP-001',
+        'pedido_id' => $this->pedido->id,
+    ]);
+});

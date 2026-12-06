@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\PaymentStatus;
 use App\Models\PaymentConfig;
+use App\Models\Pedido;
 use App\Models\User;
+use App\Scopes\OwnerScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -188,6 +191,36 @@ it('rechaza el webhook cuando no hay webhook_id configurado', function () {
 
     $this->postJson(route('webhooks.paypal'), $payload, paypalHeaders())
         ->assertStatus(400);
+});
+
+it('acepta una captura en USD para un pedido registrado en CLP', function () {
+    $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->create([
+        'owner_id' => $this->master->id,
+        'user_id' => $this->master->id,
+        'numero_pedido' => 'PED-WEBHOOK-CLP',
+        'estado' => 'pendiente',
+        'nombre_cliente' => 'Cliente CLP',
+        'total' => 10000,
+        'subtotal' => 10000,
+        'metodo_pago' => 'paypal',
+        'payment_status' => 'created',
+        'currency' => 'CLP',
+    ]);
+
+    $payload = [
+        'id' => 'WH-CLP-'.fake()->uuid(),
+        'event_type' => 'PAYMENT.CAPTURE.COMPLETED',
+        'resource' => [
+            'id' => 'CAPTURE-CLP-'.fake()->uuid(),
+            'custom_id' => 'PED-WEBHOOK-CLP',
+            'amount' => ['value' => '11.00', 'currency_code' => 'USD'],
+            'status' => 'COMPLETED',
+        ],
+    ];
+
+    $this->postJson(route('webhooks.paypal'), $payload, paypalHeaders())->assertOk();
+
+    expect($pedido->fresh()->payment_status)->toBe(PaymentStatus::Completed);
 });
 
 it('handles unknown paypal webhook event type gracefully', function () {

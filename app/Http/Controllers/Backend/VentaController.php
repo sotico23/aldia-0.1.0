@@ -11,6 +11,7 @@ use App\Imports\VentasImport;
 use App\Livewire\Ventas\Index as VentasIndex;
 use App\Models\Asiento;
 use App\Models\Cliente;
+use App\Models\ConfiguracionSii;
 use App\Models\Cupon;
 use App\Models\CuponUso;
 use App\Models\CuponUsoDetalle;
@@ -117,13 +118,14 @@ class VentaController extends Controller implements HasMiddleware
         $tipoDoc = $validated['tipo_documento'] ?? 'boleta';
         $folioData = null;
 
-        // Obtener folio SII si es factura o boleta
-        if (in_array($tipoDoc, ['factura', 'boleta'])) {
-            $tipoDte = $tipoDoc === 'factura' ? 33 : 39;
+        // La factura reserva su folio al emitir el DTE.
+        if ($tipoDoc === 'boleta') {
+            $tipoDte = 39;
             try {
                 $cafManager = new CafManager;
                 $ownerId = auth()->user()->getOwnerId();
-                $folioData = $cafManager->obtenerSiguienteFolio($tipoDte, $ownerId);
+                $ambiente = ConfiguracionSii::where('owner_id', $ownerId)->value('ambiente') ?? 'certificacion';
+                $folioData = $cafManager->obtenerSiguienteFolio($tipoDte, $ownerId, $ambiente);
             } catch (\Exception $e) {
                 Log::warning('No se pudo obtener folio SII: '.$e->getMessage());
             }

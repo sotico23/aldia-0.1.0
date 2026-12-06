@@ -14,7 +14,7 @@ use SimpleXMLElement;
 class DteXmlGenerator
 {
     /** IVA vigente en Chile */
-    private const IVA = 0.19; // Use config('taxes.iva_rate') for dynamic rate
+    public const IVA = 0.19;
 
     /**
      * @param  array{
@@ -33,14 +33,15 @@ class DteXmlGenerator
      *   ciudad_receptor: string,
      *   fecha: string,
      *   folio: int,
-     *   items: array<array{nombre: string, cantidad: int, precio_unitario: int, descuento?: int}>,
+     *   items: array<array{nombre: string, cantidad: int|float, precio_unitario: int|float, descuento?: int}>,
+     *   descuento_global?: int,
      *   referencia?: array{tipo_doc_ref: int, folio_ref: string, fecha_ref: string, razon: string}
      * }  $datos
      */
     public function generar(array $datos, int $tipoDocumento = 33): string
     {
         $xml = new SimpleXMLElement(
-            '<?xml version="1.0" encoding="ISO-8859-1"?>'
+            '<?xml version="1.0" encoding="UTF-8"?>'
             .'<DTE xmlns="http://www.sii.cl/SiiDte" version="1.0"></DTE>'
         );
 
@@ -49,13 +50,23 @@ class DteXmlGenerator
 
         $this->agregarEncabezado($documento, $datos, $tipoDocumento);
         $totales = $this->agregarDetalle($documento, $datos['items']);
+        $descuentoGlobal = $datos['descuento_global'] ?? 0;
+        if ($descuentoGlobal > 0) {
+            $descuento = $documento->addChild('DscRcgGlobal');
+            $descuento->addChild('NroLinDR', '1');
+            $descuento->addChild('TpoMov', 'D');
+            $descuento->addChild('TpoValor', '$');
+            $descuento->addChild('ValorDR', (string) $descuentoGlobal);
+            $totales['monto_neto'] -= $descuentoGlobal;
+            $totales['monto_iva'] = (int) round($totales['monto_neto'] * self::IVA);
+            $totales['monto_total'] = $totales['monto_neto'] + $totales['monto_iva'];
+        }
         $this->actualizarTotalesEnEncabezado($documento, $totales, $tipoDocumento);
 
         if (! empty($datos['referencia'])) {
             $this->agregarReferencia($documento, $datos['referencia']);
         }
 
-        // El TED (timbre) se agrega después de firmar; dejamos el nodo vacío.
         $documento->addChild('TED');
 
         return $this->formatearXml($xml->asXML());
@@ -73,34 +84,34 @@ class DteXmlGenerator
         $idDoc->addChild('TipoDTE', (string) $tipoDocumento);
         $idDoc->addChild('Folio', (string) $datos['folio']);
         $idDoc->addChild('FchEmis', $datos['fecha']);
-        $idDoc->addChild('IndServicio', '3'); // 3 = servicios habituales
-        $idDoc->addChild('MntBruto', '1');    // montos con IVA incluido
 
         // Emisor
         $emisor = $encabezado->addChild('Emisor');
         $emisor->addChild('RUTEmisor', $datos['rut_emisor']);
-        $emisor->addChild('RznSoc', $datos['razon_social_emisor']);
-        $emisor->addChild('GiroEmis', $datos['giro_emisor']);
+        $emisor->addChild('RznSoc', $this->texto($datos['razon_social_emisor']));
+        $emisor->addChild('GiroEmis', $this->texto($datos['giro_emisor']));
         $emisor->addChild('Acteco', (string) $datos['actividad_economica']);
-        $emisor->addChild('DirOrigen', $datos['direccion_emisor']);
-        $emisor->addChild('CmnaOrigen', $datos['comuna_emisor']);
-        $emisor->addChild('CiudadOrigen', $datos['ciudad_emisor']);
+        $emisor->addChild('DirOrigen', $this->texto($datos['direccion_emisor']));
+        $emisor->addChild('CmnaOrigen', $this->texto($datos['comuna_emisor']));
+        $emisor->addChild('CiudadOrigen', $this->texto($datos['ciudad_emisor']));
 
         // Receptor
         $receptor = $encabezado->addChild('Receptor');
         $receptor->addChild('RUTRecep', $datos['rut_receptor']);
-        $receptor->addChild('RznSocRecep', $datos['razon_social_receptor']);
-        $receptor->addChild('GiroRecep', $datos['giro_receptor'] ?? 'Sin giro');
-        $receptor->addChild('DirRecep', $datos['direccion_receptor'] ?? '');
-        $receptor->addChild('CmnaRecep', $datos['comuna_receptor'] ?? '');
-        $receptor->addChild('CiudadRecep', $datos['ciudad_receptor'] ?? '');
+        $receptor->addChild('RznSocRecep', $this->texto($datos['razon_social_receptor']));
+        $receptor->addChild('GiroRecep', $this->texto($datos['giro_receptor'] ?? 'Sin giro'));
+        $receptor->addChild('DirRecep', $this->texto($datos['direccion_receptor'] ?? ''));
+        $receptor->addChild('CmnaRecep', $this->texto($datos['comuna_receptor'] ?? ''));
+        if (! empty($datos['ciudad_receptor'])) {
+            $receptor->addChild('CiudadRecep', $this->texto($datos['ciudad_receptor']));
+        }
 
         // Totales — se completan en actualizarTotalesEnEncabezado()
         $encabezado->addChild('Totales');
     }
 
     /**
-     * @param  array<array{nombre: string, cantidad: int, precio_unitario: int, descuento?: int}>  $items
+     * @param  array<array{nombre: string, cantidad: int|float, precio_unitario: int|float, descuento?: int}>  $items
      * @return array{monto_neto: int, monto_iva: int, monto_total: int}
      */
     private function agregarDetalle(SimpleXMLElement $documento, array $items): array
@@ -111,13 +122,13 @@ class DteXmlGenerator
             $descuento = $item['descuento'] ?? 0;
             $precioUnit = $item['precio_unitario'];
             $cantidad = $item['cantidad'];
-            $subtotalItem = ($precioUnit * $cantidad) - $descuento;
+            $subtotalItem = (int) round($precioUnit * $cantidad) - $descuento;
 
             $montoNeto += $subtotalItem;
 
             $detalle = $documento->addChild('Detalle');
             $detalle->addChild('NroLinDet', (string) ($numero + 1));
-            $detalle->addChild('NmbItem', htmlspecialchars($item['nombre']));
+            $detalle->addChild('NmbItem', $this->texto($item['nombre']));
             $detalle->addChild('QtyItem', (string) $cantidad);
             $detalle->addChild('PrcItem', (string) $precioUnit);
 
@@ -170,11 +181,16 @@ class DteXmlGenerator
 
     private function formatearXml(string $xml): string
     {
-        $dom = new \DOMDocument('1.0', 'ISO-8859-1');
+        $dom = new \DOMDocument('1.0', 'UTF-8');
         $dom->preserveWhiteSpace = false;
-        $dom->formatOutput = true;
+        $dom->formatOutput = false;
         $dom->loadXML($xml);
 
         return $dom->saveXML();
+    }
+
+    private function texto(string $valor): string
+    {
+        return htmlspecialchars($valor, ENT_XML1, 'UTF-8');
     }
 }
