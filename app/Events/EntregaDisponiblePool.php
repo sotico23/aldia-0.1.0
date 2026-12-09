@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\Entrega;
+use App\Support\NotificationSounds;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -51,6 +52,7 @@ class EntregaDisponiblePool implements ShouldBroadcast, ShouldDispatchAfterCommi
         return [
             'id' => (string) Str::uuid(),
             'type' => 'delivery.pool.available',
+            'sound_urls' => NotificationSounds::forEvent('pool'),
             'entrega_id' => $this->entrega->id,
             'pedido_id' => $this->entrega->pedido_id,
             'venta_id' => $this->entrega->venta_id,

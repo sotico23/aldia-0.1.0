@@ -54,6 +54,7 @@ class HandleInertiaRequests extends Middleware
 
                 'unread_messages' => $unreadMessages,
                 'pending_orders' => $pendingOrders,
+                'notification_pool_owner_id' => $user->can('delivery.repartidores.viewAny') ? $user->getOwnerId() : null,
                 'unread_notifications' => $user->unreadNotifications->count(),
                 'recent_notifications' => $user->notifications()->latest()->limit(10)->get(),
 

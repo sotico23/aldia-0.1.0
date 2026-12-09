@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\Pedido;
+use App\Support\NotificationSounds;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -35,6 +36,7 @@ class DeliveryOrderPoolUpdated implements ShouldBroadcast
     {
         return [
             'type' => 'delivery.pool.available',
+            'sound_urls' => NotificationSounds::forEvent('pool'),
             'pedido_id' => $this->pedido->id,
             'numero_pedido' => $this->pedido->numero_pedido,
             'estado' => $this->pedido->estado,

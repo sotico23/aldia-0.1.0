@@ -14,6 +14,8 @@ interface BroadcastNotification {
     title?: string;
     message?: string;
     data?: Record<string, unknown> | null;
+    sound_category?: string | null;
+    sound_urls?: { web?: string | null };
 }
 
 function normalizarNotificacion(
@@ -36,15 +38,25 @@ function normalizarNotificacion(
             payload.message ??
             (typeof data.message === 'string' ? data.message : undefined),
         link: esInterno ? link : null,
+        soundUrl: payload.sound_urls?.web,
+        soundCategory: payload.sound_category,
     };
 }
 
 export default function NotificationListener() {
-    const userId = (usePage().props as any).auth?.user?.id as
-        number | undefined;
+    const { auth } = usePage<{
+        auth?: {
+            user?: {
+                id: number;
+                notification_pool_owner_id?: number | null;
+            } | null;
+        };
+    }>().props;
+    const userId = auth?.user?.id;
+    const poolOwnerId = auth?.user?.notification_pool_owner_id;
 
     const mostrar = useCallback((payload: NotificationFeedbackPayload) => {
-        playNotificationSound();
+        playNotificationSound(payload.soundUrl, payload.soundCategory);
         vibrateForNotification();
 
         const link = payload.link;
@@ -84,6 +96,27 @@ export default function NotificationListener() {
             window.removeEventListener(NOTIFICATION_CREATED_EVENT, desdeLocal);
         };
     }, [userId, mostrar]);
+
+    useEffect(() => {
+        if (!poolOwnerId) {
+            return;
+        }
+
+        const name = `delivery.pool.${poolOwnerId}`;
+        const channel = echo.private(name);
+        const onPool = (payload: BroadcastNotification) => {
+            if (payload.sound_urls?.web) {
+                playNotificationSound(payload.sound_urls.web, 'pool');
+            }
+        };
+
+        channel.listen('.delivery.pool.available', onPool);
+
+        return () => {
+            channel.stopListening('.delivery.pool.available', onPool);
+            echo.leaveChannel(`private-${name}`);
+        };
+    }, [poolOwnerId]);
 
     return null;
 }

@@ -34,9 +34,11 @@ use App\Http\Controllers\Backend\RepartidorSolicitudesController;
 use App\Http\Controllers\Backend\SiiController;
 use App\Http\Controllers\Internal\N8nController;
 use App\Http\Controllers\Webhooks\TelegramWebhookController;
+use App\Support\NotificationSounds;
 use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::get('/user', function (Request $request) {
     $user = $request->user();
@@ -94,6 +96,30 @@ Route::group(['prefix' => 'v1'], function () {
 // No crea sesion web: entrega Personal Access Tokens de Sanctum con
 // abilities explicitas. El login exige `throttle:login` (5/min por email|ip)
 // y el grupo aplica `throttle:api-auth` (10/min).
+
+Route::prefix('v1/notification-sounds')->middleware('throttle:60,1')->group(function () {
+    Route::get('/', fn () => response()->json(['data' => NotificationSounds::catalog()]))
+        ->name('api.notification-sounds.index');
+
+    Route::get('{filename}', function (string $filename) {
+        $disk = Storage::disk('local');
+        $path = NotificationSounds::DIRECTORY.'/'.$filename;
+        abort_unless($disk->exists($path), 404);
+
+        $mime = match (pathinfo($filename, PATHINFO_EXTENSION)) {
+            'mp3' => 'audio/mpeg',
+            'wav' => 'audio/wav',
+            'ogg', 'opus' => 'audio/ogg',
+            'm4a' => 'audio/mp4',
+            'aac' => 'audio/aac',
+        };
+
+        return response()->file($disk->path($path), [
+            'Content-Type' => $mime,
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    })->where('filename', '[0-9a-f-]{36}\.(mp3|wav|ogg|opus|m4a|aac)')->name('api.notification-sounds.audio');
+});
 
 Route::prefix('v1/auth')->middleware(['throttle:api-auth'])->group(function () {
     Route::post('login', [AuthController::class, 'login'])

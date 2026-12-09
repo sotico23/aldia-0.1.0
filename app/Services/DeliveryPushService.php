@@ -8,6 +8,7 @@ use App\Models\Pedido;
 use App\Models\PushDevice;
 use App\Models\Repartidor;
 use App\Scopes\OwnerScope;
+use App\Support\NotificationSounds;
 use App\Support\SystemSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -111,7 +112,13 @@ class DeliveryPushService
                     'to' => $device->token,
                     'time_to_live' => $type === 'pool' ? 60 : 300,
                     'collapse_key' => substr(hash('sha256', $key), 0, 32),
-                    'data' => ['user_id' => $device->user_id, 'order_id' => $pedido->id, 'type' => $type, 'alert_key' => $key],
+                    'data' => array_filter([
+                        'user_id' => $device->user_id,
+                        'order_id' => $pedido->id,
+                        'type' => $type,
+                        'alert_key' => $key,
+                        'sound_url' => NotificationSounds::forEvent($type)['drivers'] ?? null,
+                    ], fn ($value) => $value !== null),
                 ]);
         } catch (ConnectionException) {
             throw new RuntimeException('No se pudo conectar con el proveedor push.');

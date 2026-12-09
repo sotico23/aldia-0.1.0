@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Models\Pedido;
 use App\Models\Repartidor;
+use App\Support\NotificationSounds;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -51,6 +52,7 @@ class DeliveryOrderAssigned implements ShouldBroadcast
         return [
             'id' => (string) Str::uuid(),
             'type' => 'delivery.order.assigned',
+            'sound_urls' => NotificationSounds::forEvent('assigned'),
             'order_id' => $this->pedido?->id,
             'driver_id' => $this->driverId(),
             'assignment_type' => $this->assignmentType,

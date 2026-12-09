@@ -18,6 +18,7 @@ use App\Http\Controllers\Backend\UsuarioRolController;
 use App\Http\Controllers\Backend\WalletSettingsController;
 use App\Http\Controllers\Backend\WebhookSettingsController;
 use App\Http\Controllers\Backend\WebSettingController;
+use App\Livewire\NotificationSoundSettings;
 use App\Livewire\SystemSettingsPage;
 use App\Livewire\UsuariosSuscripciones;
 use Illuminate\Support\Facades\Route;
@@ -101,6 +102,10 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
         Route::post('configuracion-web/mantenimiento/ejecutar', [MaintenanceController::class, 'execute'])
             ->name('configuracion-web.maintenance.execute')->middleware('throttle:10,1');
     });
+
+    Route::get('configuracion-web/sonidos', NotificationSoundSettings::class)
+        ->name('configuracion-web.sounds')
+        ->middleware('permission:admin.web-settings.edit');
 
     Route::get('configuracion-web/servidor', SystemSettingsPage::class)
         ->name('configuracion-web.system-settings')

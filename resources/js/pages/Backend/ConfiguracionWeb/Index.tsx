@@ -21,6 +21,7 @@ import {
     update as updateWebSettings,
     updateWhatsAppContact,
 } from '@/actions/App/Http/Controllers/Backend/WebSettingController';
+import { sounds as soundSettings } from '@/routes/configuracion-web';
 import ErrorBoundary from '@/components/error-boundary';
 import RichEditor from '@/components/rich-editor';
 import { Button } from '@/components/ui/button';
@@ -966,6 +967,11 @@ export default function Index({
                                 <span className="mr-1">{s.icon}</span> {s.label}
                             </Button>
                         ))}
+                        {hasPermission('admin.web-settings.edit') && (
+                            <Button asChild variant="outline" size="sm">
+                                <a href={soundSettings.url()}>Sonidos</a>
+                            </Button>
+                        )}
                     </div>
 
                     <form id="config-form" onSubmit={handleSubmit}>

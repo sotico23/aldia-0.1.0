@@ -5,12 +5,31 @@ export interface NotificationFeedbackPayload {
     title: string;
     message?: string;
     link?: string | null;
+    soundUrl?: string | null;
+    soundCategory?: string | null;
 }
 
 let audioContext: AudioContext | null = null;
 
 /** Reproduce un chime breve sin depender de archivos de audio ni librerías. */
-export function playNotificationSound(): void {
+export function playNotificationSound(
+    soundUrl?: string | null,
+    category?: string | null,
+): void {
+    if (soundUrl) {
+        const audio = new Audio(soundUrl);
+        void audio
+            .play()
+            .catch(() => playNotificationSound(undefined, category));
+        return;
+    }
+
+    const tones: Record<string, number[]> = {
+        message: [880, 1174.66],
+        purchase: [523.25, 659.25, 783.99],
+        assigned: [659.25, 987.77],
+        pool: [440, 587.33, 440],
+    };
     try {
         const AudioContextConstructor =
             window.AudioContext ??
@@ -30,22 +49,30 @@ export function playNotificationSound(): void {
 
         const inicio = context.currentTime;
 
-        [880, 1174.66].forEach((frecuencia, indice) => {
-            const oscilador = context.createOscillator();
-            const ganancia = context.createGain();
-            const comienzo = inicio + indice * 0.14;
+        (tones[category ?? 'message'] ?? tones.message).forEach(
+            (frecuencia, indice) => {
+                const oscilador = context.createOscillator();
+                const ganancia = context.createGain();
+                const comienzo = inicio + indice * 0.14;
 
-            oscilador.type = 'sine';
-            oscilador.frequency.setValueAtTime(frecuencia, comienzo);
-            ganancia.gain.setValueAtTime(0.0001, comienzo);
-            ganancia.gain.exponentialRampToValueAtTime(0.18, comienzo + 0.02);
-            ganancia.gain.exponentialRampToValueAtTime(0.0001, comienzo + 0.12);
+                oscilador.type = 'sine';
+                oscilador.frequency.setValueAtTime(frecuencia, comienzo);
+                ganancia.gain.setValueAtTime(0.0001, comienzo);
+                ganancia.gain.exponentialRampToValueAtTime(
+                    0.18,
+                    comienzo + 0.02,
+                );
+                ganancia.gain.exponentialRampToValueAtTime(
+                    0.0001,
+                    comienzo + 0.12,
+                );
 
-            oscilador.connect(ganancia);
-            ganancia.connect(context.destination);
-            oscilador.start(comienzo);
-            oscilador.stop(comienzo + 0.14);
-        });
+                oscilador.connect(ganancia);
+                ganancia.connect(context.destination);
+                oscilador.start(comienzo);
+                oscilador.stop(comienzo + 0.14);
+            },
+        );
     } catch {
         // Autoplay bloqueado o sin soporte de audio: el aviso igual se muestra.
     }

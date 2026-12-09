@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Almacen;
 use App\Models\Categoria;
 use App\Models\Inventario;
+use App\Models\Pedido;
 use App\Models\PedidoItem;
 use App\Models\Producto;
 use App\Models\PublicProfile;
@@ -61,6 +62,37 @@ test('crear accepts decimal quantity in kg', function () {
     $this->assertDatabaseHas('pedido_items', [
         'producto_id' => $this->producto->id,
         'cantidad' => 0.500,
+    ]);
+});
+
+test('cash checkout records the complete marketplace journal number', function () {
+    $this->actingAs($this->customer)
+        ->post(route('tienda.checkout', $this->publicProfile->slug), [
+            'public_profile_id' => $this->publicProfile->id,
+            'items' => [['producto_id' => $this->producto->id, 'cantidad' => 1]],
+            'nombre_cliente' => 'Cliente Efectivo',
+            'telefono_cliente' => '+56912345678',
+            'direccion_cliente' => 'Calle Test 123',
+            'metodo_pago' => 'efectivo',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $pedido = Pedido::withoutGlobalScopes()->where('cliente_id', $this->customer->id)->sole();
+    $numeroVenta = $pedido->numeroVentaMarketplace();
+
+    expect(strlen('AS-'.$numeroVenta))->toBeGreaterThan(20);
+
+    $this->assertDatabaseHas('ventas', [
+        'pedido_marketplace_id' => $pedido->id,
+        'numero' => $numeroVenta,
+        'metodo_pago' => 'efectivo',
+    ]);
+    $this->assertDatabaseHas('asientos', [
+        'numero' => 'AS-'.$numeroVenta,
+        'owner_id' => $this->storeOwner->id,
+        'total_debe' => $pedido->total,
+        'total_haber' => $pedido->total,
     ]);
 });
 

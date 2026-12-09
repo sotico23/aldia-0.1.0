@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\Conversacion;
+use App\Support\NotificationSounds;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -52,6 +53,7 @@ class MensajeEnviado implements ShouldBroadcast
         return [
             'id' => (string) Str::uuid(),
             'type' => 'chat.message.sent',
+            'sound_urls' => NotificationSounds::forEvent('message'),
             'conversacion_id' => $this->conversacionId(),
             'leader_id' => $this->leaderId(),
             'mensaje_id' => $this->mensaje?->id,

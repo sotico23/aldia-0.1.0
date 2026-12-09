@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\User;
+use App\Support\NotificationSounds;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -46,6 +47,7 @@ class NotificationCreated implements ShouldBroadcast
     public function getEventData(): array
     {
         $data = $this->payload();
+        $category = NotificationSounds::category($data['tipo'] ?? null);
 
         return [
             'id' => (string) Str::uuid(),
@@ -53,6 +55,8 @@ class NotificationCreated implements ShouldBroadcast
             'title' => $data['title'] ?? 'Nueva notificación',
             'message' => $data['message'] ?? $data['body'] ?? '',
             'data' => $data,
+            'sound_category' => $category,
+            'sound_urls' => NotificationSounds::forEvent($category),
             'read_at' => $this->notification?->read_at?->toISOString(),
             'created_at' => $this->notification?->created_at?->toISOString() ?? now()->toISOString(),
         ];
