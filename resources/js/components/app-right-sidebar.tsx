@@ -1,4 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import { history as chatHistory } from '@/routes/chat';
 import {
     LogOut,
     Bell,
@@ -681,10 +682,13 @@ export function AppRightSidebar() {
                 {/* Mensajes del Chat — always visible when user has chat notifications */}
                 <SidebarGroup className="px-2 py-0">
                     <SidebarGroupLabel className="flex items-center justify-between">
-                        <div className="flex items-center">
+                        <a
+                            href={chatHistory.url()}
+                            className="flex items-center rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                        >
                             <MessageSquare className="mr-2 inline h-4 w-4" />
                             Mensajes del Chat
-                        </div>
+                        </a>
                         {(() => {
                             const chatNotifs = (
                                 auth.user.recent_notifications || []

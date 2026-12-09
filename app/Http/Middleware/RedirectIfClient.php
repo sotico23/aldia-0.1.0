@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\ChatInbox;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,7 @@ class RedirectIfClient
     {
         $user = Auth::user();
 
-        if ($user && $user->isCliente()) {
+        if ($user && $user->isCliente() && ! ChatInbox::handlesRequest($request)) {
             // If accessing administrative or non-client routes, redirect to client dashboard
             if (! $request->is('cliente*') && ! $request->is('logout') && ! $request->is('mi-informacion*') && ! $request->is('api/global-search*') && ! $request->is('login*') && ! $request->is('register*')) {
                 return redirect()->route('cliente.dashboard');

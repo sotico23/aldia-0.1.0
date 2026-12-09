@@ -30,8 +30,8 @@
                 </section>
             @endif
             <section class="border-t border-sidebar-border pt-4">
-                <h3 class="flex items-center gap-2 px-2 text-xs"><x-sidebar-icon name="MessageSquare" />Mensajes del Chat</h3>
-                @include('livewire.partials.sidebar-notifications', ['notifications' => $chatNotifications, 'fallbackUrl' => url('/chat'), 'emptyMessage' => 'No hay mensajes nuevos'])
+                <h3><a href="{{ route('chat.history') }}" class="flex items-center gap-2 rounded-md px-2 py-1 text-xs font-medium hover:bg-sidebar-accent hover:text-primary"><x-sidebar-icon name="MessageSquare" />Mensajes del Chat</a></h3>
+                @include('livewire.partials.sidebar-notifications', ['notifications' => $chatNotifications, 'fallbackUrl' => route('chat.history'), 'emptyMessage' => 'No hay mensajes nuevos'])
             </section>
             <section class="border-t border-sidebar-border pt-4">
                 <h3 class="flex items-center gap-2 px-2 text-xs"><x-sidebar-icon name="Bell" />Notificaciones sociales</h3>

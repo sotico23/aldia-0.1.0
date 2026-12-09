@@ -57,6 +57,7 @@ use App\Http\Controllers\Webhooks\ScopedChannelWebhookController;
 use App\Http\Controllers\Webhooks\TelegramWebhookController;
 use App\Http\Controllers\Webhooks\WhatsAppWebhookController;
 use App\Http\Controllers\WelcomeController;
+use App\Livewire\ChatInboxPage;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [WelcomeController::class, 'index'])->name('home');
@@ -270,6 +271,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/recomendar', [AffiliateController::class, 'recommend'])->name('recomendar');
         Route::get('/red', [AffiliateController::class, 'network'])->name('red');
     });
+
+    Route::get('/mensajes-del-chat', ChatInboxPage::class)->name('chat.history');
 
     // Marketplace Chat
     Route::middleware(['permission:comercial.mensajes-marketplace.viewAny'])->group(function () {

@@ -160,14 +160,24 @@ export default function MensajesIndex() {
         }
     }, []);
 
-    const openConversation = async (usuarioId: number) => {
-        if (activeConversation.current !== usuarioId) {
-            activeConversation.current = usuarioId;
-            setMensajes([]);
+    const openConversation = useCallback(
+        async (usuarioId: number) => {
+            if (activeConversation.current !== usuarioId) {
+                activeConversation.current = usuarioId;
+                setMensajes([]);
+            }
+            await fetchConversacion(usuarioId);
+            await fetchConversaciones();
+        },
+        [fetchConversacion, fetchConversaciones],
+    );
+
+    useEffect(() => {
+        const user = new URLSearchParams(window.location.search).get('usuario');
+        if (user && /^\d+$/.test(user) && Number.isSafeInteger(Number(user))) {
+            void openConversation(Number(user));
         }
-        await fetchConversacion(usuarioId);
-        await fetchConversaciones();
-    };
+    }, [openConversation]);
 
     const closeConversation = () => {
         activeConversation.current = null;
