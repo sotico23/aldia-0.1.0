@@ -1,4 +1,4 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
     Send,
     X,
@@ -10,13 +10,19 @@ import {
     LayoutGrid,
     List,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import echo from '@/echo';
 import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
+import {
+    conversacion,
+    enviar,
+    index,
+    usuarios as usuariosRoute,
+} from '@/routes/mensajes';
 import type { BreadcrumbItem } from '@/types';
 
 interface User {
@@ -73,153 +79,142 @@ export default function MensajesIndex() {
 
     const canAccess = hasPermission('general.comunidad.edit');
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const [pollInterval, setPollInterval] = useState<number | null>(null);
     const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const userId: number | undefined = auth?.user?.id;
+    const activeConversation = useRef<number | null>(null);
+    const conversationRequest = useRef(0);
+    const listRequest = useRef(0);
+    const unreadCount = useRef<number | null>(null);
 
-    const fetchConversaciones = async () => {
+    const fetchConversaciones = useCallback(async () => {
+        const request = ++listRequest.current;
         try {
-            const csrfToken = document
-                .querySelector('meta[name="csrf-token"]')
-                ?.getAttribute('content');
-            const res = await fetch('/mensajes', {
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
+            const res = await fetch(index.url(), {
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
             });
+            if (!res.ok) return;
+
             const data = await res.json();
+            if (request !== listRequest.current) return;
+
             setConversaciones(data.conversaciones || []);
-        } catch (e) {
-            console.error(e);
+            const total = Number(data.total_sin_leer);
+            if (unreadCount.current !== null && unreadCount.current !== total) {
+                router.reload({ only: ['auth'] });
+            }
+            unreadCount.current = total;
+        } catch (error) {
+            console.error(error);
         }
-    };
+    }, []);
 
     const fetchUsuarios = async () => {
         try {
-            const csrfToken = document
-                .querySelector('meta[name="csrf-token"]')
-                ?.getAttribute('content');
-            const res = await fetch('/mensajes/usuarios', {
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
+            const res = await fetch(usuariosRoute.url(), {
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
             });
+            if (!res.ok) return;
             const data = await res.json();
             setUsuarios(data.usuarios || []);
-        } catch (e) {
-            console.error(e);
+        } catch (error) {
+            console.error(error);
         }
     };
 
-    const mensajesRef = useRef(mensajes);
-
-    useEffect(() => {
-        mensajesRef.current = mensajes;
-    }, [mensajes]);
-
-    const fetchConversacion = async (usuarioId: number, isPolling = false) => {
+    const fetchConversacion = useCallback(async (usuarioId: number) => {
+        const request = ++conversationRequest.current;
         try {
-            const csrfToken = document
-                .querySelector('meta[name="csrf-token"]')
-                ?.getAttribute('content');
-            const res = await fetch(`/mensajes/${usuarioId}`, {
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': csrfToken || '',
-                },
+            const res = await fetch(conversacion.url(usuarioId), {
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
             });
+            if (!res.ok) return;
+
             const data = await res.json();
-
-            // Only update messages if they changed or it's NOT a poll
             if (
-                !isPolling ||
-                JSON.stringify(data.mensajes) !==
-                    JSON.stringify(mensajesRef.current)
+                activeConversation.current !== usuarioId ||
+                request !== conversationRequest.current
             ) {
-                setMensajes(data.mensajes || []);
+                return;
             }
 
-            if (!isPolling) {
-                setSelectedUser(data.otro_usuario);
-                setVista('chat');
-            }
-        } catch (e) {
-            console.error(e);
+            setMensajes((previous) => {
+                const confirmed = previous.filter((message) => !message._temp);
+                if (
+                    JSON.stringify(confirmed) === JSON.stringify(data.mensajes)
+                ) {
+                    return previous;
+                }
+
+                return [
+                    ...data.mensajes,
+                    ...previous.filter((message) => message._temp),
+                ];
+            });
+            setSelectedUser(data.otro_usuario);
+            setVista('chat');
+        } catch (error) {
+            console.error(error);
         }
+    }, []);
+
+    const openConversation = async (usuarioId: number) => {
+        if (activeConversation.current !== usuarioId) {
+            activeConversation.current = usuarioId;
+            setMensajes([]);
+        }
+        await fetchConversacion(usuarioId);
+        await fetchConversaciones();
+    };
+
+    const closeConversation = () => {
+        activeConversation.current = null;
+        setVista('lista');
     };
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        fetchConversaciones();
         if (vista === 'nuevo') {
-            fetchUsuarios();
+            void fetchUsuarios();
         }
     }, [vista]);
 
-    // Polling effect + Echo listen for internal messages
     useEffect(() => {
-        const interval = window.setInterval(() => {
-            fetchConversaciones();
-            if (vista === 'chat' && selectedUser) {
-                fetchConversacion(selectedUser.id, true);
+        if (!userId) return;
+
+        const refresh = async (senderId?: number) => {
+            const openId = activeConversation.current;
+            if (
+                openId !== null &&
+                (senderId === undefined || senderId === openId)
+            ) {
+                await fetchConversacion(openId);
             }
-        }, 10000);
+            await fetchConversaciones();
+        };
 
-        let channel: any = null;
-        let channelName = '';
+        const channelName = `user.${userId}`;
+        const channel = echo.private(channelName);
+        const onMessage = (event: { sender_id: number }) => {
+            void refresh(Number(event.sender_id));
+        };
+        const onReconnect = () => void refresh();
 
-        if (auth?.user?.id) {
-            channelName = 'user.' + auth.user.id;
-            channel = echo.private(channelName);
-
-            const addMensaje = (e: any) => {
-                if (vista !== 'chat' || !selectedUser) return;
-                const msg = e.mensaje || e;
-                const senderId = msg.sender_id ?? msg.sender?.id;
-                if (!senderId) return;
-                if (senderId !== selectedUser.id && senderId !== auth.user.id)
-                    return;
-
-                const msgData: Mensaje = {
-                    id: msg.id,
-                    sender_id: senderId,
-                    contenido: msg.contenido || msg.content || '',
-                    archivo_path: msg.archivo_path || msg.file_path || null,
-                    archivo_nombre: msg.archivo_nombre || msg.file_name || null,
-                    archivo_tipo: msg.archivo_tipo || msg.file_type || null,
-                    created_at: msg.created_at,
-                    sender: msg.sender || {
-                        id: senderId,
-                        name: '',
-                        profile_photo_path: null,
-                    },
-                    receiver: msg.receiver || {
-                        id: msg.receiver_id ?? auth.user.id,
-                        name: '',
-                        profile_photo_path: null,
-                    },
-                    leido: msg.leido ?? !!msg.read_at,
-                };
-
-                setMensajes((prev) => {
-                    if (prev.some((m) => m.id === msgData.id)) return prev;
-                    const withoutTemp = prev.filter((m) => !m._temp);
-                    return [...withoutTemp, msgData];
-                });
-            };
-
-            channel.listen('.MensajeInternoEnviado', addMensaje);
-        }
+        channel
+            .listen('MensajeInternoEnviado', onMessage)
+            .subscribed(onReconnect);
+        const interval = window.setInterval(onReconnect, 10000);
+        window.addEventListener('online', onReconnect);
+        onReconnect();
 
         return () => {
             window.clearInterval(interval);
-            if (channel) {
-                echo.leave(channelName);
-            }
+            window.removeEventListener('online', onReconnect);
+            channel.stopListening('MensajeInternoEnviado', onMessage);
+            echo.leave(channelName);
         };
-    }, [vista, selectedUser, auth?.user?.id]);
+    }, [userId, fetchConversacion, fetchConversaciones]);
 
     // Auto-scroll effect
     useEffect(() => {
@@ -237,8 +232,10 @@ export default function MensajesIndex() {
         file: File | null,
         tempId: string,
     ) => {
+        if (!selectedUser) return;
+        const receiverId = selectedUser.id;
         const formData = new FormData();
-        formData.append('receiver_id', selectedUser!.id.toString());
+        formData.append('receiver_id', receiverId.toString());
         formData.append('contenido', content);
         if (file) {
             formData.append('archivo', file);
@@ -248,19 +245,33 @@ export default function MensajesIndex() {
             const csrfToken = document
                 .querySelector('meta[name="csrf-token"]')
                 ?.getAttribute('content');
-            const res = await fetch('/mensajes', {
-                method: 'POST',
+            const res = await fetch(enviar.url(), {
+                method: enviar().method,
                 headers: {
+                    Accept: 'application/json',
                     'X-CSRF-TOKEN': csrfToken || '',
                 },
                 body: formData,
             });
 
             if (res.ok) {
-                setNuevoMensaje('');
-                setArchivo(null);
-                if (fileInputRef.current) fileInputRef.current.value = '';
-                fetchConversacion(selectedUser!.id);
+                const { mensaje } = await res.json();
+                if (activeConversation.current === receiverId) {
+                    setNuevoMensaje('');
+                    setArchivo(null);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                    setMensajes((previous) =>
+                        previous
+                            .filter(
+                                (item) =>
+                                    item._tempId !== tempId &&
+                                    item.id !== mensaje.id,
+                            )
+                            .concat(mensaje),
+                    );
+                    await fetchConversacion(receiverId);
+                }
+                await fetchConversaciones();
             } else {
                 setMensajes((prev) =>
                     prev.map((m) =>
@@ -404,7 +415,7 @@ export default function MensajesIndex() {
                                         key={conv.usuario_id}
                                         className="flex cursor-pointer items-center gap-3 rounded-lg p-3 transition-colors hover:bg-muted"
                                         onClick={() =>
-                                            fetchConversacion(conv.usuario_id)
+                                            openConversation(conv.usuario_id)
                                         }
                                     >
                                         <div className="relative">
@@ -458,7 +469,7 @@ export default function MensajesIndex() {
                                         key={conv.usuario_id}
                                         className="flex cursor-pointer items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted"
                                         onClick={() =>
-                                            fetchConversacion(conv.usuario_id)
+                                            openConversation(conv.usuario_id)
                                         }
                                     >
                                         <div className="relative">
@@ -508,7 +519,7 @@ export default function MensajesIndex() {
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setVista('lista')}
+                                onClick={closeConversation}
                             >
                                 <X className="h-4 w-4" />
                             </Button>
@@ -526,7 +537,7 @@ export default function MensajesIndex() {
                                             key={user.id}
                                             className="flex cursor-pointer items-center gap-3 rounded-lg p-3 transition-colors hover:bg-muted"
                                             onClick={() =>
-                                                fetchConversacion(user.id)
+                                                openConversation(user.id)
                                             }
                                         >
                                             {getFotoUrl(
@@ -567,7 +578,7 @@ export default function MensajesIndex() {
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setVista('lista')}
+                                onClick={closeConversation}
                             >
                                 <X className="h-4 w-4" />
                             </Button>

@@ -1,8 +1,12 @@
 <?php
 
+use App\Events\MensajeInternoEnviado;
 use App\Models\Mensaje;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
@@ -99,6 +103,7 @@ test('el receptor puede listar la conversacion y el mensaje queda como leido', f
     $response->assertOk()
         ->assertJsonPath('mensajes.0.id', $mensaje->id)
         ->assertJsonPath('mensajes.0.contenido', 'Mensaje pendiente')
+        ->assertJsonPath('mensajes.0.leido', true)
         ->assertJsonPath('mensajes.0.sender.name', $sender->name)
         ->assertJsonPath('mensajes.0.receiver.name', $receiver->name)
         ->assertJsonPath('otro_usuario.id', $sender->id);
@@ -157,4 +162,39 @@ test('un usuario no puede enviar mensajes a otra empresa', function () {
         'sender_id' => $ownerA->id,
         'receiver_id' => $other->id,
     ]);
+});
+
+test('el evento privado permite al destinatario refrescar el mensaje con su adjunto y contador', function () {
+    Storage::fake('public');
+    Event::fake([MensajeInternoEnviado::class]);
+    $sender = internalMessageOwner();
+    $receiver = internalMessageTenantUser($sender);
+    $unreadCache = "user:{$receiver->id}:unread_messages";
+    cache()->put($unreadCache, 0, 60);
+
+    $message = $this->actingAs($sender)->post(route('mensajes.enviar'), [
+        'receiver_id' => $receiver->id,
+        'contenido' => '',
+        'archivo' => UploadedFile::fake()->create('nota.txt', 1, 'text/plain'),
+    ], ['Accept' => 'application/json'])->assertCreated()->json('mensaje');
+
+    expect(cache()->has($unreadCache))->toBeFalse();
+    Event::assertDispatched(MensajeInternoEnviado::class, fn (MensajeInternoEnviado $event): bool => [
+        $event->broadcastOn()[0]->name,
+        $event->broadcastWith()['id'],
+        $event->broadcastWith()['sender_id'],
+    ] === ['private-user.'.$receiver->id, $message['id'], $sender->id]);
+
+    $this->actingAs($receiver)->getJson(route('mensajes.index'))
+        ->assertOk()->assertJsonPath('total_sin_leer', 1);
+    cache()->put($unreadCache, 1, 60);
+
+    $this->getJson(route('mensajes.conversacion', $sender->id))
+        ->assertOk()
+        ->assertJsonPath('mensajes.0.id', $message['id'])
+        ->assertJsonPath('mensajes.0.archivo_nombre', 'nota.txt')
+        ->assertJsonPath('mensajes.0.leido', true);
+
+    expect(cache()->has($unreadCache))->toBeFalse();
+    $this->getJson(route('mensajes.index'))->assertJsonPath('total_sin_leer', 0);
 });

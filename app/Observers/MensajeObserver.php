@@ -43,6 +43,7 @@ class MensajeObserver
         ]);
 
         $unified->update(['last_message_at' => now()]);
+        cache()->forget("user:{$mensaje->receiver_id}:unread_messages");
     }
 
     public function updated(Mensaje $mensaje): void

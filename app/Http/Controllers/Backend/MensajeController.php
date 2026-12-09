@@ -35,6 +35,7 @@ class MensajeController extends Controller
             ->orWhere('receiver_id', $userId)
             ->with(['sender:id,name,profile_photo_path', 'receiver:id,name,profile_photo_path'])
             ->orderBy('created_at', 'desc')
+            ->orderByDesc('id')
             ->get()
             ->groupBy(function ($msg) use ($userId) {
                 $otherUserId = $msg->sender_id === $userId ? $msg->receiver_id : $msg->sender_id;
@@ -89,15 +90,16 @@ class MensajeController extends Controller
             })
             ->with(['sender:id,name,profile_photo_path', 'receiver:id,name,profile_photo_path'])
             ->orderBy('created_at', 'asc')
+            ->orderBy('id')
             ->get();
 
-        // Marcar como leídos
-        $updated = Mensaje::where('sender_id', $usuarioId)
-            ->where('receiver_id', $userId)
-            ->where('leido', false)
-            ->update(['leido' => true]);
+        $unread = $mensajes->where('receiver_id', $userId)->where('leido', false);
 
-        if ($updated > 0) {
+        if ($unread->isNotEmpty()) {
+            Mensaje::whereKey($unread->modelKeys())->update(['leido' => true]);
+            $unread->each(fn (Mensaje $mensaje) => $mensaje->leido = true);
+            cache()->forget("user:{$userId}:unread_messages");
+
             broadcast(new MensajesLeidos(0, $userId))->toOthers();
         }
 

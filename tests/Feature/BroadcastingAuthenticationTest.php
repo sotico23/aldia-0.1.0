@@ -8,6 +8,8 @@ beforeEach(function () {
     config()->set('broadcasting.connections.reverb.key', 'test-key');
     config()->set('broadcasting.connections.reverb.secret', 'test-secret');
     config()->set('broadcasting.connections.reverb.app_id', 'test-app');
+
+    require base_path('routes/channels.php');
 });
 
 test('el navegador autoriza canales privados usando su sesion', function () {
@@ -47,3 +49,14 @@ test('la autorizacion de canales rechaza clientes sin autenticar', function (str
         'channel_name' => 'private-user.1',
     ])->assertUnauthorized();
 })->with(['/broadcasting/auth', '/api/broadcasting/auth']);
+
+test('una sesion web no puede suscribirse al canal de otro usuario', function () {
+    $user = User::factory()->create(['is_active' => true]);
+    $otherUser = User::factory()->create();
+
+    $this->withSession([Auth::guard('web')->getName() => $user->id])
+        ->postJson('/broadcasting/auth', [
+            'socket_id' => '123.456',
+            'channel_name' => 'private-user.'.$otherUser->id,
+        ])->assertForbidden();
+});
