@@ -1,11 +1,33 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
-import { StrictMode } from 'react';
+import { StrictMode, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import '../css/app.css';
+import { WhatsAppFloatingButton } from './components/whatsapp-floating-button';
 import { clientConfig } from './lib/client-config';
 import { applyWebThemeFromPageProps } from './lib/web-theme';
+
+// El botón de WhatsApp se monta una sola vez por página resuelta, dentro del
+// contexto de Inertia, para que permanezca visible en todas las vistas.
+const wrappedPages = new WeakMap<ComponentType<any>, ComponentType<any>>();
+
+function withFloatingButton(Page: ComponentType<any>): ComponentType<any> {
+    let Wrapped = wrappedPages.get(Page);
+
+    if (!Wrapped) {
+        Wrapped = (props: any) => (
+            <>
+                <Page {...props} />
+                <WhatsAppFloatingButton />
+            </>
+        );
+        Wrapped.displayName = `ConBotonWhatsApp(${Page.displayName ?? Page.name ?? 'Pagina'})`;
+        wrappedPages.set(Page, Wrapped);
+    }
+
+    return Wrapped;
+}
 
 createInertiaApp({
     title: (title) => {
@@ -16,11 +38,14 @@ createInertiaApp({
             'Laravel';
         return title ? `${title} - ${dynamicAppName}` : dynamicAppName;
     },
-    resolve: (name) =>
-        resolvePageComponent(
+    resolve: async (name) => {
+        const page = (await resolvePageComponent(
             `./pages/${name}.tsx`,
             import.meta.glob('./pages/**/*.tsx'),
-        ),
+        )) as { default: ComponentType<any> };
+
+        return { ...page, default: withFloatingButton(page.default) };
+    },
     setup({ el, App, props }) {
         applyWebThemeFromPageProps(props.initialPage?.props);
 
