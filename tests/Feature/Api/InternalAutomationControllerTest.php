@@ -30,6 +30,7 @@ test('getConfig returns business data with config and credentials', function () 
     createN8nApiKey();
 
     $user = User::factory()->create();
+    config(['services.n8n.allowed_business_ids' => [$user->id]]);
 
     ChannelCredential::create([
         'owner_id' => $user->id,
@@ -73,6 +74,7 @@ test('getConfig returns null config when business has no automation config', fun
     createN8nApiKey();
 
     $user = User::factory()->create();
+    config(['services.n8n.allowed_business_ids' => [$user->id]]);
 
     $response = $this->getJson("/api/v1/automation/config/{$user->id}", apiAuthHeaders());
 
@@ -87,6 +89,8 @@ test('getConfig returns null config when business has no automation config', fun
 test('getConfig returns 404 for non-existent business', function () {
     createN8nApiKey();
 
+    config(['services.n8n.allowed_business_ids' => [99999]]);
+
     $response = $this->getJson('/api/v1/automation/config/99999', apiAuthHeaders());
 
     $response->assertNotFound();
@@ -100,6 +104,7 @@ test('getReports returns response structure', function () {
     createN8nApiKey();
 
     $user = User::factory()->create();
+    config(['services.n8n.allowed_business_ids' => [$user->id]]);
 
     $this->mock(AutomationReportService::class, function ($mock) use ($user) {
         $mock->shouldReceive('generate')
@@ -150,6 +155,7 @@ test('send endpoint returns 422 when no credentials configured', function () {
     createN8nApiKey();
 
     $user = User::factory()->create();
+    config(['services.n8n.allowed_business_ids' => [$user->id]]);
     $execution = AutomationExecution::create([
         'owner_id' => $user->id,
         'workflow' => 'automation',
@@ -185,6 +191,7 @@ test('send endpoint returns 422 when execution does not exist', function () {
     createN8nApiKey();
 
     $user = User::factory()->create();
+    config(['services.n8n.allowed_business_ids' => [$user->id]]);
 
     $response = $this->postJson('/api/v1/automation/send', [
         'execution_id' => 99999,

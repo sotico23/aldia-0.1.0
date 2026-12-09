@@ -39,16 +39,14 @@ class ApiTokenService
     public const ABILITY_ADMIN_WRITE = 'admin:write';
 
     /**
-     * Abilities de solo lectura que recibe por defecto cualquier usuario
+     * Abilities que recibe por defecto cualquier usuario
      * autenticado desde la app Flutter o desde un agente externo.
      *
-     * La primera entrega es read-only: `agent:write` y `admin:write` NO se
-     * otorgan de forma automatica, se reservan para una etapa posterior
-     * (Ola 6) donde exista un flujo explicito para concederlas.
+     * Las escrituras de agentes y administracion requieren una concesion
+     * explicita. La app de reparto conserva su ability de escritura.
      */
     public const DEFAULT_READ_ABILITIES = [
         self::ABILITY_AGENT_READ,
-        self::ABILITY_AGENT_WRITE,
         self::ABILITY_CATALOG_READ,
         self::ABILITY_REPORTS_READ,
         self::ABILITY_DELIVERY_READ,

@@ -3,18 +3,26 @@
 namespace App\Support;
 
 use App\Models\Setting;
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
+use WeakMap;
 
 class SystemSettings
 {
     public const DB_OVERRIDE_KEY = 'SYSTEM_SETTINGS_DB_OVERRIDE';
 
     private const SNAPSHOT_VERSION = 1;
+
+    private const REDIS_CONFIG_PATHS = ['database.redis.default', 'database.redis.cache', 'reverb.servers.reverb.scaling.server'];
+
+    private const SERVER_GROUPS = ['queue', 'redis', 'reverb'];
+
+    private static ?WeakMap $originalServerConfig = null;
 
     /**
      * Flattened field catalog keyed by environment variable name.
@@ -70,19 +78,42 @@ class SystemSettings
             return $value;
         }
 
+        return self::fallbackValue($key) ?? $default;
+    }
+
+    public static function fallbackValue(string $key): mixed
+    {
         $field = self::fields()[$key] ?? [];
+        $repository = app('config');
+        $original = self::$originalServerConfig[$repository] ?? [];
 
         foreach ((array) ($field['config'] ?? []) as $target) {
-            $configured = config($target);
+            foreach (self::REDIS_CONFIG_PATHS as $path) {
+                if (str_starts_with($target, $path.'.')) {
+                    return self::redisConnectionConfig($original[$path] ?? config($path, []))[substr($target, strlen($path) + 1)] ?? null;
+                }
+            }
+
+            $configured = array_key_exists($target, $original) ? $original[$target] : config($target);
 
             if (filled($configured)) {
                 return $configured;
             }
         }
 
-        $fieldDefault = $field['default'] ?? null;
+        return $field['default'] ?? null;
+    }
 
-        return filled($fieldDefault) ? $fieldDefault : $default;
+    /** @param array<string, mixed> $connection */
+    public static function redisConnectionConfig(array $connection): array
+    {
+        $parsed = (new ConfigurationUrlParser)->parseConfiguration($connection);
+        if (in_array($parsed['driver'] ?? null, ['tcp', 'tls'], true)) {
+            $parsed['scheme'] = $parsed['driver'];
+        }
+        unset($parsed['driver']);
+
+        return $parsed;
     }
 
     /**
@@ -183,8 +214,9 @@ class SystemSettings
         try {
             self::writeSnapshot(self::loadFromDatabase());
         } catch (Throwable $exception) {
+            self::forgetSnapshot();
             Log::warning('No se pudo escribir el snapshot de configuración del sistema.', [
-                'error' => $exception->getMessage(),
+                'exception_type' => $exception::class,
             ]);
         }
     }
@@ -196,11 +228,19 @@ class SystemSettings
     {
         $values = self::values();
 
-        if ($values === []) {
-            return;
+        $fields = self::fields();
+        self::restoreServerDefaults($fields);
+
+        foreach (array_keys(self::groups()['redis']['fields'] ?? []) as $key) {
+            if ($key !== 'REDIS_CLIENT' && filled($values[$key] ?? null)) {
+                foreach (self::REDIS_CONFIG_PATHS as $path) {
+                    config([$path => self::redisConnectionConfig(config($path, []))]);
+                }
+                break;
+            }
         }
 
-        foreach (self::fields() as $key => $field) {
+        foreach ($fields as $key => $field) {
             if (! array_key_exists($key, $values) || blank($values[$key])) {
                 continue;
             }
@@ -223,7 +263,18 @@ class SystemSettings
             }
         }
 
-        if (isset($values['REVERB_SCHEME'])) {
+        foreach ([
+            'key' => 'REVERB_APP_KEY',
+            'host' => 'REVERB_PUBLIC_HOST',
+            'port' => 'REVERB_PUBLIC_PORT',
+            'scheme' => 'REVERB_PUBLIC_SCHEME',
+        ] as $target => $source) {
+            if (filled($values[$source] ?? null) && blank($values['VITE_REVERB_'.strtoupper($target)] ?? null)) {
+                config(["services.frontend.reverb.{$target}" => config($fields[$source]['config'][0])]);
+            }
+        }
+
+        if (filled($values['REVERB_SCHEME'] ?? null)) {
             config([
                 'broadcasting.connections.reverb.options.useTLS' => $values['REVERB_SCHEME'] === 'https',
                 'reverb.apps.apps.0.options.useTLS' => $values['REVERB_SCHEME'] === 'https',
@@ -235,20 +286,29 @@ class SystemSettings
         }
     }
 
-    /**
-     * Whether the .env/config value is currently populated for a field.
-     */
-    public static function envHasValue(string $key): bool
+    /** @param array<string, array<string, mixed>> $fields */
+    private static function restoreServerDefaults(array $fields): void
     {
-        $field = self::fields()[$key] ?? [];
+        $repository = app('config');
+        self::$originalServerConfig ??= new WeakMap;
 
-        foreach ((array) ($field['config'] ?? []) as $target) {
-            if (filled(config($target))) {
-                return true;
+        if (! isset(self::$originalServerConfig[$repository])) {
+            $paths = [...self::REDIS_CONFIG_PATHS, 'broadcasting.connections.reverb.options.useTLS', 'reverb.apps.apps.0.options.useTLS'];
+            foreach ($fields as $field) {
+                if (in_array($field['group'], self::SERVER_GROUPS, true)) {
+                    array_push($paths, ...($field['config'] ?? []));
+                }
             }
+
+            self::$originalServerConfig[$repository] = array_combine($paths, array_map(config(...), $paths));
         }
 
-        return false;
+        config(self::$originalServerConfig[$repository]);
+    }
+
+    public static function envHasValue(string $key): bool
+    {
+        return filled(self::fallbackValue($key));
     }
 
     /**
@@ -359,7 +419,7 @@ class SystemSettings
             'values' => $values,
         ], JSON_THROW_ON_ERROR));
 
-        File::put($path, $payload, true);
+        File::replace($path, $payload);
     }
 
     private static function snapshotPath(): string
@@ -381,7 +441,14 @@ class SystemSettings
     {
         return ! app()->runningUnitTests()
             && ! self::runningTestCommand()
+            && ! self::buildingConfigCache()
             && (bool) config('system_settings.snapshot_enabled', true);
+    }
+
+    private static function buildingConfigCache(): bool
+    {
+        return app()->runningInConsole()
+            && (in_array('config:cache', $_SERVER['argv'] ?? [], true) || in_array('optimize', $_SERVER['argv'] ?? [], true));
     }
 
     private static function runningTestCommand(): bool

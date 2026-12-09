@@ -56,6 +56,7 @@ beforeEach(function () {
         '2026_11_06_200834_add_driver_type_to_repartidores_table.php',
         '2026_11_06_210000_add_documentos_to_repartidores_table.php',
         '2026_11_15_215610_add_driver_review_data_to_repartidores_table.php',
+        '2026_12_09_101658_create_driver_invitations_table.php',
     ] as $migration) {
         (require database_path('migrations/'.$migration))->up();
     }
@@ -93,12 +94,28 @@ test('un freelancer se registra sin empresa y queda activo para ingresar pero pe
     expect(app(ApiAuthService::class)->accountStatus($user))->toBe([true, null]);
 })->with(['omitted', null, '']);
 
-test('un codigo valido vincula la solicitud a la empresa y sigue pendiente', function () {
-    $this->postJson('/api/v1/driver/register', [...freelancerRegistrationData(), 'owner_id' => 10])
+test('una invitacion vincula al repartidor a la empresa y se consume una sola vez', function () {
+    $company = User::findOrFail(10);
+    $company->forceFill(['is_active' => true, 'email_verified_at' => now()])->save();
+    $company->givePermissionTo(Permission::findOrCreate('delivery.repartidores.create'));
+    Sanctum::actingAs($company);
+
+    $token = $this->postJson(route('api.v1.driver.invitations.store'))->assertCreated()->json('invitation_token');
+    auth()->forgetGuards();
+    auth()->shouldUse('web');
+
+    $this->postJson(route('api.v1.driver.register'), [...freelancerRegistrationData(), 'invitation_token' => $token])
         ->assertCreated()->assertJsonPath('data.owner_id', 10);
+
     $user = User::where('email', 'repartidor@example.test')->firstOrFail();
     expect((int) $user->creator_id)->toBe(10)
         ->and(Repartidor::where('user_id', $user->id)->firstOrFail()->approval_status)->toBe(Repartidor::APPROVAL_PENDING);
+
+    $this->postJson(route('api.v1.driver.register'), [
+        ...freelancerRegistrationData(),
+        'email' => 'segundo@example.test',
+        'invitation_token' => $token,
+    ])->assertUnprocessable()->assertJsonValidationErrors('invitation_token');
 });
 
 test('guarda la aceptación de antecedentes enviada desde la app', function () {

@@ -80,10 +80,11 @@ Route::group(['prefix' => 'v1'], function () {
 
         Route::post('automation/send', [InternalAutomationSendController::class, 'send'])
             ->name('api.internal.automation.send');
-
-        Route::get('automation/health', [SystemHealthController::class, 'health'])
-            ->name('api.internal.automation.health');
     });
+
+    Route::get('automation/health', [SystemHealthController::class, 'health'])
+        ->middleware(['verify-n8n-api-key:global', 'throttle:60,1'])
+        ->name('api.internal.automation.health');
 });
 
 // -----------------------------------------------------------------------------
@@ -232,6 +233,10 @@ Route::match(['get', 'post'], 'broadcasting/auth', [BroadcastController::class, 
 // /register y /status son públicos (el freelancer no tiene token aún al registrarse)
 Route::prefix('v1/driver')->group(function () {
     // Registro público de freelancers (sin auth)
+    Route::post('invitations', [DriverRegistrationController::class, 'invite'])
+        ->middleware(['auth:sanctum', 'active', 'throttle:10,1'])
+        ->name('api.v1.driver.invitations.store');
+
     Route::post('register', [DriverRegistrationController::class, 'register'])
         ->middleware('throttle:10,1')
         ->name('api.v1.driver.register');

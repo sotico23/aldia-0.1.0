@@ -35,21 +35,36 @@ return [
                     'label' => 'Ejecutable de Chrome / Chromium', 'type' => 'text', 'default' => env('SCRAPING_CHROME_BINARY', ''),
                     'help' => 'Ruta absoluta del ejecutable, sin argumentos. Vacío intenta detectar la instalación.',
                 ],
+            ],
+        ],
+
+        'queue' => [
+            'label' => 'Colas de trabajo',
+            'description' => 'Conexión predeterminada, nombres de cola y tiempo de reserva de los trabajos.',
+            'fields' => [
                 'QUEUE_CONNECTION' => [
                     'label' => 'Conexión de colas', 'type' => 'select', 'default' => env('QUEUE_CONNECTION', 'database'),
-                    'options' => ['database' => 'Base de datos', 'redis' => 'Redis', 'sync' => 'Sincrónica (no admite scraping)'],
+                    'options' => ['redis' => 'Redis', 'database' => 'Base de datos', 'sync' => 'Sincrónica'],
                     'config' => ['queue.default'],
-                    'help' => 'Configuración global de colas. Para scraping usa base de datos o Redis y un worker activo.',
+                    'help' => 'Redis y base de datos requieren un worker activo. Sincrónica ejecuta los trabajos en la misma petición.',
                 ],
                 'DB_QUEUE_RETRY_AFTER' => [
                     'label' => 'Reserva de trabajos en base de datos (segundos)', 'type' => 'number', 'default' => env('DB_QUEUE_RETRY_AFTER', 90),
                     'config' => ['queue.connections.database.retry_after'], 'cast' => 'int',
-                    'help' => 'Para scraping debe ser al menos 300 segundos, mayor que el timeout del worker.',
+                    'help' => 'Debe superar el timeout del worker. El motor de Prospectos requiere al menos 300 segundos.',
                 ],
                 'REDIS_QUEUE_RETRY_AFTER' => [
                     'label' => 'Reserva de trabajos en Redis (segundos)', 'type' => 'number', 'default' => env('REDIS_QUEUE_RETRY_AFTER', 90),
                     'config' => ['queue.connections.redis.retry_after'], 'cast' => 'int',
-                    'help' => 'Para scraping debe ser al menos 300 segundos, mayor que el timeout del worker.',
+                    'help' => 'Debe superar el timeout del worker. El motor de Prospectos requiere al menos 300 segundos.',
+                ],
+                'REDIS_QUEUE' => [
+                    'label' => 'Nombre de la cola Redis', 'type' => 'text', 'default' => env('REDIS_QUEUE', 'default'),
+                    'config' => ['queue.connections.redis.queue'],
+                ],
+                'DB_QUEUE' => [
+                    'label' => 'Nombre de la cola en base de datos', 'type' => 'text', 'default' => env('DB_QUEUE', 'default'),
+                    'config' => ['queue.connections.database.queue'],
                 ],
             ],
         ],
@@ -166,7 +181,17 @@ return [
                     'config' => [
                         'database.redis.default.host',
                         'database.redis.cache.host',
+                        'reverb.servers.reverb.scaling.server.host',
                     ],
+                ],
+                'REDIS_USERNAME' => [
+                    'label' => 'Usuario Redis (ACL)', 'type' => 'text', 'default' => env('REDIS_USERNAME'),
+                    'config' => ['database.redis.default.username', 'database.redis.cache.username', 'reverb.servers.reverb.scaling.server.username'],
+                ],
+                'REDIS_SCHEME' => [
+                    'label' => 'Transporte Redis', 'type' => 'select',
+                    'options' => ['tcp' => 'TCP', 'tls' => 'TLS'],
+                    'config' => ['database.redis.default.scheme', 'database.redis.cache.scheme', 'reverb.servers.reverb.scaling.server.scheme'],
                 ],
                 'REDIS_PASSWORD' => [
                     'label' => 'Contraseña Redis',
@@ -175,7 +200,17 @@ return [
                     'config' => [
                         'database.redis.default.password',
                         'database.redis.cache.password',
+                        'reverb.servers.reverb.scaling.server.password',
                     ],
+                ],
+                'REDIS_DB' => [
+                    'label' => 'Base Redis para la conexión principal', 'type' => 'number', 'min' => 0,
+                    'default' => env('REDIS_DB', 0),
+                    'config' => ['database.redis.default.database', 'reverb.servers.reverb.scaling.server.database'],
+                ],
+                'REDIS_CACHE_DB' => [
+                    'label' => 'Base Redis para caché', 'type' => 'number', 'min' => 0,
+                    'default' => env('REDIS_CACHE_DB', 1), 'config' => ['database.redis.cache.database'],
                 ],
                 'REDIS_PORT' => [
                     'label' => 'Puerto Redis',
@@ -184,6 +219,7 @@ return [
                     'config' => [
                         'database.redis.default.port',
                         'database.redis.cache.port',
+                        'reverb.servers.reverb.scaling.server.port',
                     ],
                 ],
             ],
@@ -280,6 +316,16 @@ return [
                     'default' => env('REVERB_SERVER_PORT', 8080),
                     'config' => ['reverb.servers.reverb.port'],
                     'help' => 'Requiere reiniciar el proceso de Reverb para aplicar el cambio.',
+                ],
+                'REVERB_SCALING_ENABLED' => [
+                    'label' => 'Escalado de Reverb con Redis', 'type' => 'select',
+                    'options' => ['true' => 'Activado', 'false' => 'Desactivado'],
+                    'default' => env('REVERB_SCALING_ENABLED', false) ? 'true' : 'false',
+                    'config' => ['reverb.servers.reverb.scaling.enabled'], 'cast' => 'boolean',
+                ],
+                'REVERB_SCALING_CHANNEL' => [
+                    'label' => 'Canal de escalado de Reverb', 'type' => 'text', 'default' => env('REVERB_SCALING_CHANNEL', 'reverb'),
+                    'config' => ['reverb.servers.reverb.scaling.channel'],
                 ],
                 'REVERB_ALLOWED_ORIGINS' => [
                     'label' => 'Orígenes permitidos',

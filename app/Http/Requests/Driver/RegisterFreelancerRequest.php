@@ -31,7 +31,8 @@ class RegisterFreelancerRequest extends FormRequest
             'rut' => ['nullable', 'string', 'max:12'],
             'vehiculo_tipo' => ['required', 'string', 'in:bicicleta,moto,auto,camioneta,pie'],
             'radio_km' => ['nullable', 'numeric', 'min:1', 'max:50'],
-            'owner_id' => ['nullable', 'integer', 'min:1', 'exists:users,id'],
+            'owner_id' => ['prohibited'],
+            'invitation_token' => ['nullable', 'string', 'size:64'],
             'antecedentes_aceptados' => ['sometimes', 'accepted'],
         ];
     }
@@ -42,9 +43,6 @@ class RegisterFreelancerRequest extends FormRequest
         return [
             'email.unique' => 'Este correo ya está registrado. Inicia sesión para continuar tu solicitud.',
             'password.confirmed' => 'Las contraseñas no coinciden.',
-            'owner_id.exists' => 'El código de empresa no existe. Revisa el código o déjalo vacío para registrarte como independiente.',
-            'owner_id.integer' => 'El código de empresa debe ser un número o quedar vacío.',
-            'owner_id.min' => 'El código de empresa debe ser positivo o quedar vacío.',
             'vehiculo_tipo.in' => 'Tipo de vehículo no válido.',
         ];
     }

@@ -207,14 +207,22 @@ class UsuarioRolController extends Controller
 
     public function store(Request $request)
     {
+        $currentUser = $request->user();
+        abort_unless($currentUser->can('admin.usuarios.edit'), 403);
+
+        $permissionRules = ['nullable', 'integer', 'exists:permissions,id'];
+
+        if (! $currentUser->hasRole('Master')) {
+            $permissionRules[] = Rule::in($this->delegablePermissionIds($currentUser));
+        }
+
         $validated = $request->validate([
             'usuario_id' => 'required|exists:users,id',
             'rol_id' => 'nullable|exists:roles,id',
-            'permiso_id' => 'nullable|exists:permissions,id',
+            'permiso_id' => $permissionRules,
         ]);
 
         $user = User::visibles()->findOrFail($validated['usuario_id']);
-        $currentUser = auth()->user();
         $currentUserLevel = $currentUser->highestRoleLevel();
         $ownerId = $currentUser->getOwnerId();
 
@@ -239,6 +247,12 @@ class UsuarioRolController extends Controller
             if (! $role->isSystem() && $role->owner_id !== $ownerId) {
                 abort(403, 'Este rol pertenece a otro negocio.');
             }
+
+            abort_if(
+                ! $currentUser->hasRole('Master')
+                    && $role->permissions()->whereNotIn('permissions.id', $this->delegablePermissionIds($currentUser))->exists(),
+                403
+            );
 
             $user->assignRole($role);
         }
@@ -272,8 +286,8 @@ class UsuarioRolController extends Controller
 
         // Non-Master: filter permissions to only what the user has
         $permissionsToAssign = $validated['permissions'] ?? [];
+        $userPermissionIds = $this->delegablePermissionIds($currentUser);
         if (! $currentUser->hasRole('Master')) {
-            $userPermissionIds = $currentUser->getAllPermissions()->pluck('id')->toArray();
             $permissionsToAssign = array_values(array_intersect($permissionsToAssign, $userPermissionIds));
         }
 
@@ -291,7 +305,8 @@ class UsuarioRolController extends Controller
         if (! empty($permissionsToAssign)) {
             // Always include "ver dashboard" so users with this role can access the main layout
             $dashboardPermission = Permission::where('name', 'ver dashboard')->first();
-            if ($dashboardPermission && ! in_array($dashboardPermission->id, $permissionsToAssign)) {
+            if ($dashboardPermission && ! in_array($dashboardPermission->id, $permissionsToAssign)
+                && ($currentUser->hasRole('Master') || in_array($dashboardPermission->id, $userPermissionIds, true))) {
                 $permissionsToAssign[] = $dashboardPermission->id;
             }
 
@@ -321,6 +336,8 @@ class UsuarioRolController extends Controller
             if (! $currentUser->hasRole('Master') && (int) $role->owner_id !== $currentUser->getOwnerId()) {
                 abort(403, 'Este rol pertenece a otro negocio.');
             }
+
+            abort_if(! $currentUser->hasRole('Master') && $role->level <= $currentUser->highestRoleLevel(), 403);
         }
 
         $validated = $request->validate([
@@ -335,15 +352,16 @@ class UsuarioRolController extends Controller
             $permissionsToSync = $validated['permissions'] ?? [];
 
             // Non-Master: filter permissions to only what the user has
+            $userPermissionIds = $this->delegablePermissionIds($currentUser);
             if (! $currentUser->hasRole('Master')) {
-                $userPermissionIds = $currentUser->getAllPermissions()->pluck('id')->toArray();
                 $permissionsToSync = array_values(array_intersect($permissionsToSync, $userPermissionIds));
             }
 
             // Ensure "ver dashboard" is always included when there are permissions assigned
             if (! empty($permissionsToSync)) {
                 $dashboardPermission = Permission::where('name', 'ver dashboard')->first();
-                if ($dashboardPermission && ! in_array($dashboardPermission->id, $permissionsToSync)) {
+                if ($dashboardPermission && ! in_array($dashboardPermission->id, $permissionsToSync)
+                    && ($currentUser->hasRole('Master') || in_array($dashboardPermission->id, $userPermissionIds, true))) {
                     $permissionsToSync[] = $dashboardPermission->id;
                 }
             }
@@ -372,11 +390,22 @@ class UsuarioRolController extends Controller
             if (! $currentUser->hasRole('Master') && (int) $role->owner_id !== $currentUser->getOwnerId()) {
                 abort(403, 'Este rol pertenece a otro negocio.');
             }
+
+            abort_if(! $currentUser->hasRole('Master') && $role->level <= $currentUser->highestRoleLevel(), 403);
         }
 
         $role->delete();
 
         return redirect()->route('usuarios-roles.index')->with('success', 'Rol eliminado.');
+    }
+
+    /** @return list<int> */
+    private function delegablePermissionIds(User $actor): array
+    {
+        return $actor->getAllPermissions()
+            ->reject(fn (Permission $permission): bool => str_starts_with($permission->name, 'admin.'))
+            ->pluck('id')
+            ->all();
     }
 
     public function storePermission(Request $request): RedirectResponse
@@ -510,11 +539,12 @@ class UsuarioRolController extends Controller
 
     public function resetUserPassword(Request $request, User $user): RedirectResponse
     {
-        $currentUser = auth()->user();
-        $currentUserLevel = $currentUser->highestRoleLevel();
+        $currentUser = $request->user();
+        abort_unless($currentUser->can('admin.usuarios.edit'), 403);
+
         $ownerId = $currentUser->getOwnerId();
 
-        if ($currentUserLevel > 0 && $user->highestRoleLevel() <= $currentUserLevel) {
+        if (! $currentUser->hasRole('Master') && $user->highestRoleLevel() <= $currentUser->highestRoleLevel()) {
             abort(403, 'No tienes permiso para modificar a un usuario de este nivel.');
         }
 

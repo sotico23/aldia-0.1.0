@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Almacen;
 use App\Models\Categoria;
@@ -14,6 +15,7 @@ use App\Scopes\OwnerScope;
 use App\Services\CheckoutPaymentService;
 use App\Services\PaymentGatewayResolver;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +23,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * API pública del marketplace de vendedores para la APK Al Día Eats.
@@ -95,26 +98,30 @@ class MarketplaceApiController extends Controller
             'gateway' => ['required', Rule::in(['mercadopago', 'paypal', 'webpay'])],
         ]);
 
-        $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->findOrFail($order);
-        abort_unless($pedido->cliente_id === $request->user()->id, 403);
-
-        $available = app(PaymentGatewayResolver::class)->availableForOwner($pedido->user_id);
-        abort_unless(in_array($validated['gateway'], $available, true), 422, 'El método de pago no está disponible para esta tienda.');
-
-        if ($pedido->payment_status === 'completed') {
-            return response()->json(['success' => false, 'message' => 'El pedido ya fue pagado.'], 409);
-        }
-
         try {
-            return response()->json([
-                'success' => true,
-                ...$payments->initiate($pedido, $validated['gateway']),
-            ]);
+            return DB::transaction(function () use ($request, $order, $validated, $payments): JsonResponse {
+                $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->lockForUpdate()->findOrFail($order);
+                abort_unless($pedido->cliente_id === $request->user()->id, 403);
+
+                $available = app(PaymentGatewayResolver::class)->availableForOwner($pedido->user_id);
+                abort_unless(in_array($validated['gateway'], $available, true), 422, 'El método de pago no está disponible para esta tienda.');
+
+                if ($pedido->payment_status === PaymentStatus::Completed) {
+                    return response()->json(['success' => false, 'message' => 'El pedido ya fue pagado.'], 409);
+                }
+
+                return response()->json([
+                    'success' => true,
+                    ...$payments->initiate($pedido, $validated['gateway']),
+                ]);
+            });
+        } catch (HttpExceptionInterface|ModelNotFoundException $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error('No se pudo iniciar el pago desde la API', [
-                'pedido_id' => $pedido->id,
+                'pedido_id' => $order,
                 'gateway' => $validated['gateway'],
-                'error' => $e->getMessage(),
+                'exception_type' => $e::class,
             ]);
 
             return response()->json(['success' => false, 'message' => 'No fue posible iniciar el pago.'], 502);
@@ -124,43 +131,17 @@ class MarketplaceApiController extends Controller
     /** GET /api/v1/marketplace/payments/return — retorno sin sesión web, abre la app. */
     public function paymentReturn(Request $request, CheckoutPaymentService $payments): RedirectResponse
     {
-        $validated = $request->validate([
-            'gateway' => ['required', 'string', 'max:50'],
-            'pedido' => ['required', 'integer'],
-            'status' => ['required', 'string', 'max:50'],
-        ]);
+        $state = $request->query('state');
+        $paypalToken = $request->query('token');
+        abort_unless(is_string($state) && $state !== '' && strlen($state) <= 2048, 403);
+        abort_unless($paypalToken === null || (is_string($paypalToken) && strlen($paypalToken) <= 255), 403);
 
-        $status = $validated['status'];
-        $message = null;
-        $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->find($validated['pedido']);
+        $result = $payments->completeReturn($state, $paypalToken);
+        $query = http_build_query(array_filter($result, fn ($value): bool => $value !== null));
 
-        if ($validated['gateway'] === 'paypal' && $status === 'approved') {
-            if (! $pedido) {
-                $status = 'error';
-                $message = 'No se encontró el pedido.';
-            } else {
-                $result = $payments->capturePaypal(
-                    $pedido,
-                    $request->query('token') ?: $pedido->payment_id,
-                );
-
-                if (! $result['success']) {
-                    $status = 'error';
-                    $message = $result['message'] ?? 'No se pudo capturar el pago.';
-                }
-            }
-        } elseif (in_array($status, ['cancelled', 'rejected'], true) && $pedido && $pedido->payment_status !== 'completed') {
-            $pedido->update(['payment_status' => $status === 'cancelled' ? 'cancelled' : 'failed']);
-        }
-
-        $query = http_build_query(array_filter([
-            'gateway' => $validated['gateway'],
-            'pedido' => $validated['pedido'],
-            'status' => $status,
-            'message' => $message,
-        ], fn ($value): bool => $value !== null));
-
-        return redirect()->to(config('services.mobile.payment_scheme', 'cl.redcliente.shop')."://payment?{$query}");
+        return redirect()->to(config('services.mobile.payment_scheme', 'cl.redcliente.shop')."://payment?{$query}")
+            ->header('Referrer-Policy', 'no-referrer')
+            ->header('Cache-Control', 'no-store');
     }
 
     public function masterOverview(Request $request): JsonResponse

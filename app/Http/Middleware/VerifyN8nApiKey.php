@@ -14,6 +14,8 @@ class VerifyN8nApiKey
     public function handle(Request $request, Closure $next, string $scope = 'any'): Response
     {
         $apiKey = $request->header('X-API-Key');
+        $businessId = $request->route('businessId') ?? $request->input('business_id');
+        $requestedBusiness = is_int($businessId) || is_string($businessId) ? (string) $businessId : null;
 
         if (! $apiKey) {
             return response()->json([
@@ -33,8 +35,7 @@ class VerifyN8nApiKey
                 });
 
         if ($owner) {
-            // Attach business owner to request for downstream use
-            $request->merge(['n8n_business_owner' => $owner]);
+            abort_if($businessId !== null && (string) $owner->getOwnerId() !== $requestedBusiness, 403);
 
             return $next($request);
         }
@@ -51,10 +52,11 @@ class VerifyN8nApiKey
             });
 
         if ($integration) {
-            $request->merge([
-                'n8n_business_owner' => null,
-                'n8n_global_integration' => $integration,
-            ]);
+            abort_if(
+                $businessId !== null
+                    && ! in_array($requestedBusiness, array_map('strval', config('services.n8n.allowed_business_ids', [])), true),
+                403
+            );
 
             return $next($request);
         }

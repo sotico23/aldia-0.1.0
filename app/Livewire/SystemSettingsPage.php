@@ -51,9 +51,13 @@ class SystemSettingsPage extends Component
                 continue;
             }
 
-            $this->values[$key] = array_key_exists($key, $stored)
-                ? (string) $stored[$key]
-                : (string) ($field['default'] ?? '');
+            $value = $stored[$key] ?? $this->initialValue($key, $field);
+            $this->values[$key] = match (true) {
+                is_bool($value) => $value ? 'true' : 'false',
+                is_array($value) && ($field['cast'] ?? null) === 'csv' => implode(', ', $value),
+                is_array($value) => (string) ($field['default'] ?? ''),
+                default => (string) $value,
+            };
         }
 
         $this->databaseOverrideEnabled = ($stored[SystemSettings::DB_OVERRIDE_KEY] ?? '0') === '1';
@@ -85,6 +89,8 @@ class SystemSettingsPage extends Component
         foreach ($fields as $key => $field) {
             if ($this->isSecret($field)) {
                 $this->hasStoredSecret[$key] = filled($stored[$key] ?? null);
+            } elseif (str_starts_with($key, 'VITE_REVERB_')) {
+                $this->values[$key] = (string) ($stored[$key] ?? $this->initialValue($key, $field));
             }
         }
 
@@ -120,8 +126,7 @@ class SystemSettingsPage extends Component
             $value = array_key_exists($key, $entries)
                 ? $entries[$key]['value']
                 : SystemSettings::effectiveValue($key);
-            $target = $field['config'][0] ?? null;
-            $values[$key] = $value ?? $field['default'] ?? ($target === null ? null : config($target));
+            $values[$key] = $value ?? SystemSettings::fallbackValue($key);
         }
 
         try {
@@ -163,6 +168,7 @@ class SystemSettingsPage extends Component
         }
 
         SystemSettings::forget($key);
+        SystemSettings::applyToConfig();
 
         $this->secrets[$key] = '';
         $this->hasStoredSecret[$key] = false;
@@ -196,6 +202,7 @@ class SystemSettingsPage extends Component
     private function buildEntries(array $fields): array
     {
         $entries = [];
+        $stored = SystemSettings::values();
 
         foreach ($fields as $key => $field) {
             if ($this->isSecret($field)) {
@@ -216,6 +223,11 @@ class SystemSettingsPage extends Component
 
             $value = $this->values[$key] ?? null;
 
+            if (str_starts_with($key, 'VITE_REVERB_') && ! array_key_exists($key, $stored)
+                && (string) $value === (string) $this->initialValue($key, $field)) {
+                continue;
+            }
+
             $entries[$key] = [
                 'value' => $value === '' ? null : $value,
                 'secret' => false,
@@ -234,6 +246,16 @@ class SystemSettingsPage extends Component
         return $entries;
     }
 
+    /** @param array<string, mixed> $field */
+    private function initialValue(string $key, array $field): mixed
+    {
+        if (str_starts_with($key, 'VITE_REVERB_')) {
+            return config($field['config'][0]) ?? SystemSettings::fallbackValue($key);
+        }
+
+        return SystemSettings::fallbackValue($key);
+    }
+
     /**
      * @param  array<string, array<string, mixed>>  $fields
      * @return array<string, mixed>
@@ -250,7 +272,7 @@ class SystemSettingsPage extends Component
             }
 
             $rules["values.{$key}"] = match ($field['type'] ?? 'text') {
-                'number' => ['nullable', 'integer', 'min:1', 'max:65535'],
+                'number' => ['nullable', 'integer', 'min:'.($field['min'] ?? 1), 'max:65535'],
                 'email' => ['nullable', 'email', 'max:255'],
                 'url' => ['nullable', 'url', 'max:2048'],
                 'select' => ['nullable', 'string', Rule::in(array_keys($field['options'] ?? []))],

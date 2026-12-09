@@ -39,8 +39,8 @@ class ProspectoScrapingController extends Controller implements HasMiddleware
             'SCRAPING_CHROME_BINARY' => ['value' => $request->validated('chrome_binary') ?: '', 'group' => 'prospecting'],
         ];
         if ($request->has('queue_connection')) {
-            $settings['QUEUE_CONNECTION'] = ['value' => $queueConnection, 'group' => 'prospecting'];
-            $settings[$retryKey] = ['value' => (string) $retryAfter, 'group' => 'prospecting'];
+            $settings['QUEUE_CONNECTION'] = ['value' => $queueConnection, 'group' => 'queue'];
+            $settings[$retryKey] = ['value' => (string) $retryAfter, 'group' => 'queue'];
         }
         SystemSettings::save($settings);
         if ($request->has('queue_connection')) {

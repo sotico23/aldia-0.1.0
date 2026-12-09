@@ -85,6 +85,7 @@ return [
     'http_verify_tls' => env('HTTP_VERIFY_TLS', true),
 
     'n8n' => [
+        'allowed_business_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('N8N_ALLOWED_BUSINESS_IDS', ''))), 'ctype_digit')),
         'token' => env('N8N_API_TOKEN'),
         'webhook_url' => env('N8N_WEBHOOK_URL'),
         'base_url' => env('N8N_BASE_URL'),

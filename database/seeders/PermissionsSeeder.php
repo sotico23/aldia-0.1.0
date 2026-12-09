@@ -219,9 +219,10 @@ class PermissionsSeeder extends Seeder
         $roleUsuario->level = 3;
         $roleUsuario->save();
 
-        $usuarioPermissions = Permission::where('name', 'like', '%.viewAny')
-            ->orWhere('name', 'like', '%.view')
-            ->orWhereIn('name', ['ver dashboard', 'ver sus pedidos', 'hacer pedidos'])
+        $usuarioPermissions = Permission::where('name', 'not like', 'admin.%')
+            ->where(fn ($query) => $query->where('name', 'like', '%.viewAny')
+                ->orWhere('name', 'like', '%.view')
+                ->orWhereIn('name', ['ver dashboard', 'ver sus pedidos', 'hacer pedidos']))
             ->pluck('name')
             ->toArray();
 

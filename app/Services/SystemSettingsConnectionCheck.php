@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Support\SystemSettings;
 use GuzzleHttp\Client;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Mail\MailManager;
 use Illuminate\Redis\RedisManager;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Pusher\Pusher;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
@@ -19,6 +21,7 @@ class SystemSettingsConnectionCheck
     {
         return match ($group) {
             'prospecting' => $this->prospecting(),
+            'queue' => $this->queue($values),
             'mail' => $this->mail($values),
             'redis' => $this->redis($values) ? 'Redis respondió al comando PING.' : null,
             'reverb' => $this->reverb($values) ? 'Reverb aceptó las credenciales de su API.' : null,
@@ -31,6 +34,21 @@ class SystemSettingsConnectionCheck
                 && $this->http()->withToken($values['OPENROUTER_API_KEY'])->get('https://openrouter.ai/api/v1/key')->json('data') !== null
                     ? 'OpenRouter aceptó la clave de API.' : null,
             'sii' => $this->sii($values) ? 'Los endpoints de certificación y producción del SII respondieron.' : null,
+        };
+    }
+
+    private function queue(array $values): ?string
+    {
+        return match ($values['QUEUE_CONNECTION']) {
+            'sync' => 'La conexión sincrónica ejecuta los trabajos en la petición.',
+            'database' => DB::connection(config('queue.connections.database.connection'))
+                ->getSchemaBuilder()->hasTable(config('queue.connections.database.table'))
+                    ? 'La tabla de trabajos está disponible.' : null,
+            'redis' => $this->pingRedis(
+                config('database.redis.client'),
+                config('database.redis.'.config('queue.connections.redis.connection'))
+            ) ? 'Redis respondió en la conexión que usa la cola.' : null,
+            default => null,
         };
     }
 
@@ -75,14 +93,23 @@ class SystemSettingsConnectionCheck
             return false;
         }
 
-        $manager = new RedisManager(app(), $values['REDIS_CLIENT'], [
+        return $this->pingRedis($values['REDIS_CLIENT'], [
+            ...SystemSettings::redisConnectionConfig(config('database.redis.default')),
+            'host' => $values['REDIS_HOST'],
+            'port' => (int) $values['REDIS_PORT'],
+            'scheme' => $values['REDIS_SCHEME'] ?? 'tcp',
+            'username' => $values['REDIS_USERNAME'],
+            'password' => $values['REDIS_PASSWORD'],
+            'database' => (int) $values['REDIS_DB'],
+        ]);
+    }
+
+    private function pingRedis(string $client, array $connection): bool
+    {
+        $manager = new RedisManager(app(), $client, [
             'options' => config('database.redis.options', []),
             'default' => [
-                ...config('database.redis.default'),
-                'url' => null,
-                'host' => $values['REDIS_HOST'],
-                'port' => (int) $values['REDIS_PORT'],
-                'password' => $values['REDIS_PASSWORD'],
+                ...$connection,
                 'persistent' => false,
                 'timeout' => 5,
                 'read_timeout' => 5,

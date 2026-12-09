@@ -3,15 +3,17 @@
 namespace App\Services;
 
 use App\Enums\Currency;
+use App\Enums\PaymentStatus;
 use App\Events\PaymentSuccessful;
 use App\Models\PaymentConfig;
 use App\Models\PaymentSession;
 use App\Models\Pedido;
 use App\Models\Transaction;
 use App\Models\WebpayTransaction;
-use App\Scopes\OwnerScope;
 use App\Traits\ConfirmsAppointmentFromPedido;
 use App\Traits\ErpSyncTrait;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -52,7 +54,7 @@ class CheckoutPaymentService
         return strtoupper((string) ($pedido->currency ?? Currency::default()));
     }
 
-    private function returnUrl(string $gateway, Pedido $pedido, string $status): string
+    private function returnUrl(string $gateway, Pedido $pedido, string $status, string $nonce): string
     {
         $configuredBase = config('services.mobile.payment_return_base_url');
         $base = filled($configuredBase)
@@ -61,11 +63,17 @@ class CheckoutPaymentService
 
         $path = route('api.marketplace.payment.return', [], false);
 
-        return $base.$path.'?'.http_build_query([
+        $state = Crypt::encryptString(json_encode([
+            'purpose' => 'marketplace-payment-return',
             'gateway' => $gateway,
-            'pedido' => $pedido->id,
+            'order_id' => $pedido->id,
+            'owner_id' => $this->ownerId($pedido),
             'status' => $status,
-        ]);
+            'nonce' => $nonce,
+            'expires_at' => now()->addHours(6)->timestamp,
+        ], JSON_THROW_ON_ERROR));
+
+        return $base.$path.'?'.http_build_query(['state' => $state]);
     }
 
     /**
@@ -100,6 +108,7 @@ class CheckoutPaymentService
             throw new \RuntimeException('Mercado Pago no está disponible para esta tienda.');
         }
 
+        $nonce = Str::random(64);
         $response = Http::timeout(15)
             ->connectTimeout(5)
             ->withToken($config->mercadopago_access_token)
@@ -115,9 +124,9 @@ class CheckoutPaymentService
                     'email' => $pedido->cliente?->email ?? 'correo@cliente.cl',
                 ],
                 'back_urls' => [
-                    'success' => $this->returnUrl('mercadopago', $pedido, 'approved'),
-                    'failure' => $this->returnUrl('mercadopago', $pedido, 'rejected'),
-                    'pending' => $this->returnUrl('mercadopago', $pedido, 'pending'),
+                    'success' => $this->returnUrl('mercadopago', $pedido, 'approved', $nonce),
+                    'failure' => $this->returnUrl('mercadopago', $pedido, 'rejected', $nonce),
+                    'pending' => $this->returnUrl('mercadopago', $pedido, 'pending', $nonce),
                 ],
                 'auto_return' => 'approved',
                 'external_reference' => (string) $pedido->numero_pedido,
@@ -126,10 +135,11 @@ class CheckoutPaymentService
         $response->throw();
         $preference = $response->json();
 
-        $pedido->update([
+        $pedido->forceFill([
             'payment_id' => $preference['id'],
             'payment_status' => 'created',
-        ]);
+            'marketplace_return_nonce_hash' => hash('sha256', $nonce),
+        ])->save();
 
         return [
             'payment_id' => (string) $preference['id'],
@@ -167,6 +177,7 @@ class CheckoutPaymentService
             : (float) $pedido->total;
         $paypalCurrency = $isClp ? 'USD' : $currency;
 
+        $nonce = Str::random(64);
         $orderResponse = Http::timeout(15)
             ->connectTimeout(5)
             ->withToken($tokenResponse->json('access_token'))
@@ -183,8 +194,8 @@ class CheckoutPaymentService
                 ]],
                 'application_context' => [
                     'brand_name' => config('app.name', 'Marketplace'),
-                    'return_url' => $this->returnUrl('paypal', $pedido, 'approved'),
-                    'cancel_url' => $this->returnUrl('paypal', $pedido, 'cancelled'),
+                    'return_url' => $this->returnUrl('paypal', $pedido, 'approved', $nonce),
+                    'cancel_url' => $this->returnUrl('paypal', $pedido, 'cancelled', $nonce),
                     'user_action' => 'PAY_NOW',
                 ],
             ]);
@@ -197,10 +208,11 @@ class CheckoutPaymentService
             throw new \RuntimeException('PayPal no devolvió una URL de aprobación.');
         }
 
-        $pedido->update([
+        $pedido->forceFill([
             'payment_id' => $order['id'],
             'payment_status' => 'created',
-        ]);
+            'marketplace_return_nonce_hash' => hash('sha256', $nonce),
+        ])->save();
 
         return [
             'payment_id' => (string) $order['id'],
@@ -244,7 +256,10 @@ class CheckoutPaymentService
             'expires_at' => now()->addHours(2),
         ]);
 
-        $pedido->update(['payment_status' => 'created']);
+        $pedido->forceFill([
+            'payment_status' => 'created',
+            'marketplace_return_nonce_hash' => null,
+        ])->save();
 
         return [
             'payment_id' => (string) $token,
@@ -253,16 +268,67 @@ class CheckoutPaymentService
         ];
     }
 
+    /** @return array{gateway: string, pedido: int, status: string, message: ?string} */
+    public function completeReturn(string $token, ?string $paypalToken): array
+    {
+        try {
+            $state = json_decode(Crypt::decryptString($token), true, flags: JSON_THROW_ON_ERROR);
+        } catch (DecryptException|\JsonException) {
+            abort(403);
+        }
+
+        abort_unless(
+            ($state['purpose'] ?? null) === 'marketplace-payment-return'
+                && $state['expires_at'] > now()->timestamp,
+            403
+        );
+
+        return DB::transaction(function () use ($state, $paypalToken): array {
+            $pedido = Pedido::query()
+                ->whereKey($state['order_id'])
+                ->where(fn ($query) => $query->where('owner_id', $state['owner_id'])
+                    ->orWhere(fn ($legacy) => $legacy->whereNull('owner_id')->where('user_id', $state['owner_id'])))
+                ->where('marketplace_return_nonce_hash', hash('sha256', $state['nonce']))
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless($pedido, 403);
+
+            $status = $state['status'];
+            $message = null;
+            $gateway = $state['gateway'];
+
+            if ($gateway === 'paypal' && $status === 'approved') {
+                if ($pedido->payment_status !== PaymentStatus::Completed) {
+                    abort_unless($paypalToken !== null && $paypalToken === $pedido->payment_id, 403);
+
+                    $result = $this->capturePaypal($pedido);
+
+                    if (! $result['success']) {
+                        $status = 'error';
+                        $message = $result['message'] ?? 'No se pudo capturar el pago.';
+                    }
+                }
+            } elseif (in_array($status, ['cancelled', 'rejected'], true) && $pedido->payment_status !== PaymentStatus::Completed) {
+                $pedido->payment_status = $status === 'cancelled' ? 'cancelled' : 'failed';
+            }
+
+            $pedido->forceFill(['marketplace_return_nonce_hash' => null])->save();
+
+            return ['gateway' => $gateway, 'pedido' => $pedido->id, 'status' => $status, 'message' => $message];
+        });
+    }
+
     /**
      * Captura una orden aprobada por PayPal desde el retorno de la API de la APK.
      * El webhook solo avisa de capturas ya realizadas: sin esta llamada el cobro
      * queda en APPROVED y el pedido nunca pasa a completed.
      *
-     * @return array{success: bool, message?: string, already_processed?: bool}
+     * @return array{success: bool, message?: string}
      */
-    public function capturePaypal(Pedido $pedido, ?string $paypalOrderId = null): array
+    private function capturePaypal(Pedido $pedido): array
     {
-        $paypalOrderId ??= $pedido->payment_id;
+        $paypalOrderId = $pedido->payment_id;
 
         if (! $paypalOrderId) {
             return ['success' => false, 'message' => 'No se recibió la orden de PayPal.'];
@@ -288,6 +354,7 @@ class CheckoutPaymentService
             $response = Http::timeout(30)
                 ->connectTimeout(5)
                 ->withToken($tokenResponse->json('access_token'))
+                ->withHeaders(['PayPal-Request-Id' => substr(hash('sha256', 'marketplace-capture-'.$paypalOrderId), 0, 32)])
                 ->withBody('{}', 'application/json')
                 ->post("{$baseUrl}/v2/checkout/orders/{$paypalOrderId}/capture");
 
@@ -296,7 +363,6 @@ class CheckoutPaymentService
                     'pedido_id' => $pedido->id,
                     'order_id' => $paypalOrderId,
                     'status' => $response->status(),
-                    'body' => $response->body(),
                 ]);
 
                 return ['success' => false, 'message' => 'PayPal rechazó la captura del pago.'];
@@ -305,7 +371,7 @@ class CheckoutPaymentService
             $capture = $response->json();
             if (($capture['status'] ?? '') !== 'COMPLETED') {
                 $pedido->update([
-                    'payment_status' => strtolower((string) ($capture['status'] ?? 'failed')),
+                    'payment_status' => PaymentStatus::tryFrom(strtolower((string) ($capture['status'] ?? ''))) ?? PaymentStatus::Failed,
                     'payment_data' => $capture,
                 ]);
 
@@ -315,22 +381,10 @@ class CheckoutPaymentService
                 ];
             }
 
-            $alreadyProcessed = false;
             $captureId = $capture['purchase_units'][0]['payments']['captures'][0]['id'] ?? $paypalOrderId;
 
-            DB::transaction(function () use ($pedido, $capture, $paypalOrderId, $captureId, &$alreadyProcessed) {
-                $locked = Pedido::withoutGlobalScope(OwnerScope::class)
-                    ->whereKey($pedido->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                if ($locked->payment_status === 'completed') {
-                    $alreadyProcessed = true;
-
-                    return;
-                }
-
-                $locked->update([
+            DB::transaction(function () use ($pedido, $capture, $paypalOrderId, $captureId): void {
+                $pedido->update([
                     'payment_status' => 'completed',
                     'estado' => 'confirmado',
                     'payment_id' => $captureId,
@@ -338,19 +392,19 @@ class CheckoutPaymentService
                     'fecha_confirmacion' => now(),
                 ]);
 
-                $transaction = $this->recordPaypalTransaction($locked, $capture, $paypalOrderId, $captureId);
+                $transaction = $this->recordPaypalTransaction($pedido, $capture, $paypalOrderId, $captureId);
 
-                $this->syncPedidoToErp($locked);
-                $this->confirmAppointmentFromPedido($locked);
+                $this->syncPedidoToErp($pedido);
+                $this->confirmAppointmentFromPedido($pedido);
 
                 event(new PaymentSuccessful($transaction));
             });
 
-            return ['success' => true, 'already_processed' => $alreadyProcessed];
+            return ['success' => true];
         } catch (\Exception $e) {
             Log::error('PayPal API: exception during capture', [
                 'pedido_id' => $pedido->id,
-                'error' => $e->getMessage(),
+                'exception_type' => $e::class,
             ]);
 
             return ['success' => false, 'message' => 'No se pudo completar el pago con PayPal.'];

@@ -66,6 +66,8 @@ class Pedido extends Model
         'currency',
     ];
 
+    protected $hidden = ['marketplace_return_nonce_hash'];
+
     protected function casts(): array
     {
         return [

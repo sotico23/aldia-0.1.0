@@ -28,9 +28,9 @@
     @endif
 
     <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
-        <strong class="font-semibold">Importante:</strong> los cambios de base de datos, Redis y Reverb se aplican en la
-        siguiente petición. Los valores públicos de <code class="font-mono">VITE_*</code> se entregan dinámicamente
-        al navegador; recarga la página para aplicar los cambios. Reinicia los procesos de larga duración afectados.
+        Los ajustes guardados tienen prioridad sobre la configuración inicial. Las peticiones nuevas los usan
+        automáticamente. Reinicia los workers de cola y Reverb si cambias sus conexiones o credenciales.
+        Recarga la página para actualizar la conexión del navegador.
     </div>
 
     <div class="space-y-6">
@@ -170,6 +170,8 @@
                     </div>
                     @if ($groupId === 'prospecting')
                         <p class="text-xs text-muted-foreground">La prueba del motor usa los ajustes guardados.</p>
+                    @elseif ($groupId === 'queue')
+                        <p class="text-xs text-muted-foreground">La prueba verifica la conexión. El supervisor del servidor controla el worker.</p>
                     @endif
 
                     @if ($status = session("system-settings-group-status.{$groupId}"))

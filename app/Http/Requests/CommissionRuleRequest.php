@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -25,9 +26,14 @@ class CommissionRuleRequest extends FormRequest
      */
     public function rules(): array
     {
+        $ownerId = $this->user()->getOwnerId();
+
         return [
-            'tenant_id' => ['nullable', 'integer', 'exists:users,id'],
-            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'user_id' => ['bail', 'nullable', 'integer', function (string $attribute, mixed $value, Closure $fail) use ($ownerId): void {
+                if (User::find($value)?->getOwnerId() !== $ownerId) {
+                    $fail('El cajero seleccionado no pertenece a este negocio.');
+                }
+            }],
             'commission_type' => ['required', 'in:percentage,fixed'],
             'commission_value' => ['required', 'numeric', 'min:0', 'max:9999999999'],
             'min_sale_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
@@ -50,7 +56,6 @@ class CommissionRuleRequest extends FormRequest
             'commission_value.min' => 'El valor de la comisión no puede ser negativo.',
             'min_sale_amount.numeric' => 'El monto mínimo de venta debe ser numérico.',
             'min_sale_amount.min' => 'El monto mínimo de venta no puede ser negativo.',
-            'user_id.exists' => 'El cajero seleccionado no existe.',
         ];
     }
 }

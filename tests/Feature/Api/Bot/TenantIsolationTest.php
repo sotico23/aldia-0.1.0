@@ -1,12 +1,16 @@
 <?php
 
+use App\Models\AutomationExecution;
 use App\Models\Cliente;
+use App\Models\CommissionRule;
 use App\Models\Producto;
+use App\Models\SystemIntegration;
 use App\Models\User;
 use App\Models\Venta;
 use App\Services\ClienteService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
 
@@ -126,4 +130,71 @@ test('a sale created via the bot is always assigned to the claimed tenant', func
 
     $venta = Venta::first();
     expect($venta->owner_id)->toBe($this->otherOwner->id);
+});
+
+test('automation API keys authorize only their own business', function () {
+    $key = Str::random(64);
+    $this->owner->forceFill(['n8n_api_key' => $key])->save();
+
+    $headers = ['X-API-Key' => $key];
+    $this->getJson(route('api.internal.automation.config', $this->owner->id), $headers)->assertOk();
+    $this->getJson(route('api.internal.automation.config', $this->otherOwner->id), $headers)->assertForbidden();
+});
+
+test('the global automation key requires an allowed business', function () {
+    $key = Str::random(64);
+    SystemIntegration::create([
+        'provider' => 'n8n',
+        'base_url' => 'https://n8n.example.test',
+        'api_key' => $key,
+        'is_active' => true,
+    ]);
+    config(['services.n8n.allowed_business_ids' => [$this->owner->id]]);
+
+    $headers = ['X-API-Key' => $key];
+    $this->getJson(route('api.internal.automation.config', $this->owner->id), $headers)->assertOk();
+    $this->getJson(route('api.internal.automation.config', $this->otherOwner->id), $headers)->assertForbidden();
+});
+
+test('driver registration requires an invitation to join a business', function () {
+    $this->postJson(route('api.v1.driver.register'), [
+        'name' => 'Test Driver',
+        'email' => 'driver@example.test',
+        'password' => 'test-password',
+        'password_confirmation' => 'test-password',
+        'telefono' => '+56912345678',
+        'vehiculo_tipo' => 'moto',
+        'owner_id' => $this->otherOwner->id,
+    ])->assertUnprocessable()->assertJsonValidationErrors('owner_id');
+
+    $this->assertDatabaseMissing('users', ['email' => 'driver@example.test']);
+});
+
+test('workflow completion is authorized for the business of the token', function () {
+    $key = Str::random(64);
+    $this->owner->forceFill(['n8n_api_key' => $key])->save();
+
+    $this->postJson('/api/internal/webhook/workflow-complete', [
+        'business_id' => $this->otherOwner->id,
+        'workflow' => 'isolation-check',
+        'status' => 'success',
+    ], ['X-N8N-TOKEN' => $key])->assertForbidden();
+
+    expect(AutomationExecution::where('workflow', 'isolation-check')->exists())->toBeFalse();
+});
+
+test('commission rules use the authenticated business', function () {
+    $this->employee->syncRoles([]);
+    $this->employee->givePermissionTo([
+        Permission::findOrCreate('finanzas.wallets.viewAny'),
+        Permission::findOrCreate('finanzas.wallets.edit'),
+    ]);
+
+    $this->actingAs($this->employee)->post(route('billeteras.commission-rules.store'), [
+        'tenant_id' => $this->otherOwner->id,
+        'commission_type' => 'fixed',
+        'commission_value' => 1000,
+    ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success');
+
+    expect(CommissionRule::query()->sole()->tenant_id)->toBe($this->owner->id);
 });

@@ -484,9 +484,12 @@ class N8nController extends Controller
             'execution_time_ms' => 'nullable|integer',
         ]);
 
+        $ownerId = $request->attributes->get('n8n_business_owner')->getOwnerId();
+        abort_unless((int) $validated['business_id'] === $ownerId, 403);
+
         try {
             $execution = AutomationExecution::create([
-                'owner_id' => $validated['business_id'],
+                'owner_id' => $ownerId,
                 'workflow' => $validated['workflow'],
                 'status' => $validated['status'],
                 'triggered_by' => $validated['triggered_by'] ?? 'webhook',

@@ -227,7 +227,9 @@ test('la pagina de ajustes del servidor responde para usuarios autorizados', fun
         ->get('/configuracion-web/servidor')
         ->assertOk()
         ->assertSee('Ajustes del Servidor y Base de Datos')
-        ->assertSee('Guardar Configuración');
+        ->assertSee('Guardar Configuración')
+        ->assertSee('Colas de trabajo')
+        ->assertSeeHtml('id="setting-QUEUE_CONNECTION"');
 });
 
 test('el componente livewire permite eliminar un secreto almacenado', function () {
@@ -330,4 +332,111 @@ test('la prueba de Maps usa la clave vigente en el navegador', function () {
         ->assertStatus(404);
 
     Http::assertNothingSent();
+});
+
+test('the server panel replaces a legacy queue setting and applies the saved connection', function () {
+    config(['queue.default' => 'database']);
+    SystemSettings::save(['QUEUE_CONNECTION' => ['value' => 'database', 'group' => 'prospecting']]);
+
+    Livewire::test(SystemSettingsPage::class)
+        ->assertSet('values.QUEUE_CONNECTION', 'database')
+        ->set('values.QUEUE_CONNECTION', 'redis')
+        ->set('values.REDIS_QUEUE', 'redcliente')
+        ->set('values.REDIS_QUEUE_RETRY_AFTER', '330')
+        ->set('values.DB_QUEUE', 'legacy')
+        ->set('values.DB_QUEUE_RETRY_AFTER', '310')
+        ->call('save', 'queue')
+        ->assertHasNoErrors();
+
+    $this->assertDatabaseHas('settings', ['key' => 'QUEUE_CONNECTION', 'group' => 'queue', 'value' => 'redis']);
+    expect(config('queue.default'))->toBe('redis')
+        ->and(config('queue.connections.redis.queue'))->toBe('redcliente')
+        ->and(config('queue.connections.redis.retry_after'))->toBe(330)
+        ->and(config('queue.connections.database.queue'))->toBe('legacy')
+        ->and(config('queue.connections.database.retry_after'))->toBe(310);
+
+    Livewire::test(SystemSettingsPage::class)
+        ->assertSet('values.QUEUE_CONNECTION', 'redis')
+        ->set('values.QUEUE_CONNECTION', '')
+        ->call('save', 'queue')
+        ->assertHasNoErrors();
+
+    expect(config('queue.default'))->toBe('database');
+});
+
+test('Redis panel credentials take priority over URL credentials without exposing passwords', function () {
+    $url = 'rediss://operator:initial-secret@redis.example.test:6380/0';
+    config([
+        'database.redis.default.url' => $url,
+        'database.redis.cache.url' => $url,
+        'reverb.servers.reverb.scaling.server.url' => $url,
+    ]);
+
+    Livewire::test(SystemSettingsPage::class)
+        ->assertSet('values.REDIS_HOST', 'redis.example.test')
+        ->assertSet('values.REDIS_SCHEME', 'tls')
+        ->assertSet('secrets.REDIS_PASSWORD', '')
+        ->assertDontSee('initial-secret')
+        ->set('values.REDIS_HOST', 'redis-panel.example.test')
+        ->set('values.REDIS_DB', '0')
+        ->set('values.REDIS_CACHE_DB', '2')
+        ->set('secrets.REDIS_PASSWORD', 'panel-secret')
+        ->call('save', 'redis')
+        ->assertHasNoErrors()
+        ->assertSet('secrets.REDIS_PASSWORD', '')
+        ->assertSet('hasStoredSecret.REDIS_PASSWORD', true)
+        ->assertDontSee('panel-secret');
+
+    foreach (['database.redis.default', 'database.redis.cache', 'reverb.servers.reverb.scaling.server'] as $path) {
+        expect(config("{$path}.url"))->toBeNull()
+            ->and(config("{$path}.host"))->toBe('redis-panel.example.test')
+            ->and(config("{$path}.password"))->toBe('panel-secret')
+            ->and(config("{$path}.scheme"))->toBe('tls');
+    }
+
+    expect(config('database.redis.default.database'))->toBe(0)
+        ->and(config('database.redis.cache.database'))->toBe(2)
+        ->and(DB::table('settings')->where('key', 'REDIS_PASSWORD')->value('value'))->not->toBe('panel-secret');
+
+    Livewire::test(SystemSettingsPage::class)
+        ->call('clearSecret', 'REDIS_PASSWORD')
+        ->assertHasNoErrors();
+
+    expect(config('database.redis.default.password'))->toBe('initial-secret')
+        ->and(config('database.redis.default.host'))->toBe('redis-panel.example.test');
+});
+
+test('Reverb uses the saved credentials and browser endpoint while keeping the secret off the page', function () {
+    config(['services.frontend.reverb.host' => 'previous-websocket.example.test']);
+
+    Livewire::test(SystemSettingsPage::class)
+        ->set('values.REVERB_APP_KEY', 'public-panel-key')
+        ->set('values.REVERB_PUBLIC_HOST', 'websocket.example.test')
+        ->set('values.REVERB_SCHEME', 'http')
+        ->set('values.REVERB_SCALING_ENABLED', 'true')
+        ->set('secrets.REVERB_APP_SECRET', 'private-panel-secret')
+        ->call('save', 'reverb')
+        ->assertHasNoErrors()
+        ->assertSet('secrets.REVERB_APP_SECRET', '')
+        ->assertDontSee('private-panel-secret');
+
+    expect(config('broadcasting.connections.reverb.secret'))->toBe('private-panel-secret')
+        ->and(config('reverb.apps.apps.0.secret'))->toBe('private-panel-secret')
+        ->and(config('broadcasting.connections.reverb.options.useTLS'))->toBeFalse()
+        ->and(config('reverb.servers.reverb.scaling.enabled'))->toBeTrue()
+        ->and(config('services.frontend.reverb.host'))->toBe('websocket.example.test')
+        ->and(config('services.frontend.reverb.key'))->toBe('public-panel-key');
+});
+
+test('the queue connection check tests the selected driver without saving it', function () {
+    config(['queue.default' => 'database']);
+
+    Livewire::test(SystemSettingsPage::class)
+        ->set('values.QUEUE_CONNECTION', 'sync')
+        ->call('checkConnection', 'queue')
+        ->assertHasNoErrors()
+        ->assertSee('ejecuta los trabajos en la petición');
+
+    expect(config('queue.default'))->toBe('database')
+        ->and(SystemSettings::get('QUEUE_CONNECTION'))->toBeNull();
 });

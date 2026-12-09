@@ -168,7 +168,7 @@ class WalletController extends Controller
     {
         $validated = $request->validated();
 
-        $tenantId = (int) ($validated['tenant_id'] ?? $request->user()->getOwnerId());
+        $tenantId = $request->user()->getOwnerId();
         $userId = isset($validated['user_id']) ? (int) $validated['user_id'] : null;
 
         $regla = CommissionRule::query()

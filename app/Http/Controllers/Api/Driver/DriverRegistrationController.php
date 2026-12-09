@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -23,6 +25,30 @@ use Spatie\Permission\Models\Role;
  */
 class DriverRegistrationController extends Controller
 {
+    public function invite(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+        abort_unless(
+            $actor->hasAnyRole(['Master', 'Super Admin'])
+                || $actor->checkPermissionTo('delivery.repartidores.create', 'web'),
+            403
+        );
+
+        $token = Str::random(64);
+        $expiresAt = now()->addDay();
+
+        DB::table('driver_invitations')->insert([
+            'token_hash' => hash('sha256', $token),
+            'owner_id' => $actor->getOwnerId(),
+            'expires_at' => $expiresAt,
+        ]);
+
+        return response()->json([
+            'invitation_token' => $token,
+            'expires_at' => $expiresAt->toIso8601String(),
+        ], 201)->header('Cache-Control', 'no-store');
+    }
+
     /**
      * POST /api/v1/driver/register
      *
@@ -32,10 +58,25 @@ class DriverRegistrationController extends Controller
     public function register(RegisterFreelancerRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $companyId = isset($validated['owner_id']) ? (int) $validated['owner_id'] : null;
 
         try {
             DB::beginTransaction();
+
+            $companyId = null;
+            if (isset($validated['invitation_token'])) {
+                $invitation = DB::table('driver_invitations')
+                    ->where('token_hash', hash('sha256', $validated['invitation_token']))
+                    ->where('expires_at', '>', now());
+
+                $companyId = $invitation->lockForUpdate()->value('owner_id');
+                if ($companyId === null || $invitation->delete() !== 1) {
+                    throw ValidationException::withMessages([
+                        'invitation_token' => 'La invitación es inválida o ya no está disponible.',
+                    ]);
+                }
+
+                $companyId = (int) $companyId;
+            }
 
             // Crear el usuario
             $user = (new User)->forceFill([
@@ -105,9 +146,13 @@ class DriverRegistrationController extends Controller
                 ],
             ], 201);
 
+        } catch (ValidationException $exception) {
+            DB::rollBack();
+
+            throw $exception;
         } catch (\Throwable $e) {
             DB::rollBack();
-            Log::error('driver.registration.error', ['error' => $e->getMessage()]);
+            Log::error('driver.registration.error', ['exception_type' => $e::class]);
 
             return response()->json([
                 'success' => false,

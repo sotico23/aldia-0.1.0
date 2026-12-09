@@ -142,11 +142,11 @@ Route::middleware(['permission:admin.usuarios.viewAny'])->group(function () {
     Route::put('usuarios-roles/role/{role}', [UsuarioRolController::class, 'updateRole'])->name('usuarios-roles.role.update');
     Route::delete('usuarios-roles/role/{role}', [UsuarioRolController::class, 'destroyRole'])->name('usuarios-roles.role.destroy');
 
-    Route::post('usuarios-roles/permission', [UsuarioRolController::class, 'storePermission'])->name('usuarios-roles.permission.store');
-    Route::put('usuarios-roles/permission/{permission}', [UsuarioRolController::class, 'updatePermission'])->name('usuarios-roles.permission.update');
-    Route::delete('usuarios-roles/permission/{permission}', [UsuarioRolController::class, 'destroyPermission'])->name('usuarios-roles.permission.destroy');
+    Route::post('usuarios-roles/permission', [UsuarioRolController::class, 'storePermission'])->name('usuarios-roles.permission.store')->middleware('role:Master');
+    Route::put('usuarios-roles/permission/{permission}', [UsuarioRolController::class, 'updatePermission'])->name('usuarios-roles.permission.update')->middleware('role:Master');
+    Route::delete('usuarios-roles/permission/{permission}', [UsuarioRolController::class, 'destroyPermission'])->name('usuarios-roles.permission.destroy')->middleware('role:Master');
 
-    Route::patch('usuarios-roles/user/{user}', [UsuarioRolController::class, 'updateUser'])->name('usuarios-roles.user.update')->middleware('ownership:user');
+    Route::patch('usuarios-roles/user/{user}', [UsuarioRolController::class, 'updateUser'])->name('usuarios-roles.user.update')->middleware(['ownership:user', 'permission:admin.usuarios.edit']);
     Route::post('usuarios-roles/user/{user}/reset-password', [UsuarioRolController::class, 'resetUserPassword'])->name('usuarios-roles.user.reset-password')->middleware('ownership:user');
     Route::post('usuarios-roles/user/{user}/toggle-ban', [UsuarioRolController::class, 'toggleBan'])->name('usuarios-roles.user.toggle-ban')->middleware('ownership:user');
     Route::delete('usuarios-roles/user/{user}', [UsuarioRolController::class, 'destroyUser'])->name('usuarios-roles.user.destroy')->middleware(['ownership:user', 'can-delete-users']);

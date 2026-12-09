@@ -61,7 +61,7 @@ class VerifyN8nToken
         }
 
         // Attach business owner to request for downstream use
-        $request->merge(['n8n_business_owner' => $owner]);
+        $request->attributes->set('n8n_business_owner', $owner);
 
         return $next($request);
     }
