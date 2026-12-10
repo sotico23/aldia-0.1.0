@@ -23,7 +23,12 @@ function readClientConfig(): ClientConfig {
     const pageData = document.getElementById('app')?.dataset.page;
 
     if (!pageData) {
-        return {};
+        const config = document.querySelector<HTMLElement>(
+            '[data-notification-reverb]',
+        )?.dataset.notificationReverb;
+        return config
+            ? { reverb: JSON.parse(config) as ClientConfig['reverb'] }
+            : {};
     }
 
     const page = JSON.parse(pageData) as InertiaPageData;

@@ -2,10 +2,13 @@
 
 use App\Events\DeliveryOrderAssigned;
 use App\Events\DeliveryOrderPoolUpdated;
+use App\Events\MensajeInternoEnviado;
 use App\Events\NotificationCreated;
 use App\Livewire\NotificationSoundSettings;
+use App\Models\Mensaje;
 use App\Models\Pedido;
 use App\Models\User;
+use App\Notifications\NuevoMensajeInternoNotification;
 use App\Support\NotificationSounds;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\DatabaseNotification;
@@ -35,6 +38,9 @@ test('a sound can be uploaded independently for each app and event and restored'
         ->assertHasNoErrors()
         ->set('uploads.eats.message', soundUpload())
         ->call('saveSound', 'eats', 'message')
+        ->assertHasNoErrors()
+        ->set('uploads.web.purchase', soundUpload())
+        ->call('saveSound', 'web', 'purchase')
         ->assertHasNoErrors();
 
     $sounds = NotificationSounds::forEvent('message');
@@ -51,6 +57,20 @@ test('a sound can be uploaded independently for each app and event and restored'
     $payload = (new NotificationCreated(new DatabaseNotification(['data' => ['tipo' => 'mensaje_chat']])))->getEventData();
     expect($payload['sound_category'])->toBe('message')
         ->and($payload['sound_urls'])->toBe($sounds);
+
+    $purchase = (new NotificationCreated(new DatabaseNotification(['data' => ['tipo' => 'nuevo_pedido']])))->getEventData();
+    expect($purchase['sound_category'])->toBe('purchase')
+        ->and($purchase['sound_urls']['web'])->not->toBeNull()
+        ->and($purchase['sound_urls']['web'])->not->toBe($sounds['web']);
+
+    $message = new Mensaje(['receiver_id' => $admin->id, 'contenido' => 'Hola']);
+    $message->created_at = now();
+    $message->setRelation('sender', $admin);
+    $event = new MensajeInternoEnviado($message);
+    expect($event->broadcastOn()[0]->name)->toBe('private-user.'.$admin->id)
+        ->and($event->broadcastOn()[1]->name)->toBe('private-notifications.'.$admin->id)
+        ->and($event->broadcastWith()['sound_urls'])->toBe($sounds)
+        ->and((new NuevoMensajeInternoNotification($message))->toArray($admin)['web_sound_via_message_event'])->toBeTrue();
 
     $panel->call('resetSound', 'web', 'message')->assertHasNoErrors();
     $this->get($sounds['web'])->assertNotFound();

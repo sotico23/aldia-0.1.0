@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\Mensaje;
+use App\Support\NotificationSounds;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -21,6 +22,7 @@ class MensajeInternoEnviado implements ShouldBroadcast
     {
         return [
             new PrivateChannel('user.'.$this->mensaje->receiver_id),
+            new PrivateChannel('notifications.'.$this->mensaje->receiver_id),
         ];
     }
 
@@ -28,6 +30,7 @@ class MensajeInternoEnviado implements ShouldBroadcast
     {
         return [
             'id' => $this->mensaje->id,
+            'sound_urls' => NotificationSounds::forEvent('message'),
             'sender_id' => $this->mensaje->sender_id,
             'contenido' => $this->mensaje->contenido,
             'created_at' => $this->mensaje->created_at->toISOString(),

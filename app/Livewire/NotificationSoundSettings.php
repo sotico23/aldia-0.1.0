@@ -34,7 +34,7 @@ class NotificationSoundSettings extends Component
                 'required', 'file', 'max:2048', 'extensions:mp3,wav,ogg,opus,m4a,aac',
                 'mimetypes:audio/mpeg,audio/wav,audio/x-wav,audio/vnd.wave,audio/ogg,application/ogg,audio/opus,audio/aac,audio/x-aac,audio/mp4,audio/x-m4a',
             ],
-        ]);
+        ], ["{$field}.required" => 'Selecciona un archivo de audio para guardar el sonido.']);
 
         $upload = $this->uploads[$platform][$event];
         $filename = Str::uuid().'.'.strtolower($upload->getClientOriginalExtension());

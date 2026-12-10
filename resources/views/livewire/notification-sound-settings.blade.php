@@ -19,7 +19,7 @@
                         </label>
 
                         @if ($sound = $sounds[$platform][$event])
-                            <audio class="w-full" controls preload="none" src="{{ $sound }}" aria-label="Escuchar {{ $eventLabel }}"></audio>
+                            <audio wire:key="preview-{{ $platform }}-{{ $event }}-{{ md5($sound) }}" class="w-full" controls preload="none" src="{{ $sound }}" aria-label="Escuchar {{ $eventLabel }}"></audio>
                         @else
                             <p class="text-sm text-muted-foreground">Sonido predeterminado</p>
                         @endif

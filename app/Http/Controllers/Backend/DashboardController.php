@@ -54,14 +54,18 @@ class DashboardController extends Controller
 
         // Build base queries scoped to owner (multitenant) or global for SuperAdmin
         if ($esSuperAdmin) {
-            $baseVentas = Venta::withoutGlobalScope(OwnerScope::class)->where('estado', 'pagada');
+            $baseVentasTodas = Venta::withoutGlobalScope(OwnerScope::class);
             $baseCompras = Compra::withoutGlobalScope(OwnerScope::class);
             $baseProductos = Producto::withoutGlobalScope(OwnerScope::class);
         } else {
-            $baseVentas = Venta::query()->where('estado', 'pagada')->where('owner_id', $ownerId);
+            $baseVentasTodas = Venta::query()->where('owner_id', $ownerId);
             $baseCompras = Compra::query()->where('owner_id', $ownerId);
             $baseProductos = Producto::query()->where('owner_id', $ownerId);
         }
+
+        // Los ingresos solo consideran ventas pagadas. Las ventas pendientes
+        // se reportan por separado como cuentas por cobrar.
+        $baseVentas = (clone $baseVentasTodas)->where('estado', 'pagada');
 
         $ventasStats = (clone $baseVentas)
             ->whereYear('fecha', $anioActual)
@@ -91,7 +95,7 @@ class DashboardController extends Controller
         }
         $comprasStats = $comprasStats ?: (object) ['gross' => 0, 'net' => 0, 'iva_credito' => 0];
 
-        $porCobrar = (clone $baseVentas)->where('estado', 'pendiente')->sum('total');
+        $porCobrar = (clone $baseVentasTodas)->where('estado', 'pendiente')->sum('total');
         $porPagar = (clone $baseCompras)->where('estado', 'pendiente')->sum('total');
 
         $baseStockCritico = (clone $baseProductos)
@@ -451,10 +455,19 @@ class DashboardController extends Controller
             ->get();
 
         $pendingTotal = (int) (clone $comprasPendientes)->sum('total');
-        $pendingFirst = $comprasPendientes->first();
-        $pendingDetail = $pendingFirst
-            ? ($pendingFirst->proveedor?->nombre ?? 'Proveedor').' · $'.number_format((int) $pendingFirst->total, 0, ',', '.')
-            : 'Sin pendientes';
+
+        // Ventas registradas que el cliente todavía no ha pagado.
+        $ventasPendientes = (clone $baseVentasTodas)
+            ->where('estado', 'pendiente')
+            ->get(['id', 'total']);
+
+        $pendingSalesTotal = (int) $ventasPendientes->sum('total');
+        $pendingSalesCount = $ventasPendientes->count();
+        $pendingSalesDetail = match (true) {
+            $pendingSalesCount === 0 => 'Sin pendientes',
+            $pendingSalesCount === 1 => '1 venta pendiente',
+            default => $pendingSalesCount.' ventas pendientes',
+        };
 
         $appointmentsToday = $tienePermisoCitas
             ? (clone $baseAppointments)
@@ -470,7 +483,7 @@ class DashboardController extends Controller
         $metricsSummary = [
             ['id' => 'ingresos_dia', 'label' => 'Ingresos hoy', 'value' => $ingresosHoy, 'format' => 'currency', 'sub_label' => $serviciosHoy.' servicios', 'color_valor' => 'text-[#085041]', 'borde_izquierdo' => '#1D9E75', 'icon_name' => 'trending-up', 'bgIcon' => 'bg-[#1D9E75]/10'],
             ['id' => 'egresos_dia', 'label' => 'Egresos hoy', 'value' => $egresosHoy, 'format' => 'currency', 'sub_label' => $pagosCountHoy.' pagos', 'color_valor' => 'text-[#993C1D]', 'borde_izquierdo' => '#D85A30', 'icon_name' => 'trending-down', 'bgIcon' => 'bg-[#D85A30]/10'],
-            ['id' => 'pagos_pendientes_total', 'label' => 'Pendiente pago', 'value' => $pendingTotal, 'format' => 'currency', 'sub_label' => $pendingDetail, 'color_valor' => 'text-[#854F0B]', 'borde_izquierdo' => '#BA7517', 'icon_name' => 'clock', 'bgIcon' => 'bg-[#BA7517]/10'],
+            ['id' => 'pagos_pendientes_total', 'label' => 'Pendiente pago', 'value' => $pendingSalesTotal, 'format' => 'currency', 'sub_label' => $pendingSalesDetail, 'color_valor' => 'text-[#854F0B]', 'borde_izquierdo' => '#BA7517', 'icon_name' => 'clock', 'bgIcon' => 'bg-[#BA7517]/10'],
             ['id' => 'citas_dia', 'label' => 'Citas hoy', 'value' => $citasHoy, 'format' => 'number', 'sub_label' => $citasPendientes.' en espera', 'color_valor' => 'text-[#7F77DD]', 'borde_izquierdo' => '#7F77DD', 'icon_name' => 'calendar-check', 'bgIcon' => 'bg-[#7F77DD]/10'],
         ];
 

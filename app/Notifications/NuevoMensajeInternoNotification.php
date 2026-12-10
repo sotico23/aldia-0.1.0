@@ -88,6 +88,7 @@ class NuevoMensajeInternoNotification extends Notification implements ShouldQueu
             'titulo' => 'Nuevo mensaje de '.$sender->name,
             'message' => $sender->name.': '.(strlen($this->mensaje->contenido) > 100 ? substr($this->mensaje->contenido, 0, 100).'...' : $this->mensaje->contenido),
             'tipo' => 'mensaje_chat',
+            'web_sound_via_message_event' => true,
             'link' => url('/mensajes'),
         ];
     }

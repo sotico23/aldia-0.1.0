@@ -13,6 +13,12 @@
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700" rel="stylesheet">
         @vite(['resources/css/app.css'])
+        @auth
+            <meta data-notification-user="{{ auth()->id() }}"
+                data-notification-pool-owner="{{ auth()->user()->can('delivery.repartidores.viewAny') ? auth()->user()->getOwnerId() : '' }}"
+                data-notification-reverb="{{ json_encode(\Illuminate\Support\Arr::only(config('services.frontend.reverb', []), ['key', 'host', 'port', 'scheme'])) }}">
+            @vite('resources/js/livewire-notifications.ts')
+        @endauth
         @livewireStyles
         <style nonce="{{ $cspNonce ?? '' }}">
             :root { --brand-primary: {{ $theme['primary'] }}; --brand-secondary: {{ $theme['secondary'] }}; --brand-accent: {{ $theme['accent'] }}; }

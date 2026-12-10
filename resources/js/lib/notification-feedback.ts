@@ -10,20 +10,80 @@ export interface NotificationFeedbackPayload {
 }
 
 let audioContext: AudioContext | null = null;
+let pendingSound: (() => void) | undefined;
 
-/** Reproduce un chime breve sin depender de archivos de audio ni librerías. */
+function getAudioContext(): AudioContext | null {
+    if (!audioContext && window.AudioContext) {
+        audioContext = new AudioContext();
+    }
+
+    return audioContext;
+}
+
+export function enableNotificationAudio(): () => void {
+    const unlock = () => {
+        const context = getAudioContext();
+        if (!context) return;
+
+        const ready =
+            context.state === 'running' ? Promise.resolve() : context.resume();
+        void ready
+            .then(() => {
+                const play = pendingSound;
+                pendingSound = undefined;
+                play?.();
+            })
+            .catch(() => {});
+    };
+    window.addEventListener('click', unlock, true);
+    window.addEventListener('keydown', unlock, true);
+
+    return () => {
+        window.removeEventListener('click', unlock, true);
+        window.removeEventListener('keydown', unlock, true);
+        pendingSound = undefined;
+    };
+}
+
 export function playNotificationSound(
     soundUrl?: string | null,
     category?: string | null,
 ): void {
-    if (soundUrl) {
-        const audio = new Audio(soundUrl);
-        void audio
-            .play()
-            .catch(() => playNotificationSound(undefined, category));
+    const context = getAudioContext();
+    if (!context) {
+        if (soundUrl) void new Audio(soundUrl).play().catch(() => {});
         return;
     }
 
+    if (context.state !== 'running') {
+        pendingSound = () => playNotificationSound(soundUrl, category);
+        return;
+    }
+
+    if (soundUrl) {
+        void playConfiguredSound(context, soundUrl).catch(async () => {
+            try {
+                await new Audio(soundUrl).play();
+            } catch {
+                playDefaultSound(context, category);
+            }
+        });
+        return;
+    }
+
+    playDefaultSound(context, category);
+}
+
+async function playConfiguredSound(context: AudioContext, url: string) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Notification sound unavailable');
+    const source = context.createBufferSource();
+    source.buffer = await context.decodeAudioData(await response.arrayBuffer());
+    source.connect(context.destination);
+    source.start();
+}
+
+function playDefaultSound(context: AudioContext, category?: string | null) {
     const tones: Record<string, number[]> = {
         message: [880, 1174.66],
         purchase: [523.25, 659.25, 783.99],
@@ -31,22 +91,6 @@ export function playNotificationSound(
         pool: [440, 587.33, 440],
     };
     try {
-        const AudioContextConstructor =
-            window.AudioContext ??
-            (
-                window as unknown as {
-                    webkitAudioContext?: typeof AudioContext;
-                }
-            ).webkitAudioContext;
-
-        if (!AudioContextConstructor) {
-            return;
-        }
-
-        audioContext ??= new AudioContextConstructor();
-        const context = audioContext;
-        void context.resume();
-
         const inicio = context.currentTime;
 
         (tones[category ?? 'message'] ?? tones.message).forEach(

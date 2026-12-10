@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect } from 'react';
 import { toast } from 'sonner';
-import echo from '@/echo';
+
 import {
     NOTIFICATION_CREATED_EVENT,
     playNotificationSound,
@@ -9,14 +9,10 @@ import {
     type NotificationFeedbackPayload,
 } from '@/lib/notification-feedback';
 
-interface BroadcastNotification {
-    id?: string;
-    title?: string;
-    message?: string;
-    data?: Record<string, unknown> | null;
-    sound_category?: string | null;
-    sound_urls?: { web?: string | null };
-}
+import {
+    subscribeToNotifications,
+    type BroadcastNotification,
+} from '@/lib/notification-subscription';
 
 function normalizarNotificacion(
     payload: BroadcastNotification,
@@ -56,7 +52,6 @@ export default function NotificationListener() {
     const poolOwnerId = auth?.user?.notification_pool_owner_id;
 
     const mostrar = useCallback((payload: NotificationFeedbackPayload) => {
-        playNotificationSound(payload.soundUrl, payload.soundCategory);
         vibrateForNotification();
 
         const link = payload.link;
@@ -81,42 +76,27 @@ export default function NotificationListener() {
             return;
         }
 
-        const channel = echo.private(`notifications.${userId}`);
         const desdeEcho = (payload: BroadcastNotification) =>
             mostrar(normalizarNotificacion(payload));
-        const desdeLocal = (event: Event) =>
-            mostrar((event as CustomEvent<NotificationFeedbackPayload>).detail);
+        const desdeLocal = (event: Event) => {
+            const { detail } =
+                event as CustomEvent<NotificationFeedbackPayload>;
+            playNotificationSound(detail.soundUrl, detail.soundCategory);
+            mostrar(detail);
+        };
 
-        channel.listen('NotificationCreated', desdeEcho);
+        const unsubscribe = subscribeToNotifications(
+            userId,
+            poolOwnerId,
+            desdeEcho,
+        );
         window.addEventListener(NOTIFICATION_CREATED_EVENT, desdeLocal);
 
         return () => {
-            channel.stopListening('NotificationCreated', desdeEcho);
-            echo.leaveChannel(`private-notifications.${userId}`);
+            unsubscribe();
             window.removeEventListener(NOTIFICATION_CREATED_EVENT, desdeLocal);
         };
-    }, [userId, mostrar]);
-
-    useEffect(() => {
-        if (!poolOwnerId) {
-            return;
-        }
-
-        const name = `delivery.pool.${poolOwnerId}`;
-        const channel = echo.private(name);
-        const onPool = (payload: BroadcastNotification) => {
-            if (payload.sound_urls?.web) {
-                playNotificationSound(payload.sound_urls.web, 'pool');
-            }
-        };
-
-        channel.listen('.delivery.pool.available', onPool);
-
-        return () => {
-            channel.stopListening('.delivery.pool.available', onPool);
-            echo.leaveChannel(`private-${name}`);
-        };
-    }, [poolOwnerId]);
+    }, [userId, poolOwnerId, mostrar]);
 
     return null;
 }

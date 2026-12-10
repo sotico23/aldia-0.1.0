@@ -11,6 +11,7 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.tsx',
                 'resources/js/system-settings.ts',
+                'resources/js/livewire-notifications.ts',
             ],
             ssr: 'resources/js/ssr.tsx',
             refresh: true,
