@@ -78,7 +78,7 @@ import {
 import '@/components/whatsapp-button';
 import { useCountry } from '@/hooks/use-country';
 import AppLayout from '@/layouts/app-layout';
-import { cn, formatRut } from '@/lib/utils';
+import { cn, formatCurrency, formatRut, normalizeQuantity } from '@/lib/utils';
 import chat from '@/routes/chat';
 import { categories as marketplaceCategories } from '@/routes/marketplace';
 import type { User } from '@/types';
@@ -231,6 +231,7 @@ export default function MarketplaceShow({
     userReview?: StoreReview | null;
 }) {
     const { currency } = useCountry();
+    const money = (amount: number | string) => formatCurrency(amount, currency.code);
     const { auth } = usePage<{ auth: { user?: User } }>().props;
 
     // States - Carrito persistente en localStorage
@@ -536,7 +537,7 @@ export default function MarketplaceShow({
         productoDetalle !== null &&
         ['kg', 'lt'].includes(productoDetalle.unidad_medida) &&
         Boolean(modoGramosProducto[productoDetalle.id]);
-    const detalleStep = detalleModoGramos ? 10 : 1;
+    const detalleStep = 1;
     const detalleEtiquetaCantidad = detalleModoGramos
         ? productoDetalle?.unidad_medida === 'lt'
             ? 'ml'
@@ -563,7 +564,7 @@ export default function MarketplaceShow({
 
         setCarrito((prev) => ({
             ...prev,
-            [productoId]: (prev[productoId] || 0) + cantidad,
+            [productoId]: normalizeQuantity((prev[productoId] || 0) + cantidad, Boolean(producto && modoGramosProducto[productoId])),
         }));
         setCantidadesAgregar((prev) => ({ ...prev, [productoId]: 1 }));
         setProductoAgregado(productoId);
@@ -578,6 +579,29 @@ export default function MarketplaceShow({
 
         agregarAlCarrito(productoDetalle.id, cantidadDetalle);
         cerrarDetalle();
+    };
+
+    const cartUsesGrams = (product: Producto) =>
+        ['kg', 'lt'].includes(product.unidad_medida) &&
+        Boolean(modoGramosProducto[product.id]);
+
+    const cartQuantity = (product: Producto, amount: number) =>
+        cartUsesGrams(product)
+            ? Math.round(amount * 1000)
+            : normalizeQuantity(amount, false);
+
+    const setCartQuantity = (product: Producto, quantity: number, delta = 0) => {
+        setCarrito((previous) => {
+            const displayed = delta === 0
+                ? quantity
+                : cartQuantity(product, previous[product.id] || 0) + delta;
+            const whole = Math.max(0, Math.trunc(displayed));
+
+            return {
+                ...previous,
+                [product.id]: cartUsesGrams(product) ? whole / 1000 : whole,
+            };
+        });
     };
 
     const eliminarDelCarrito = (productoId: number) => {
@@ -738,18 +762,15 @@ export default function MarketplaceShow({
                     {producto.nombre}
                 </button>
                 <p className="mt-1 text-lg font-bold text-slate-900">
-                    ${Number(producto.precio_venta).toLocaleString()}
+                    {money(producto.precio_venta)}
                 </p>
                 {['kg', 'lt'].includes(producto.unidad_medida) &&
                     modoGramosProducto[producto.id] && (
                         <p className="text-xs font-semibold text-emerald-600">
-                            = $
-                            {Math.round(
-                                precioProporcional(
+                            = {money(precioProporcional(
                                     producto,
                                     cantidadesAgregar[producto.id] || 0,
-                                ) ?? 0,
-                            ).toLocaleString()}
+                                ) ?? 0)}
                         </p>
                     )}
             </div>
@@ -1621,31 +1642,25 @@ export default function MarketplaceShow({
                                                 {['kg', 'lt'].includes(
                                                     p.unidad_medida,
                                                 ) && modoGramosProducto[p.id]
-                                                    ? `${(carrito[p.id] * 1000).toLocaleString()} ${p.unidad_medida === 'lt' ? 'ml' : 'g'}`
-                                                    : carrito[p.id]}{' '}
-                                                x $
-                                                {p.precio_venta.toLocaleString()}
+                                                    ? `${cartQuantity(p, carrito[p.id]).toLocaleString()} ${p.unidad_medida === 'lt' ? 'ml' : 'g'}`
+                                                    : cartQuantity(p, carrito[p.id])}{' '}
+                                                x {money(p.precio_venta)}
                                             </p>
                                             <p className="text-[11px] font-bold text-slate-700">
-                                                Subtotal: $
-                                                {(
-                                                    p.precio_venta *
-                                                    (carrito[p.id] || 0)
-                                                ).toLocaleString()}
+                                                Subtotal: {money(p.precio_venta *
+                                                    (carrito[p.id] || 0))}
                                             </p>
                                             {['kg', 'lt'].includes(
                                                 p.unidad_medida,
                                             ) &&
                                                 modoGramosProducto[p.id] && (
                                                     <p className="text-[10px] font-bold text-emerald-600">
-                                                        ≈ $
-                                                        {Math.round(
+                                                        ≈ {money(
                                                             precioProporcional(
                                                                 p,
                                                                 carrito[p.id] *
                                                                     1000,
-                                                            ) ?? 0,
-                                                        ).toLocaleString()}
+                                                            ) ?? 0)}
                                                     </p>
                                                 )}
                                         </div>
@@ -1680,7 +1695,7 @@ export default function MarketplaceShow({
                                             Total
                                         </span>
                                         <span className="text-lg font-black text-primary">
-                                            ${totalCarrito.toLocaleString()}
+                                            {money(totalCarrito)}
                                         </span>
                                     </div>
 
@@ -1737,14 +1752,12 @@ export default function MarketplaceShow({
                                                                     p.id
                                                                 ] && (
                                                                     <p className="mb-1 text-[10px] font-bold text-emerald-600">
-                                                                        ≈ $
-                                                                        {Math.round(
+                                                                        ≈ {money(
                                                                             p.precio_venta *
                                                                                 carrito[
                                                                                     p
                                                                                         .id
-                                                                                ],
-                                                                        ).toLocaleString()}
+                                                                                ])}
                                                                         &nbsp;(
                                                                         {(
                                                                             carrito[
@@ -1766,161 +1779,33 @@ export default function MarketplaceShow({
                                                                     variant="outline"
                                                                     size="icon"
                                                                     className="h-8 w-8 rounded-xl"
-                                                                    onClick={() =>
-                                                                        setCarrito(
-                                                                            (
-                                                                                prev,
-                                                                            ) => ({
-                                                                                ...prev,
-                                                                                [p.id]:
-                                                                                    Math.max(
-                                                                                        0,
-                                                                                        (prev[
-                                                                                            p
-                                                                                                .id
-                                                                                        ] ||
-                                                                                            0) -
-                                                                                            ([
-                                                                                                'kg',
-                                                                                                'lt',
-                                                                                            ].includes(
-                                                                                                p.unidad_medida,
-                                                                                            ) &&
-                                                                                            modoGramosProducto[
-                                                                                                p
-                                                                                                    .id
-                                                                                            ]
-                                                                                                ? 0.1
-                                                                                                : 1),
-                                                                                    ),
-                                                                            }),
-                                                                        )
-                                                                    }
+                                                                    onClick={() => setCartQuantity(p, 0, -1)}
                                                                 >
                                                                     <Minus className="h-3 w-3" />
                                                                 </Button>
                                                                 <Input
                                                                     type="number"
                                                                     min="0"
-                                                                    step={
-                                                                        [
-                                                                            'kg',
-                                                                            'lt',
-                                                                        ].includes(
-                                                                            p.unidad_medida,
-                                                                        ) &&
-                                                                        modoGramosProducto[
-                                                                            p.id
-                                                                        ]
-                                                                            ? '0.001'
-                                                                            : '1'
-                                                                    }
-                                                                    value={
-                                                                        [
-                                                                            'kg',
-                                                                            'lt',
-                                                                        ].includes(
-                                                                            p.unidad_medida,
-                                                                        ) &&
-                                                                        modoGramosProducto[
-                                                                            p.id
-                                                                        ]
-                                                                            ? carrito[
-                                                                                  p
-                                                                                      .id
-                                                                              ] *
-                                                                              1000
-                                                                            : carrito[
-                                                                                  p
-                                                                                      .id
-                                                                              ]
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) => {
-                                                                        const val =
-                                                                            [
-                                                                                'kg',
-                                                                                'lt',
-                                                                            ].includes(
-                                                                                p.unidad_medida,
-                                                                            ) &&
-                                                                            modoGramosProducto[
-                                                                                p
-                                                                                    .id
-                                                                            ]
-                                                                                ? (parseFloat(
-                                                                                      e
-                                                                                          .target
-                                                                                          .value,
-                                                                                  ) ||
-                                                                                      0) /
-                                                                                  1000
-                                                                                : parseInt(
-                                                                                      e
-                                                                                          .target
-                                                                                          .value,
-                                                                                  ) ||
-                                                                                  0;
-                                                                        setCarrito(
-                                                                            (
-                                                                                prev,
-                                                                            ) => ({
-                                                                                ...prev,
-                                                                                [p.id]:
-                                                                                    Math.max(
-                                                                                        0,
-                                                                                        val,
-                                                                                    ),
-                                                                            }),
-                                                                        );
-                                                                    }}
+                                                                    step="1"
+                                                                    value={cartQuantity(p, carrito[p.id] || 0)}
+                                                                    onChange={(event) => setCartQuantity(p, Number(event.target.value))}
                                                                     className="h-8 w-16 [appearance:textfield] border-0 bg-transparent text-center font-black [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                                                 />
                                                                 <Button
                                                                     variant="outline"
                                                                     size="icon"
                                                                     className="h-8 w-8 rounded-xl"
-                                                                    onClick={() =>
-                                                                        setCarrito(
-                                                                            (
-                                                                                prev,
-                                                                            ) => ({
-                                                                                ...prev,
-                                                                                [p.id]:
-                                                                                    (prev[
-                                                                                        p
-                                                                                            .id
-                                                                                    ] ||
-                                                                                        0) +
-                                                                                    ([
-                                                                                        'kg',
-                                                                                        'lt',
-                                                                                    ].includes(
-                                                                                        p.unidad_medida,
-                                                                                    ) &&
-                                                                                    modoGramosProducto[
-                                                                                        p
-                                                                                            .id
-                                                                                    ]
-                                                                                        ? 0.1
-                                                                                        : 1),
-                                                                            }),
-                                                                        )
-                                                                    }
+                                                                    onClick={() => setCartQuantity(p, 0, 1)}
                                                                 >
                                                                     <Plus className="h-3 w-3" />
                                                                 </Button>
                                                             </div>
                                                             <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 pt-2">
                                                                 <span className="text-xs font-black text-slate-700">
-                                                                    Subtotal: $
-                                                                    {(
-                                                                        p.precio_venta *
+                                                                    Subtotal: {money(p.precio_venta *
                                                                         (carrito[
                                                                             p.id
-                                                                        ] || 0)
-                                                                    ).toLocaleString()}
+                                                                        ] || 0))}
                                                                 </span>
                                                                 <Button
                                                                     type="button"
@@ -1947,8 +1832,7 @@ export default function MarketplaceShow({
                                                         Total a pagar
                                                     </span>
                                                     <span className="text-3xl font-black">
-                                                        $
-                                                        {totalCarrito.toLocaleString()}
+                                                        {money(totalCarrito)}
                                                     </span>
                                                 </div>
                                                 <Dialog
@@ -2445,7 +2329,7 @@ export default function MarketplaceShow({
                                                             </div>
 
                                                             <p className="text-sm font-semibold">
-                                                                Envío: ${marketplaceShipping(productosEnCarrito, datosCheckout.comuna).toLocaleString('es-CL')}
+                                                                Envío: {money(marketplaceShipping(productosEnCarrito, datosCheckout.comuna))}
                                                             </p>
                                                             <Button
                                                                 onClick={
@@ -2504,7 +2388,7 @@ export default function MarketplaceShow({
                             </div>
                             <span className="text-sm">Ver Pedido</span>
                         </div>
-                        <span className="text-base font-black">${totalCarrito.toLocaleString()}</span>
+                        <span className="text-base font-black">{money(totalCarrito)}</span>
                     </Button>
                 </div>
             )}
@@ -2568,7 +2452,7 @@ export default function MarketplaceShow({
 
                                 <div className="flex items-end gap-2">
                                     <span className="text-3xl font-black text-primary">
-                                        ${precioDetalle.toLocaleString()}
+                                        {money(precioDetalle)}
                                     </span>
                                     <span className="pb-1 text-sm font-semibold text-slate-500">
                                         / {unidadDetalle}
@@ -2711,7 +2595,7 @@ export default function MarketplaceShow({
                                                             setCantidadDetalle(
                                                                 Math.max(
                                                                     1,
-                                                                    parseFloat(
+                                                                    parseInt(
                                                                         e.target
                                                                             .value,
                                                                     ) || 1,

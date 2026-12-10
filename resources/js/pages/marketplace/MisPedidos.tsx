@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/card';
 import { useCountry } from '@/hooks/use-country';
 import AppLayout from '@/layouts/app-layout';
+import { formatCurrency } from '@/lib/utils';
 import { show as showStore } from '@/routes/marketplace';
 import { ver as showOrder } from '@/routes/pedidos';
 import { show as showReceivedOrder } from '@/routes/pedidos-recibidos';
@@ -82,6 +83,7 @@ function renderPedidos(
     pedidos: Pedido[],
     showCliente: boolean = false,
     locale: string = 'es-CL',
+    currencyCode?: string,
 ) {
     if (pedidos.length === 0) {
         return (
@@ -167,7 +169,7 @@ function renderPedidos(
                             </div>
                             <div className="sm:text-right">
                                 <p className="text-xl font-bold text-primary sm:text-2xl">
-                                    ${Number(pedido.total).toFixed(2)}
+                                    {formatCurrency(pedido.total, currencyCode)}
                                 </p>
                                 <p className="text-sm text-slate-500">
                                     {pedido.items?.length || 0} producto(s)
@@ -295,7 +297,12 @@ export default function MisPedidos({ compras, ventas }: Props) {
                                 </div>
                             </CardHeader>
                             <CardContent className="pt-4">
-                                {renderPedidos(compras, false, currency.locale)}
+                                {renderPedidos(
+                                    compras,
+                                    false,
+                                    currency.locale,
+                                    currency.code,
+                                )}
                             </CardContent>
                         </Card>
                     </div>
@@ -320,7 +327,12 @@ export default function MisPedidos({ compras, ventas }: Props) {
                                 </div>
                             </CardHeader>
                             <CardContent className="pt-4">
-                                {renderPedidos(ventas, true, currency.locale)}
+                                {renderPedidos(
+                                    ventas,
+                                    true,
+                                    currency.locale,
+                                    currency.code,
+                                )}
                             </CardContent>
                         </Card>
                     </div>

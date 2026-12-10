@@ -6,7 +6,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, formatQuantity } from '@/lib/utils';
 
 interface OrderItem {
     id: number;
@@ -36,7 +36,7 @@ export default function OrderItems({ items }: { items: OrderItem[] }) {
                                 <dt className="text-muted-foreground">
                                     Cantidad
                                 </dt>
-                                <dd>{item.cantidad}</dd>
+                                <dd>{formatQuantity(item.cantidad)}</dd>
                             </div>
                             <div className="text-right">
                                 <dt className="text-muted-foreground">
@@ -72,7 +72,7 @@ export default function OrderItems({ items }: { items: OrderItem[] }) {
                                     {formatCurrency(item.precio_unitario)}
                                 </TableCell>
                                 <TableCell className="text-center">
-                                    {item.cantidad}
+                                    {formatQuantity(item.cantidad)}
                                 </TableCell>
                                 <TableCell className="text-right font-medium">
                                     {formatCurrency(item.subtotal)}

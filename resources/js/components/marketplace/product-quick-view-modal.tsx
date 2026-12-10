@@ -1,3 +1,4 @@
+import { formatCurrency } from '@/lib/utils';
 import { Minus, Package, Plus, ShoppingCart } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -69,10 +70,7 @@ export function ProductQuickViewModal({
                             <div className="flex flex-col gap-4">
                                 <div>
                                     <p className="text-2xl font-bold text-primary">
-                                        $
-                                        {Number(
-                                            product.precio_venta,
-                                        ).toLocaleString()}
+                                        {formatCurrency(product.precio_venta)}
                                     </p>
                                     <p className="text-sm text-slate-500">
                                         /{' '}
@@ -81,7 +79,7 @@ export function ProductQuickViewModal({
                                             : product.unidad_medida}
                                     </p>
                                 </div>
-                                <p className="whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">
+                                <p className="text-sm whitespace-pre-line text-slate-600 dark:text-slate-300">
                                     {product.descripcion ||
                                         'Sin descripción disponible.'}
                                 </p>
@@ -120,7 +118,7 @@ export function ProductQuickViewModal({
                                                         : 1,
                                                 );
                                             }}
-                                            className="w-20 border-0 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                            className="w-20 [appearance:textfield] border-0 text-center [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                         />
                                         <Button
                                             type="button"

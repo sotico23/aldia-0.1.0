@@ -1,3 +1,5 @@
+import { useCountry } from '@/hooks/use-country';
+import { formatCurrency, formatQuantity } from '@/lib/utils';
 import { Head, Link } from '@inertiajs/react';
 import {
     CheckCircle2,
@@ -72,6 +74,7 @@ export default function Confirmacion({
     vendedor,
     paymentDetails,
 }: Props) {
+    const { currency } = useCountry();
     const currentStepIndex = estadoSteps.findIndex(
         (s) => s.key === pedido.estado,
     );
@@ -86,7 +89,7 @@ export default function Confirmacion({
         >
             <Head title={`Pedido ${pedido.numero_pedido} | Confirmación`} />
 
-            <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 w-full min-w-0">
+            <div className="mx-auto w-full max-w-3xl min-w-0 px-4 py-8 sm:px-6">
                 <div className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200 sm:p-8 dark:bg-slate-900 dark:ring-slate-800">
                     <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
                         <CheckCircle2 className="h-10 w-10 text-green-600" />
@@ -155,14 +158,18 @@ export default function Confirmacion({
                                         {item.nombre_producto}
                                     </p>
                                     <p className="text-sm text-slate-500">
-                                        {item.cantidad} x $
-                                        {Number(item.precio_unitario).toFixed(
-                                            2,
+                                        {formatQuantity(item.cantidad)} x{' '}
+                                        {formatCurrency(
+                                            item.precio_unitario,
+                                            currency.code,
                                         )}
                                     </p>
                                 </div>
                                 <span className="font-semibold text-slate-900 dark:text-white">
-                                    ${Number(item.subtotal).toFixed(2)}
+                                    {formatCurrency(
+                                        item.subtotal,
+                                        currency.code,
+                                    )}
                                 </span>
                             </div>
                         ))}
@@ -172,18 +179,22 @@ export default function Confirmacion({
                             <span className="text-slate-600 dark:text-slate-400">
                                 Subtotal
                             </span>
-                            <span>${Number(pedido.subtotal).toFixed(2)}</span>
+                            <span>
+                                {formatCurrency(pedido.subtotal, currency.code)}
+                            </span>
                         </div>
                         <div className="flex justify-between text-sm">
                             <span className="text-slate-600 dark:text-slate-400">
                                 Impuesto
                             </span>
-                            <span>${Number(pedido.impuesto).toFixed(2)}</span>
+                            <span>
+                                {formatCurrency(pedido.impuesto, currency.code)}
+                            </span>
                         </div>
                         <div className="mt-2 flex justify-between text-lg font-bold">
                             <span>Total</span>
                             <span className="text-primary">
-                                ${Number(pedido.total).toFixed(2)}
+                                {formatCurrency(pedido.total, currency.code)}
                             </span>
                         </div>
                     </div>

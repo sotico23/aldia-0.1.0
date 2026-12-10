@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { format } from 'date-fns';
 import 'date-fns/locale';
 import {
@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import echo from '@/echo';
 import { useChatViewport } from '@/hooks/use-chat-viewport';
 import AppLayout from '@/layouts/app-layout';
+import { mensajes as orderMessages } from '@/routes/conversaciones-pedidos';
 
 interface Message {
     id: number;
@@ -100,44 +101,39 @@ export default function ChatPedido({
         const channelName = `conversacion.${conversacion.id}`;
         const channel = echo.private(channelName);
 
-        const addMensaje = (e: any) => {
-            setMensajes((prev) => {
-                if (prev.some((m) => m.id === e.id)) return prev;
-                const withoutTemp = prev.filter((m) => !(m as Message)._temp);
-                return [...withoutTemp, e];
-            });
+        const messageChannelName = `chat.conversation.${conversacion.id}`;
+        const messageChannel = echo.private(messageChannelName);
+        let request = 0;
+        let disposed = false;
+
+        const refresh = async () => {
+            const current = ++request;
+            try {
+                const response = await fetch(
+                    orderMessages.url(conversacion.id),
+                    {
+                        headers: { Accept: 'application/json' },
+                        cache: 'no-store',
+                    },
+                );
+                if (!response.ok) return;
+                const { mensajes: history } = await response.json();
+                if (disposed || current !== request || !Array.isArray(history))
+                    return;
+
+                setMensajes((previous) => [
+                    ...history,
+                    ...previous.filter((message) => message._temp),
+                ]);
+            } catch (error) {
+                if (!disposed) console.error(error);
+            }
         };
 
-        channel.listen('.MensajeEnviado', addMensaje);
-
-        channel.listen('.CommunicationMessageSent', (e: any) => {
-            if (e.senderId === auth.user.id) return;
-            addMensaje({
-                id: e.message.id,
-                sender_id: e.message.sender_id,
-                contenido: e.message.content,
-                created_at: e.message.created_at,
-                sender: e.message.sender,
-                file_url:
-                    e.message.file_url ??
-                    (e.message.file_path
-                        ? `/storage/${e.message.file_path}`
-                        : undefined),
-                file_name: e.message.file_name,
-                is_image:
-                    e.message.is_image ??
-                    (e.message.file_type?.startsWith?.('image/') || false),
-                leido: false,
-            });
-        });
-
-        channel.listen('.MensajesLeidos', (e: any) => {
-            if (e.leido_por === auth.user.id) return;
-            setMensajes((prev) =>
-                prev.map((m) =>
-                    m.sender_id === auth.user.id ? { ...m, leido: true } : m,
-                ),
-            );
+        channel.listen('.CommunicationMessageSent', refresh);
+        messageChannel.listen('MensajeEnviado', refresh);
+        channel.listen('MensajesLeidos', (event: { leido_por: number }) => {
+            if (event.leido_por !== auth.user.id) void refresh();
         });
 
         channel.listenForWhisper('typing', (e: any) => {
@@ -152,20 +148,26 @@ export default function ChatPedido({
             }, 3000);
         });
 
-        const timer = setTimeout(() => setConnected(true), 0);
-
-        // Fallback polling para consistencia (cada 30s)
-        const pollingInterval = setInterval(() => {
-            router.reload({
-                only: ['mensajes'],
-                preserveUrl: true,
-            });
-        }, 30000);
+        channel.subscribed(() => {
+            setConnected(true);
+            void refresh();
+        });
+        messageChannel.subscribed(refresh);
+        const recover = () => {
+            if (document.visibilityState === 'visible') void refresh();
+        };
+        const interval = window.setInterval(recover, 5000);
+        window.addEventListener('online', recover);
+        document.addEventListener('visibilitychange', recover);
+        void refresh();
 
         return () => {
-            clearTimeout(timer);
-            clearInterval(pollingInterval);
+            disposed = true;
+            window.clearInterval(interval);
+            window.removeEventListener('online', recover);
+            document.removeEventListener('visibilitychange', recover);
             echo.leave(channelName);
+            echo.leave(messageChannelName);
             if (typingTimeoutRef.current)
                 clearTimeout(typingTimeoutRef.current);
         };

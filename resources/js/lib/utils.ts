@@ -13,6 +13,16 @@ export function toUrl(url: NonNullable<InertiaLinkProps['href']>): string {
     return typeof url === 'string' ? url : url.url;
 }
 
+export function formatQuantity(value: number | string): string {
+    return new Intl.NumberFormat('es-CL', {
+        maximumFractionDigits: 3,
+    }).format(Number(value));
+}
+
+export function normalizeQuantity(value: number, measured: boolean): number {
+    return measured ? Math.round(value * 1000) / 1000 : Math.trunc(value);
+}
+
 export function formatCurrencyCLP(
     amount: number | string | null | undefined,
 ): string {
@@ -34,7 +44,7 @@ export function formatCurrency(
         currency: info.code,
         minimumFractionDigits: info.decimals,
         maximumFractionDigits: info.decimals,
-    }).format(value);
+    }).format(info.code === 'CLP' ? Math.trunc(value) : value);
 }
 
 const LOCALE_MAP: Record<string, string> = {

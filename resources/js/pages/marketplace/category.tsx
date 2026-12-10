@@ -1,3 +1,5 @@
+import { useCountry } from '@/hooks/use-country';
+import { formatCurrency, normalizeQuantity } from '@/lib/utils';
 import { marketplaceShipping } from '@/lib/marketplace-shipping';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
@@ -115,6 +117,9 @@ export default function MarketplaceCategory({
     paymentConfig,
     paymentDetails,
 }: Props) {
+    const { currency } = useCountry();
+    const money = (amount: number | string) =>
+        formatCurrency(amount, currency.code);
     const { auth, web_settings } = usePage<{
         auth: { user?: User };
         web_settings: any;
@@ -190,10 +195,16 @@ export default function MarketplaceCategory({
     const [procesando, setProcesando] = useState(false);
 
     const agregarAlCarrito = (productoId: number, abrirCarrito = false) => {
-        const cantidadAEnviar = cantidadesAgregar[productoId] || 1;
+        const cantidadAEnviar = normalizeQuantity(
+            cantidadesAgregar[productoId] || 1,
+            Boolean(modoGramosProducto[productoId]),
+        );
         setCarrito((prev) => ({
             ...prev,
-            [productoId]: (prev[productoId] || 0) + cantidadAEnviar,
+            [productoId]: normalizeQuantity(
+                (prev[productoId] || 0) + cantidadAEnviar,
+                Boolean(modoGramosProducto[productoId]),
+            ),
         }));
         const resetVal = modoGramosProducto[productoId] ? 0.1 : 1;
         setCantidadesAgregar((prev) => ({ ...prev, [productoId]: resetVal }));
@@ -205,7 +216,10 @@ export default function MarketplaceCategory({
     };
 
     const comprarAhora = (productoId: number) => {
-        const cantidadAEnviar = cantidadesAgregar[productoId] || 1;
+        const cantidadAEnviar = normalizeQuantity(
+            cantidadesAgregar[productoId] || 1,
+            Boolean(modoGramosProducto[productoId]),
+        );
         setCarrito({ [productoId]: cantidadAEnviar });
         setCheckoutAbierto(true);
     };
@@ -265,7 +279,7 @@ export default function MarketplaceCategory({
                 nuevaCantidad =
                     Math.round((actual + delta * 0.001) * 1000) / 1000;
             } else {
-                nuevaCantidad = actual + delta;
+                nuevaCantidad = normalizeQuantity(actual, false) + delta;
             }
             if (nuevaCantidad <= 0) {
                 const nuevoCarrito = { ...prev };
@@ -283,7 +297,10 @@ export default function MarketplaceCategory({
         }
         setCarrito((prev) => ({
             ...prev,
-            [productoId]: cantidad,
+            [productoId]: normalizeQuantity(
+                cantidad,
+                Boolean(modoGramosProducto[productoId]),
+            ),
         }));
     };
 
@@ -292,13 +309,13 @@ export default function MarketplaceCategory({
             const current = prev[productoId] || 1;
             const esGramos = modoGramosProducto[productoId];
             if (esGramos) {
-                const nuevosGramos = Math.max(0.001, current + delta);
+                const nuevosGramos = Math.max(0.001, current + delta / 1000);
                 return {
                     ...prev,
                     [productoId]: Math.round(nuevosGramos * 1000) / 1000,
                 };
             }
-            const next = Math.max(1, current + delta);
+            const next = Math.max(1, normalizeQuantity(current, false) + delta);
             return { ...prev, [productoId]: next };
         });
     };
@@ -308,7 +325,10 @@ export default function MarketplaceCategory({
         if (cantidad < minVal) return;
         setCantidadesAgregar((prev) => ({
             ...prev,
-            [productoId]: cantidad,
+            [productoId]: normalizeQuantity(
+                cantidad,
+                Boolean(modoGramosProducto[productoId]),
+            ),
         }));
     };
 
@@ -327,7 +347,10 @@ export default function MarketplaceCategory({
     );
 
     const totalItems = Object.values(carrito).reduce((a, b) => a + b, 0);
-    const shipping = marketplaceShipping(productosEnCarrito, datosCheckout.comuna);
+    const shipping = marketplaceShipping(
+        productosEnCarrito,
+        datosCheckout.comuna,
+    );
     const tax = totalCarrito * ivaRate;
 
     return (
@@ -353,7 +376,7 @@ export default function MarketplaceCategory({
                 <meta name="keywords" content={web_settings?.app_keywords} />
             </Head>
 
-            <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 w-full min-w-0">
+            <div className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6 lg:px-8">
                 <div className="mb-8 flex items-center gap-4">
                     <Link
                         href={`/tienda/${store.slug}`}
@@ -407,10 +430,9 @@ export default function MarketplaceCategory({
                                                 <div className="mt-auto pt-4">
                                                     <div className="flex items-baseline gap-1">
                                                         <span className="text-2xl font-bold text-primary">
-                                                            $
-                                                            {Number(
+                                                            {money(
                                                                 producto.precio_venta,
-                                                            ).toFixed(0)}
+                                                            )}
                                                         </span>
                                                         <span className="text-sm text-slate-500">
                                                             /{' '}
@@ -446,22 +468,8 @@ export default function MarketplaceCategory({
                                                                     <div className="flex items-center gap-1">
                                                                         <input
                                                                             type="number"
-                                                                            min={
-                                                                                modoGramosProducto[
-                                                                                    producto
-                                                                                        .id
-                                                                                ]
-                                                                                    ? '0.001'
-                                                                                    : '1'
-                                                                            }
-                                                                            step={
-                                                                                modoGramosProducto[
-                                                                                    producto
-                                                                                        .id
-                                                                                ]
-                                                                                    ? '1'
-                                                                                    : '0.001'
-                                                                            }
+                                                                            min="1"
+                                                                            step="1"
                                                                             value={
                                                                                 modoGramosProducto[
                                                                                     producto
@@ -568,8 +576,8 @@ export default function MarketplaceCategory({
                                                                     producto.id
                                                                 ] && (
                                                                     <p className="text-right text-[10px] font-bold text-emerald-600">
-                                                                        = $
-                                                                        {Math.round(
+                                                                        ={' '}
+                                                                        {money(
                                                                             precioProporcional(
                                                                                 producto,
                                                                                 cantidadesAgregar[
@@ -579,7 +587,7 @@ export default function MarketplaceCategory({
                                                                                     0,
                                                                             ) ??
                                                                                 0,
-                                                                        ).toLocaleString()}
+                                                                        )}
                                                                     </p>
                                                                 )}
                                                                 <Button
@@ -746,11 +754,8 @@ export default function MarketplaceCategory({
                                                                 </h4>
                                                                 <div className="mt-1 flex items-center justify-between">
                                                                     <span className="text-sm font-semibold text-primary">
-                                                                        $
-                                                                        {Number(
+                                                                        {money(
                                                                             producto.precio_venta,
-                                                                        ).toFixed(
-                                                                            0,
                                                                         )}
                                                                     </span>
                                                                     <div className="flex items-center gap-2">
@@ -769,14 +774,7 @@ export default function MarketplaceCategory({
                                                                             <input
                                                                                 type="number"
                                                                                 min="0"
-                                                                                step={
-                                                                                    modoGramosProducto[
-                                                                                        producto
-                                                                                            .id
-                                                                                    ]
-                                                                                        ? '1'
-                                                                                        : '0.001'
-                                                                                }
+                                                                                step="1"
                                                                                 value={
                                                                                     modoGramosProducto[
                                                                                         producto
@@ -895,15 +893,14 @@ export default function MarketplaceCategory({
                                                                 ] && (
                                                                     <p className="mt-1 text-xs font-bold text-emerald-600">
                                                                         Subtotal:
-                                                                        $
-                                                                        {Math.round(
+                                                                        {money(
                                                                             producto.precio_venta *
                                                                                 (carrito[
                                                                                     producto
                                                                                         .id
                                                                                 ] ||
                                                                                     0),
-                                                                        ).toLocaleString()}
+                                                                        )}
                                                                     </p>
                                                                 )}
                                                             </div>
@@ -920,7 +917,7 @@ export default function MarketplaceCategory({
                                                     Total
                                                 </span>
                                                 <span className="text-xl font-bold text-primary">
-                                                    ${totalCarrito.toFixed(0)}
+                                                    {money(totalCarrito)}
                                                 </span>
                                             </div>
                                             <Button
@@ -968,10 +965,9 @@ export default function MarketplaceCategory({
                                                     {producto.nombre}
                                                 </h4>
                                                 <p className="text-sm font-bold text-primary">
-                                                    $
-                                                    {Number(
+                                                    {money(
                                                         producto.precio_venta,
-                                                    ).toFixed(0)}
+                                                    )}
                                                 </p>
                                             </div>
                                         </Link>
@@ -1181,34 +1177,43 @@ export default function MarketplaceCategory({
                         </div>
                         <label className="block text-sm">
                             Comuna de entrega
-                            <Input value={datosCheckout.comuna} maxLength={100} onChange={(e) =>
-                                setDatosCheckout({ ...datosCheckout, comuna: e.target.value })
-                            } />
+                            <Input
+                                value={datosCheckout.comuna}
+                                maxLength={100}
+                                onChange={(e) =>
+                                    setDatosCheckout({
+                                        ...datosCheckout,
+                                        comuna: e.target.value,
+                                    })
+                                }
+                            />
                         </label>
                         <div className="mt-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
                             <div className="flex justify-between text-sm">
                                 <span>Subtotal:</span>
-                                <span>${totalCarrito.toFixed(0)}</span>
+                                <span>{money(totalCarrito)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
                                 <span>Envío:</span>
-                                <span>${shipping.toLocaleString('es-CL')}</span>
+                                <span>{money(shipping)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
                                 <span>IVA:</span>
-                                <span>${tax.toFixed(0)}</span>
+                                <span>{money(tax)}</span>
                             </div>
                             <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-bold dark:border-slate-700">
                                 <span>Total:</span>
                                 <span className="text-primary">
-                                    ${(totalCarrito + shipping + tax).toFixed(0)}
+                                    {money(totalCarrito + shipping + tax)}
                                 </span>
                             </div>
                         </div>
                         <Button
                             onClick={enviarCheckout}
                             disabled={
-                                procesando || !datosCheckout.nombre_cliente || !datosCheckout.comuna.trim()
+                                procesando ||
+                                !datosCheckout.nombre_cliente ||
+                                !datosCheckout.comuna.trim()
                             }
                             className={cn(
                                 'w-full transition-all',
@@ -1222,7 +1227,12 @@ export default function MarketplaceCategory({
                         >
                             {procesando
                                 ? 'Procesando...'
-                                : ['efectivo', 'transferencia', 'binance_pay', 'cripto'].includes(datosCheckout.metodo_pago)
+                                : [
+                                        'efectivo',
+                                        'transferencia',
+                                        'binance_pay',
+                                        'cripto',
+                                    ].includes(datosCheckout.metodo_pago)
                                   ? 'Confirmar Pedido'
                                   : `Pagar con ${datosCheckout.metodo_pago.charAt(0).toUpperCase() + datosCheckout.metodo_pago.slice(1)}`}
                         </Button>

@@ -1,4 +1,5 @@
 import { CURRENCIES, DEFAULT_CURRENCY, type CurrencyInfo } from './currencies';
+import { formatCurrency } from './utils';
 
 export function getCurrencyInfoForCountry(countryCode: string): CurrencyInfo {
     const countryMap: Record<string, string> = {
@@ -13,18 +14,10 @@ export function formatCurrencyForCountry(
     amount: number | string | null | undefined,
     countryCode?: string,
 ): string {
-    const code = countryCode || 'CL';
-    const info = getCurrencyInfoForCountry(code);
-    const value = typeof amount === 'string' ? parseFloat(amount) : amount;
-    if (value === null || value === undefined || isNaN(value))
-        return `${info.symbol} 0`;
-
-    return new Intl.NumberFormat(info.locale, {
-        style: 'currency',
-        currency: info.code,
-        minimumFractionDigits: info.decimals,
-        maximumFractionDigits: info.decimals,
-    }).format(value);
+    return formatCurrency(
+        amount,
+        getCurrencyInfoForCountry(countryCode || 'CL').code,
+    );
 }
 
 export function formatDateForCountry(
