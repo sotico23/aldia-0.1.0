@@ -2,12 +2,15 @@
 
 use App\Models\Almacen;
 use App\Models\Categoria;
+use App\Models\Entrega;
 use App\Models\Inventario;
 use App\Models\Pedido;
 use App\Models\PedidoItem;
 use App\Models\Producto;
 use App\Models\PublicProfile;
+use App\Models\Repartidor;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
@@ -47,6 +50,43 @@ beforeEach(function () {
         'cantidad_minima' => 5,
         'owner_id' => $this->owner->getOwnerId(),
     ]);
+});
+
+test('el vendedor publica el pedido original en el pool desde su detalle', function () {
+    $this->owner->givePermissionTo(Permission::findOrCreate('flota.entregas.create'));
+    $pedido = Pedido::factory()->create([
+        'owner_id' => $this->owner->getOwnerId(), 'user_id' => $this->owner->id, 'estado' => 'confirmado',
+    ]);
+    $this->actingAs($this->owner)->get(route('pedidos-recibidos.show', $pedido))
+        ->assertInertia(fn (Assert $page) => $page->component('Backend/PedidosRecibidos/Show')
+            ->where('puedeGenerarVenta', true)->where('reparto.permitido', true)->where('reparto.registrado', false));
+
+    $payload = ['estado_asignacion' => 'libre', 'ganancia_repartidor' => 1500, 'direccion' => 'Avenida Central 123',
+        'fecha_entrega' => now()->toDateString(), 'estado' => 'pendiente'];
+    $route = route('pedidos-recibidos.reparto', $pedido);
+    $this->post($route, [...$payload, 'ganancia_repartidor' => null])->assertSessionHasErrors('ganancia_repartidor');
+    $this->post($route, $payload)->assertRedirect(route('pedidos-recibidos.show', $pedido));
+    $this->post($route, $payload)->assertSessionHasErrors('reparto');
+    expect(Entrega::where('pedido_id', $pedido->id)->sole()->estado_asignacion)->toBe('libre')
+        ->and($pedido->fresh()->estado)->toBe('preparando')
+        ->and((float) $pedido->fresh()->ganancia_repartidor)->toBe(1500.0);
+});
+
+test('el reparto directo solo admite repartidores disponibles del mismo negocio', function () {
+    $this->owner->givePermissionTo(Permission::findOrCreate('flota.entregas.create'));
+    $pedido = Pedido::factory()->create([
+        'owner_id' => $this->owner->getOwnerId(), 'user_id' => $this->owner->id, 'estado' => 'confirmado',
+    ]);
+    $propio = Repartidor::factory()->create([
+        'owner_id' => $this->owner->getOwnerId(), 'driver_type' => Repartidor::TYPE_FREELANCER, 'estado' => 'disponible',
+    ]);
+    $ajeno = Repartidor::factory()->create(['owner_id' => User::factory()->create()->getOwnerId()]);
+    $payload = ['estado_asignacion' => 'asignado', 'repartidor_id' => $ajeno->id, 'direccion' => 'Avenida Central 123',
+        'fecha_entrega' => now()->toDateString(), 'estado' => 'pendiente'];
+    $route = route('pedidos-recibidos.reparto', $pedido);
+    $this->actingAs($this->owner)->post($route, $payload)->assertSessionHasErrors('repartidor_id');
+    $this->post($route, [...$payload, 'repartidor_id' => $propio->id])->assertRedirect();
+    expect($pedido->fresh()->repartidor_id)->toBe($propio->user_id);
 });
 
 test('puede convertir un pedido de marketplace confirmado en venta', function () {

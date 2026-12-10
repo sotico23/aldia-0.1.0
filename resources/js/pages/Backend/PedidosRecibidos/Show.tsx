@@ -61,6 +61,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
+import { RepartoDialog, type RepartoConfig } from '@/components/pedido-reparto-dialog';
 
 interface PedidoItem {
     id: number;
@@ -104,10 +105,11 @@ interface Pedido {
     user_id: number; // Vendedor
     repartidor_id?: number | null;
     hora_aceptado?: string | null;
+    ganancia_repartidor?: string | null;
     conversacion?: { id: number; mensajes: Mensaje[] };
 }
 
-export default function Show({ pedido, auth, ventaRegistrada }: { pedido: Pedido; auth: any; ventaRegistrada?: boolean }) {
+export default function Show({ pedido, auth, ventaRegistrada, puedeGenerarVenta, reparto }: { pedido: Pedido; auth: any; ventaRegistrada?: boolean; puedeGenerarVenta: boolean; reparto: RepartoConfig }) {
     const { currency } = useCountry();
 
     const [mensajes, setMensajes] = useState<Mensaje[]>(
@@ -155,8 +157,6 @@ export default function Show({ pedido, auth, ventaRegistrada }: { pedido: Pedido
     const canUpdateEstado =
         hasPermission('comercial.oportunidades.edit') ||
         pedido.user_id === user?.id;
-    const canGenerarVenta =
-        hasPermission('ventas.ventas.create') && pedido.user_id === user?.id;
 
     const getEstadoColor = (estado: string) => {
         switch (estado) {
@@ -572,7 +572,7 @@ export default function Show({ pedido, auth, ventaRegistrada }: { pedido: Pedido
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="grid min-w-0 grid-cols-1 items-center gap-2 @min-[40rem]:flex @min-[40rem]:flex-wrap">
                         {canUpdateEstado && (
                             <form
                                 onSubmit={handleActualizarEstado}
@@ -665,15 +665,20 @@ export default function Show({ pedido, auth, ventaRegistrada }: { pedido: Pedido
 
                         {ventaRegistrada ? (
                             <Badge variant="secondary">Venta registrada</Badge>
-                        ) : canGenerarVenta && (
+                        ) : puedeGenerarVenta && (
                             <Button
                                 onClick={handleGenerarVenta}
                                 disabled={pedido.estado === 'cancelado' || convirtiendo}
-                                className="w-full bg-green-600 text-white hover:bg-green-700 @min-[40rem]:w-auto"
+                                className="h-auto min-h-9 w-full whitespace-normal bg-green-600 text-white hover:bg-green-700 @min-[40rem]:w-auto"
                             >
                                 <CheckCircle className="mr-2 h-4 w-4" />{' '}
                                 Convertir a Venta
                             </Button>
+                        )}
+                        {reparto?.registrado ? (
+                            <Badge variant="secondary">Enviado a reparto</Badge>
+                        ) : reparto?.permitido && ['pendiente', 'confirmado', 'preparando'].includes(pedido.estado) && (
+                            <RepartoDialog pedido={pedido} config={reparto} />
                         )}
                         {errorVenta && <p role="alert" className="w-full text-sm text-destructive">{errorVenta}</p>}
                     </div>

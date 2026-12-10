@@ -8,6 +8,7 @@ use App\Helpers\NotificationHelper;
 use App\Helpers\SearchHelper;
 use App\Http\Controllers\Controller;
 use App\Jobs\AsignacionAutomaticaJob;
+use App\Models\Entrega;
 use App\Models\Pedido;
 use App\Models\User;
 use App\Notifications\ActualizacionEstadoPedidoNotification;
@@ -66,17 +67,43 @@ class PedidoRecibidoController extends Controller
         ]);
     }
 
-    public function show(Pedido $pedido): Response
+    public function show(Request $request, Pedido $pedido, EntregaController $entregas): Response
     {
         $this->authorize('view', $pedido);
 
         $pedido->ensureOrderConversation();
         $pedido->load('items', 'cliente', 'conversacion.mensajes.sender');
 
+        $actor = $request->user();
+        $venta = $pedido->ventaMarketplaceRegistrada();
+        $canDispatch = $actor->getOwnerId() === (int) $pedido->owner_id
+            && $actor->can('update', $pedido)
+            && $actor->can('flota.entregas.create');
+
         return Inertia::render('Backend/PedidosRecibidos/Show', [
             'pedido' => $pedido,
-            'ventaRegistrada' => $pedido->erp_synced_at !== null || $pedido->ventaMarketplaceRegistrada() !== null,
+            'ventaRegistrada' => $pedido->erp_synced_at !== null || $venta !== null,
+            'puedeGenerarVenta' => $actor->can('generarVenta', $pedido),
+            'reparto' => [
+                'permitido' => $canDispatch,
+                'registrado' => $pedido->repartidor_id !== null || $pedido->hora_aceptado !== null
+                    || Entrega::query()->where('owner_id', $pedido->owner_id)->where('pedido_id', $pedido->id)->exists()
+                    || ($venta !== null && (int) $venta->owner_id === (int) $pedido->owner_id && $venta->entrega()->exists()),
+                'fecha' => now()->toDateString(),
+                'repartidores' => $canDispatch ? $entregas->repartidoresDisponibles($pedido->owner_id) : [],
+            ],
         ]);
+    }
+
+    public function enviarReparto(Request $request, Pedido $pedido, EntregaController $entregas): RedirectResponse
+    {
+        $this->authorize('update', $pedido);
+        abort_unless($request->user()->getOwnerId() === (int) $pedido->owner_id
+            && $request->user()->can('flota.entregas.create'), 403);
+
+        $entregas->crearEntrega($request, $pedido);
+
+        return to_route('pedidos-recibidos.show', $pedido)->with('success', 'Pedido enviado a reparto.');
     }
 
     public function export(Request $request)

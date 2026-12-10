@@ -255,6 +255,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('pedidos-recibidos/{pedido}', [PedidoRecibidoController::class, 'show'])->name('pedidos-recibidos.show');
         Route::put('/pedidos-recibidos/{pedido}/estado', [PedidoRecibidoController::class, 'actualizarEstado'])->name('pedidos-recibidos.estado');
         Route::post('/pedidos-recibidos/{pedido}/venta', [PedidoRecibidoController::class, 'generarVenta'])->name('pedidos-recibidos.generar-venta');
+        Route::post('/pedidos-recibidos/{pedido}/reparto', [PedidoRecibidoController::class, 'enviarReparto'])->name('pedidos-recibidos.reparto');
 
     });
 

@@ -236,7 +236,12 @@ export default [
     {
         path: '/pedidos-recibidos/28',
         component: 'Backend/PedidosRecibidos/Show',
-        props: { pedido: marketplaceOrder },
+        orderDispatch: true,
+        props: {
+            pedido: marketplaceOrder, puedeGenerarVenta: true,
+            reparto: { permitido: true, registrado: false, fecha: today, repartidores: [] },
+            whatsapp_contact_url: 'https://wa.me/56912345678',
+        },
         ready: 'document.body.innerText.includes("Productos Solicitados")',
         marketplaceDetail: true,
     },

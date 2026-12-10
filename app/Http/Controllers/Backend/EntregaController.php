@@ -178,7 +178,7 @@ class EntregaController extends Controller implements HasMiddleware
         return redirect()->route('entregas.index');
     }
 
-    public function crearEntrega(Request $request): Entrega
+    public function crearEntrega(Request $request, ?Pedido $pedidoOrigen = null): Entrega
     {
         $validated = $request->validate([
             'venta_id' => 'nullable|integer|exists:ventas,id',
@@ -196,6 +196,25 @@ class EntregaController extends Controller implements HasMiddleware
             'descripcion' => 'nullable|string',
             'productos_json' => 'nullable|string',
         ]);
+
+        if ($pedidoOrigen !== null) {
+            $datos = $request->validate([
+                'estado_asignacion' => 'required|in:asignado,libre',
+                'direccion' => 'required|string|max:1000',
+                'fecha_entrega' => 'required|date',
+                'notas' => 'nullable|string|max:1000',
+                'repartidor_id' => 'exclude_unless:estado_asignacion,asignado|required|integer',
+                'ganancia_repartidor' => 'exclude_unless:estado_asignacion,libre|required|integer|min:1|max:99999999',
+            ], [], ['ganancia_repartidor' => 'pago al repartidor']);
+
+            if (isset($datos['repartidor_id'])
+                && ! collect($this->repartidoresDisponibles($pedidoOrigen->owner_id))->contains('id', (int) $datos['repartidor_id'])) {
+                throw ValidationException::withMessages(['repartidor_id' => 'El repartidor seleccionado ya no está disponible.']);
+            }
+
+            $validated = [...$datos, 'cliente' => $validated['cliente'] ?? $pedidoOrigen->nombre_cliente,
+                'notas' => $datos['notas'] ?? null, 'estado' => 'pendiente'];
+        }
 
         // Lógica de modalidad de asignación
         $estadoAsignacion = $validated['estado_asignacion'];
@@ -224,8 +243,24 @@ class EntregaController extends Controller implements HasMiddleware
         $ganancia = isset($validated['ganancia_repartidor']) ? (int) $validated['ganancia_repartidor'] : null;
         unset($validated['ganancia_repartidor']);
 
-        $entrega = DB::transaction(function () use ($validated, $ownerId, $ganancia): Entrega {
-            if (isset($validated['venta_id'])) {
+        $entrega = DB::transaction(function () use ($validated, $ownerId, $ganancia, $pedidoOrigen): Entrega {
+            if ($pedidoOrigen !== null) {
+                $pedido = Pedido::query()->where('owner_id', $ownerId)->lockForUpdate()->findOrFail($pedidoOrigen->id);
+                $venta = $pedido->ventaMarketplaceRegistrada();
+                $ventaId = $venta !== null && (int) $venta->owner_id === $ownerId ? $venta->id : null;
+                if (! in_array($pedido->estado, ['pendiente', 'confirmado', 'preparando'], true)
+                    || $pedido->repartidor_id !== null || $pedido->hora_aceptado !== null
+                    || Entrega::query()->where('owner_id', $ownerId)->where('pedido_id', $pedido->id)->exists()
+                    || ($ventaId !== null && Entrega::query()->where('owner_id', $ownerId)->where('venta_id', $ventaId)->exists())) {
+                    throw ValidationException::withMessages(['reparto' => 'El pedido ya está asignado, tiene una entrega o no está disponible para reparto.']);
+                }
+
+                $validated['pedido_id'] = $pedido->id;
+                $validated['venta_id'] = $ventaId;
+                $validated['telefono'] = $pedido->telefono_cliente;
+            }
+
+            if ($pedidoOrigen === null && isset($validated['venta_id'])) {
                 $venta = Venta::where('owner_id', $ownerId)
                     ->whereIn('estado', Venta::ESTADOS_PARA_ENTREGA)
                     ->lockForUpdate()
@@ -236,10 +271,24 @@ class EntregaController extends Controller implements HasMiddleware
                         'venta_id' => 'La venta seleccionada no está disponible para una nueva entrega.',
                     ]);
                 }
+
+                $pedido = $venta->pedidoOrigen();
+                if ($pedido !== null && (int) $pedido->owner_id === $ownerId) {
+                    Pedido::query()->where('owner_id', $ownerId)->lockForUpdate()->findOrFail($pedido->id);
+                    if (Entrega::query()->where('owner_id', $ownerId)->where('pedido_id', $pedido->id)->exists()) {
+                        throw ValidationException::withMessages(['venta_id' => 'El pedido de esta venta ya tiene una entrega.']);
+                    }
+                }
             }
 
             $entrega = Entrega::create($validated);
-            $this->syncItemsFromVenta($entrega, $ownerId);
+            if (isset($pedido) && $pedidoOrigen !== null) {
+                $entrega->items()->createMany($pedido->items()->whereNotNull('producto_id')->get()->map(
+                    fn ($item): array => ['producto_id' => $item->producto_id, 'cantidad_pedida' => $item->cantidad, 'owner_id' => $ownerId],
+                )->all());
+            } else {
+                $this->syncItemsFromVenta($entrega, $ownerId);
+            }
             app(EntregaPedidoService::class)->sync($entrega, $ganancia);
 
             return $entrega->refresh();

@@ -723,6 +723,17 @@ export async function runResponsiveChecks() {
                 await setWidth(width);
                 await assertNoOverflow(`${fixture.path} ${width}px`);
                 await assertControlsUnclipped(`${fixture.path} ${width}px`);
+                if (fixture.orderDispatch && width <= 400) {
+                    check(await evaluate("['Convertir a Venta','Enviar a reparto'].every(label => [...document.querySelectorAll('button')].some(button => { const rect = button.getBoundingClientRect(); return button.textContent.trim() === label && rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth + 1; }))"), 'acciones del pedido visibles en móvil');
+                    await click('button[aria-label="Ocultar contacto de WhatsApp"]');
+                    await waitFor("!!document.querySelector('button[aria-label=\"Mostrar contacto de WhatsApp\"]')", 'WhatsApp minimizado');
+                    await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Enviar a reparto').click()");
+                    await waitFor("!!document.querySelector('[role=dialog] select')", 'modal de reparto');
+                    await evaluate("(() => { const select = document.querySelector('[role=dialog] select'); select.value = 'libre'; select.dispatchEvent(new Event('change', { bubbles: true })); })()");
+                    await waitFor("document.querySelector('#reparto-pago')?.required === true", 'pago obligatorio al publicar en el pool');
+                    await escape();
+                    await click('button[aria-label="Mostrar contacto de WhatsApp"]');
+                }
                 if (fixture.countryManagement) {
                     await evaluate("window.countryParentSubmits = 0; document.querySelector('#config-form')?.addEventListener('submit', event => { event.preventDefault(); window.countryParentSubmits++; }, {once:true})");
                     await evaluate("[...document.querySelectorAll('button')].find(button => button.innerText.trim() === 'Nuevo País').click()");
