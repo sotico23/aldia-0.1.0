@@ -250,6 +250,7 @@ export default function Index({
         conductor_id: '',
         repartidor_id: '',
         estado_asignacion: 'asignado',
+        ganancia_repartidor: '',
         cliente: ventaInicial?.cliente?.nombre ?? '',
         direccion: ventaInicial ? direccionDeVenta(ventaInicial) : '',
         fecha_entrega: ventaInicial?.fecha?.split('T')[0] ?? '',
@@ -380,6 +381,11 @@ export default function Index({
                         setProductosSeleccionados({});
                         reset();
                     },
+                    onError: (errors) =>
+                        toast.error(
+                            Object.values(errors)[0] ??
+                                'No se pudo actualizar la entrega.',
+                        ),
                 });
             });
         } else {
@@ -411,6 +417,7 @@ export default function Index({
             conductor_id: e.conductor_id?.toString() || '',
             repartidor_id: (e as any).repartidor_id?.toString() || '',
             estado_asignacion: (e as any).estado_asignacion || 'asignado',
+            ganancia_repartidor: '',
             cliente: e.cliente || '',
             direccion: e.direccion || '',
             fecha_entrega: datePart,
@@ -446,6 +453,7 @@ export default function Index({
             conductor_id: '',
             repartidor_id: '',
             estado_asignacion: 'asignado',
+            ganancia_repartidor: '',
             cliente: '',
             direccion: '',
             fecha_entrega: '',
@@ -1271,16 +1279,51 @@ export default function Index({
                                             </div>
                                         )}
                                         {data.estado_asignacion === 'libre' && (
-                                            <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 pt-2 text-xs text-emerald-600">
-                                                <PackageIcon className="h-4 w-4" />
-                                                <span>
-                                                    Pedido liberado a la bolsa
-                                                    de ofertas. Cualquier
-                                                    repartidor conectado podrá
-                                                    aceptarlo desde la app
-                                                    móvil.
-                                                </span>
-                                            </div>
+                                            <>
+                                                {editando?.estado_asignacion !==
+                                                    'libre' && (
+                                                    <div className="space-y-1 rounded-lg border p-3">
+                                                        <Label htmlFor="pago-repartidor-entrega">
+                                                            Pago al repartidor
+                                                        </Label>
+                                                        <Input
+                                                            id="pago-repartidor-entrega"
+                                                            type="number"
+                                                            inputMode="numeric"
+                                                            min={1}
+                                                            max={99999999}
+                                                            step={1}
+                                                            value={
+                                                                data.ganancia_repartidor
+                                                            }
+                                                            onChange={(event) =>
+                                                                setData(
+                                                                    'ganancia_repartidor',
+                                                                    event.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            required
+                                                        />
+                                                        <p className="text-xs text-muted-foreground">
+                                                            Importe que recibirá
+                                                            quien acepte la
+                                                            oferta.
+                                                        </p>
+                                                    </div>
+                                                )}
+                                                <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 pt-2 text-xs text-emerald-600">
+                                                    <PackageIcon className="h-4 w-4" />
+                                                    <span>
+                                                        Pedido liberado a la
+                                                        bolsa de ofertas.
+                                                        Cualquier repartidor
+                                                        conectado podrá
+                                                        aceptarlo desde la app
+                                                        móvil.
+                                                    </span>
+                                                </div>
+                                            </>
                                         )}
                                     </div>
                                 </div>

@@ -207,7 +207,7 @@ class DriverOnlineController extends Controller
                 'repartidor_id' => $repartidor->id,
                 'status' => DriverOrderOffer::STATUS_PENDING,
                 'distancia_km' => round($distancia, 2),
-                'ganancia_estimada' => $repartidor->gananciaEstimada($pedido->costoEnvioEfectivo()),
+                'ganancia_estimada' => $pedido->gananciaPara($repartidor),
                 'expires_at' => now()->addSeconds($ttl),
             ]);
 
@@ -332,7 +332,7 @@ class DriverOnlineController extends Controller
                 'total'            => (float) $pedido->total,
                 'distancia_km'     => $offer->distancia_km ?? $pedido->distancia_km,
                 'ganancia_estimada' => $offer->ganancia_estimada
-                    ?? $repartidor->gananciaEstimada($pedido->costoEnvioEfectivo()),
+                    ?? $pedido->gananciaPara($repartidor),
             ],
         ]);
     }
@@ -365,7 +365,7 @@ class DriverOnlineController extends Controller
         $ganancia = (float) ($offer->ganancia_estimada ?? 0);
 
         if ($ganancia <= 0 && $repartidor && $pedido) {
-            $ganancia = $repartidor->gananciaEstimada($pedido->costoEnvioEfectivo());
+            $ganancia = $pedido->gananciaPara($repartidor);
         }
 
         return [

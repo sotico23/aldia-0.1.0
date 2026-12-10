@@ -369,6 +369,7 @@ test('delivered completa el pedido y libera la disponibilidad', function () {
         'hora_aceptado' => now(),
         'hora_recogido' => now(),
         'cliente_id' => $cliente->id,
+        'ganancia_repartidor' => 1700,
     ]);
     $this->repartidor->update(['estado' => 'ocupado']);
 
@@ -380,10 +381,12 @@ test('delivered completa el pedido y libera la disponibilidad', function () {
         'foto_entrega' => UploadedFile::fake()->image('entrega.jpg'),
     ], ['Accept' => 'application/json'])
         ->assertStatus(200)
-        ->assertJsonPath('pedido.estado', 'entregado');
+        ->assertJsonPath('pedido.estado', 'entregado')
+        ->assertJsonPath('pedido.ganancia_estimada', 1700);
 
     $pedido->refresh();
     expect($pedido->estado)->toBe('entregado');
+    expect((float) $pedido->ganancia_repartidor)->toBe(1700.0);
     expect($pedido->fecha_entrega)->not->toBeNull();
     expect($pedido->hora_entregado)->not->toBeNull();
     Storage::disk('local')->assertExists($pedido->delivery_photo_path);

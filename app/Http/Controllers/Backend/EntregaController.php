@@ -187,6 +187,7 @@ class EntregaController extends Controller implements HasMiddleware
             'conductor_id' => 'nullable|integer|exists:conductores,id',
             'repartidor_id' => 'nullable|integer|exists:repartidores,id',
             'estado_asignacion' => ['required', 'string', 'in:asignado,interno,libre'],
+            'ganancia_repartidor' => 'exclude_unless:estado_asignacion,libre|nullable|integer|min:1|max:99999999',
             'cliente' => 'nullable|string|max:255',
             'direccion' => 'nullable|string',
             'fecha_entrega' => 'nullable|date',
@@ -220,7 +221,10 @@ class EntregaController extends Controller implements HasMiddleware
         $ownerId = Auth::user()->getOwnerId();
         $validated['owner_id'] = $ownerId;
 
-        $entrega = DB::transaction(function () use ($validated, $ownerId): Entrega {
+        $ganancia = isset($validated['ganancia_repartidor']) ? (int) $validated['ganancia_repartidor'] : null;
+        unset($validated['ganancia_repartidor']);
+
+        $entrega = DB::transaction(function () use ($validated, $ownerId, $ganancia): Entrega {
             if (isset($validated['venta_id'])) {
                 $venta = Venta::where('owner_id', $ownerId)
                     ->whereIn('estado', Venta::ESTADOS_PARA_ENTREGA)
@@ -236,7 +240,7 @@ class EntregaController extends Controller implements HasMiddleware
 
             $entrega = Entrega::create($validated);
             $this->syncItemsFromVenta($entrega, $ownerId);
-            app(EntregaPedidoService::class)->sync($entrega);
+            app(EntregaPedidoService::class)->sync($entrega, $ganancia);
 
             return $entrega->refresh();
         });
@@ -264,6 +268,7 @@ class EntregaController extends Controller implements HasMiddleware
             'conductor_id' => 'nullable|integer',
             'repartidor_id' => 'nullable|integer|exists:repartidores,id',
             'estado_asignacion' => ['nullable', 'string', 'in:asignado,interno,libre'],
+            'ganancia_repartidor' => 'exclude_unless:estado_asignacion,libre|nullable|integer|min:1|max:99999999',
             'cliente' => 'nullable|string|max:255',
             'direccion' => 'nullable|string',
             'fecha_entrega' => 'nullable|date',
@@ -293,26 +298,35 @@ class EntregaController extends Controller implements HasMiddleware
             $validated['estado_asignacion'] = $estadoAsignacion;
         }
 
-        $estadoAnterior = $entrega->estado;
-        $entrega->update($validated);
+        $ganancia = isset($validated['ganancia_repartidor']) ? (int) $validated['ganancia_repartidor'] : null;
+        unset($validated['ganancia_repartidor']);
 
-        // Re-sync items when venta_id changes or productos_json is provided
-        if ($request->filled('venta_id')) {
-            $this->syncItemsFromVenta($entrega, $entrega->owner_id);
-        }
+        DB::transaction(function () use ($entrega, $request, $validated, $ganancia): void {
+            $entrega->setRawAttributes(Entrega::query()->lockForUpdate()->findOrFail($entrega->id)->getAttributes(), true);
+            $estadoAnterior = $entrega->estado;
 
-        if ($estadoAnterior !== $entrega->estado && $entrega->venta) {
-            $venta = $entrega->venta;
+            if ($ganancia !== null && $entrega->estado_asignacion === 'libre') {
+                throw ValidationException::withMessages([
+                    'ganancia_repartidor' => 'El pago ya quedó establecido al publicar esta oferta.',
+                ]);
+            }
 
-            $map = [
-                'pendiente' => 'pendiente',
-                'en_ruta' => 'enviado',
-                'entregado' => 'entregado',
-                'cancelado' => 'cancelado',
-            ];
+            $entrega->update($validated);
 
-            if (isset($map[$entrega->estado])) {
-                if (str_starts_with($venta->numero, 'PEDIDO-')) {
+            if ($request->filled('venta_id')) {
+                $this->syncItemsFromVenta($entrega, $entrega->owner_id);
+            }
+
+            if ($estadoAnterior !== $entrega->estado && $entrega->venta) {
+                $venta = $entrega->venta;
+                $map = [
+                    'pendiente' => 'pendiente',
+                    'en_ruta' => 'enviado',
+                    'entregado' => 'entregado',
+                    'cancelado' => 'cancelado',
+                ];
+
+                if (isset($map[$entrega->estado]) && str_starts_with($venta->numero, 'PEDIDO-')) {
                     $numeroPedido = substr($venta->numero, 7);
                     $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
                         ->where('numero_pedido', $numeroPedido)
@@ -324,9 +338,8 @@ class EntregaController extends Controller implements HasMiddleware
                     }
                 }
             }
-        }
-
-        app(EntregaPedidoService::class)->sync($entrega);
+            app(EntregaPedidoService::class)->sync($entrega, $ganancia);
+        });
         $entrega->refresh();
 
         // Emitir evento de entrega disponible en el pool (Bolsa de Ofertas)

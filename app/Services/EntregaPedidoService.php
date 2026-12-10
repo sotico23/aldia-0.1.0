@@ -10,14 +10,14 @@ use Illuminate\Support\Facades\DB;
 
 class EntregaPedidoService
 {
-    public function sync(Entrega $entrega): Pedido
+    public function sync(Entrega $entrega, ?int $ganancia = null): Pedido
     {
-        return DB::transaction(function () use ($entrega): Pedido {
+        return DB::transaction(function () use ($entrega, $ganancia): Pedido {
             $entrega = Entrega::withoutGlobalScope(OwnerScope::class)
                 ->where('owner_id', $entrega->owner_id)
                 ->lockForUpdate()->findOrFail($entrega->id);
             $venta = $entrega->venta_id ? $entrega->venta()->where('owner_id', $entrega->owner_id)->first() : null;
-            $pedido = $entrega->pedido_id ? $entrega->pedido()->where('owner_id', $entrega->owner_id)->first() : null;
+            $pedido = $entrega->pedido_id ? $entrega->pedido()->where('owner_id', $entrega->owner_id)->lockForUpdate()->first() : null;
 
             if (! $pedido && $venta) {
                 $numeroPedido = str_starts_with($venta->numero, 'PEDIDO-')
@@ -25,7 +25,7 @@ class EntregaPedidoService
                     : 'POS-DEL-'.$venta->id;
                 $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
                     ->where('owner_id', $entrega->owner_id)
-                    ->where('numero_pedido', $numeroPedido)->first();
+                    ->where('numero_pedido', $numeroPedido)->lockForUpdate()->first();
             }
 
             $pedido ??= new Pedido([
@@ -64,6 +64,10 @@ class EntregaPedidoService
             ]);
 
             if ($libre) {
+                if ($ganancia !== null) {
+                    $pedido->ganancia_repartidor = $ganancia;
+                }
+
                 $pedido->fill([
                     'hora_aceptado' => null,
                     'hora_recogido' => null,

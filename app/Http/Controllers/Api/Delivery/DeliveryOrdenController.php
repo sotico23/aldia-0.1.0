@@ -453,7 +453,7 @@ class DeliveryOrdenController extends Controller
 
                 $pedido->update([
                     'costo_envio' => $costoEnvio,
-                    'ganancia_repartidor' => $repartidor->gananciaEstimada($costoEnvio),
+                    'ganancia_repartidor' => $pedido->gananciaPara($repartidor),
                     'distancia_km' => $distanciaKm,
                 ]);
 
@@ -640,7 +640,7 @@ class DeliveryOrdenController extends Controller
 
         // Calcular ganancia estimada para el repartidor (comisión sobre costo de envío)
         $costoEnvio = $pedido->costoEnvioEfectivo();
-        $gananciaEstimada = $repartidor ? $repartidor->gananciaEstimada($costoEnvio) : null;
+        $gananciaEstimada = $repartidor ? $pedido->gananciaPara($repartidor) : null;
 
         $items = $pedido->items->map(function ($item) {
             return [

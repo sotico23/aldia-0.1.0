@@ -85,23 +85,33 @@ test('el pedido entra al pool cuando el vendedor lo pasa a preparando', function
     Event::fake([DeliveryOrderPoolUpdated::class]);
 
     $this->actingAs($this->owner)
-        ->put(route('pedidos-recibidos.estado', $pedido), ['estado' => 'preparando'])
+        ->put(route('pedidos-recibidos.estado', $pedido), ['estado' => 'preparando', 'ganancia_repartidor' => '1600.25'])
+        ->assertSessionHasErrors('ganancia_repartidor');
+    expect($pedido->fresh()->estado)->toBe('confirmado');
+
+    $this->put(route('pedidos-recibidos.estado', $pedido), ['estado' => 'preparando', 'ganancia_repartidor' => 1600])
         ->assertRedirect();
 
     $pedido->refresh();
 
     expect($pedido->estado)->toBe('preparando')
+        ->and((float) $pedido->ganancia_repartidor)->toBe(1600.0)
         ->and($pedido->pool_entrada_at)->not->toBeNull()
         ->and($pedido->pool_reenvios)->toBe(0);
 
     Event::assertDispatched(DeliveryOrderPoolUpdated::class, function ($event) use ($pedido) {
         return $event->motivo === 'nuevo'
             && $event->pedido->id === $pedido->id
+            && $event->broadcastWith()['ganancia_estimada'] === 1600.0
             && $event->pedido->repartidor_id === null;
     });
 
     $pedido->refresh();
     expect(Pedido::disponibleEnPool()->whereKey($pedido->id)->exists())->toBeTrue();
+
+    $this->put(route('pedidos-recibidos.estado', $pedido), ['estado' => 'preparando', 'ganancia_repartidor' => 2000])
+        ->assertSessionHasErrors('ganancia_repartidor');
+    expect((float) $pedido->fresh()->ganancia_repartidor)->toBe(1600.0);
 });
 
 test('cambiar a otros estados no mete el pedido al pool', function () {

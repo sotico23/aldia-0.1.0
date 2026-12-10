@@ -236,6 +236,31 @@ test('envía al repartidor una venta pendiente sin salir del listado', function 
         ->and($venta->entrega()->sole()->pedido->repartidor_id)->toBe($repartidor->user_id);
 });
 
+test('publica una venta en la bolsa con un pago entero para el repartidor', function () {
+    $owner = User::factory()->create();
+    foreach (['ventas.ventas.viewAny', 'flota.entregas.viewAny', 'flota.entregas.create'] as $permiso) {
+        $owner->givePermissionTo(Permission::findOrCreate($permiso));
+    }
+    $venta = Venta::factory()->for($owner, 'user')->create([
+        'owner_id' => $owner->getOwnerId(),
+        'estado' => 'pendiente',
+        'delivery_address' => 'Avenida Central 123',
+    ]);
+
+    $this->actingAs($owner);
+    Livewire::test(Index::class)
+        ->call('prepararEntrega', $venta->id)
+        ->set('envio.estado_asignacion', 'libre')
+        ->assertSee('Pago al repartidor')
+        ->call('enviarEntrega')
+        ->assertHasErrors(['envio.ganancia_repartidor' => 'required'])
+        ->set('envio.ganancia_repartidor', '1800')
+        ->call('enviarEntrega')
+        ->assertHasNoErrors();
+
+    expect((float) $venta->entrega()->sole()->pedido->ganancia_repartidor)->toBe(1800.0);
+});
+
 test('precarga destinatario y dirección del pedido de marketplace en el modal de reparto', function () {
     $owner = User::factory()->create();
     foreach (['ventas.ventas.viewAny', 'flota.entregas.viewAny', 'flota.entregas.create'] as $permiso) {

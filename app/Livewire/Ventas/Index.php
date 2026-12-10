@@ -167,6 +167,7 @@ class Index extends Component
                 ])->filter()->join(', '),
             'fecha_entrega' => now()->toDateString(),
             'estado_asignacion' => 'asignado',
+            'ganancia_repartidor' => '',
             'repartidor_id' => '',
             'notas' => '',
         ];
@@ -187,9 +188,10 @@ class Index extends Component
             'envio.direccion' => 'required|string|max:1000',
             'envio.fecha_entrega' => 'required|date',
             'envio.estado_asignacion' => 'required|in:asignado,libre',
+            'envio.ganancia_repartidor' => 'exclude_unless:envio.estado_asignacion,libre|required|integer|min:1|max:99999999',
             'envio.repartidor_id' => 'required_if:envio.estado_asignacion,asignado|nullable|integer',
             'envio.notas' => 'nullable|string|max:1000',
-        ])['envio'];
+        ], [], ['envio.ganancia_repartidor' => 'pago al repartidor'])['envio'];
 
         if ($datos['estado_asignacion'] === 'asignado' && ! collect($controller->repartidoresDisponibles($venta->owner_id))->contains('id', (int) $datos['repartidor_id'])) {
             $this->addError('envio.repartidor_id', 'El repartidor seleccionado ya no está disponible.');

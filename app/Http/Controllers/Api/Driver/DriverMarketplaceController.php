@@ -268,7 +268,7 @@ class DriverMarketplaceController extends Controller
         }
 
         $costoEnvio = $pedido->costoEnvioEfectivo();
-        $gananciaEstimada = $repartidor->gananciaEstimada($costoEnvio);
+        $gananciaEstimada = $pedido->gananciaPara($repartidor);
 
         $items = $pedido->items->map(function ($item) {
             return [

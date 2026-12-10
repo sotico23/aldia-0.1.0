@@ -17,8 +17,12 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class PedidoRecibidoController extends Controller
 {
@@ -154,10 +158,28 @@ class PedidoRecibidoController extends Controller
 
         $validated = $request->validate([
             'estado' => 'required|in:pendiente,confirmado,preparando,enviado,entregado,cancelado',
+            'ganancia_repartidor' => 'exclude_unless:estado,preparando|nullable|integer|min:1|max:99999999',
         ]);
 
-        $estadoAnterior = $pedido->estado;
-        $pedido->update(['estado' => $validated['estado']]);
+        $estadoAnterior = DB::transaction(function () use ($pedido, $validated): string {
+            $pedido->setRawAttributes(Pedido::query()->lockForUpdate()->findOrFail($pedido->id)->getAttributes(), true);
+            $estadoAnterior = $pedido->estado;
+
+            if (isset($validated['ganancia_repartidor'])) {
+                if ($estadoAnterior === 'preparando' || $pedido->repartidor_id !== null || $pedido->hora_aceptado !== null) {
+                    throw ValidationException::withMessages([
+                        'ganancia_repartidor' => 'El pago solo se puede establecer antes de publicar la oferta y asignar el pedido.',
+                    ]);
+                }
+
+                $pedido->ganancia_repartidor = $validated['ganancia_repartidor'];
+            }
+
+            $pedido->estado = $validated['estado'];
+            $pedido->save();
+
+            return $estadoAnterior;
+        });
 
         // Disparar evento para notificaciones y side effects
         event(new OrderStatusChanged($pedido, $estadoAnterior, $validated['estado']));
@@ -200,6 +222,15 @@ class PedidoRecibidoController extends Controller
             $venta = $this->syncPedidoToErp($pedido);
         } catch (StockInsufficientException $exception) {
             return back()->withErrors(['venta' => $exception->getMessage()]);
+        } catch (Throwable $exception) {
+            Log::error('Error generando venta desde pedido #'.$pedido->id, [
+                'pedido_id' => $pedido->id,
+                'numero_pedido' => $pedido->numero_pedido,
+                'error' => $exception->getMessage(),
+                'trace' => $exception->getTraceAsString(),
+            ]);
+
+            return back()->withErrors(['venta' => 'No se pudo generar la venta. Inténtelo de nuevo o contacte al administrador.']);
         }
 
         if (! $venta) {

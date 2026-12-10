@@ -29,6 +29,13 @@
                         @endforeach
                     </select>
                 </label>
+            @else
+                <div class="space-y-1 rounded-lg border border-border p-3">
+                    <label for="pago-repartidor-venta" class="block text-sm font-medium">Pago al repartidor</label>
+                    <input id="pago-repartidor-venta" class="{{ $control }}" type="number" inputmode="numeric"
+                        min="1" max="99999999" step="1" wire:model="envio.ganancia_repartidor" required>
+                    <p class="text-xs text-muted-foreground">Importe que recibirá quien acepte la oferta.</p>
+                </div>
             @endif
             <label class="grid grid-cols-1 gap-1 text-sm">Instrucciones de entrega
                 <textarea class="{{ $control }}" wire:model="envio.notas" rows="2" maxlength="1000"></textarea>

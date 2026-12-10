@@ -55,6 +55,7 @@ class EntregaDisponiblePool implements ShouldBroadcast, ShouldDispatchAfterCommi
             'sound_urls' => NotificationSounds::forEvent('pool'),
             'entrega_id' => $this->entrega->id,
             'pedido_id' => $this->entrega->pedido_id,
+            'ganancia_estimada' => (float) ($this->entrega->pedido?->ganancia_repartidor ?? 0),
             'venta_id' => $this->entrega->venta_id,
             'cliente' => $this->entrega->cliente,
             'direccion' => $this->entrega->direccion,
