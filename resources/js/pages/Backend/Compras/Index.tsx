@@ -52,6 +52,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Toaster } from '@/components/ui/sonner';
+import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDateCLP, getLocalDateString } from '@/lib/utils';
@@ -142,6 +143,12 @@ export default function Index({
     };
 }) {
     const { hasPermission } = usePermissions();
+    const { currency } = useCountry();
+    const stepPrecio = currency.decimals === 0 ? '1' : '0.01';
+    const normalizarPrecio = (valor: number | string | null | undefined) => {
+        const num = Number(valor) || 0;
+        return currency.decimals === 0 ? Math.trunc(num) : num;
+    };
     const canCreate = hasPermission('inventario.compras.create');
     const canEdit = hasPermission('inventario.compras.edit');
     const canDelete = hasPermission('inventario.compras.delete');
@@ -263,7 +270,7 @@ export default function Index({
                 c.detalle_compras?.map((d) => ({
                     producto_id: d.producto_id,
                     cantidad: d.cantidad,
-                    precio_unitario: d.precio_unitario,
+                    precio_unitario: normalizarPrecio(d.precio_unitario),
                 })) || [],
         });
         setIsOpen(true);
@@ -855,11 +862,14 @@ export default function Index({
                                                     newProds[
                                                         idx
                                                     ].precio_unitario =
-                                                        productos.find(
-                                                            (p) =>
-                                                                String(p.id) ===
-                                                                v,
-                                                        )?.precio_venta || 0;
+                                                        normalizarPrecio(
+                                                            productos.find(
+                                                                (p) =>
+                                                                    String(
+                                                                        p.id,
+                                                                    ) === v,
+                                                            )?.precio_venta,
+                                                        );
                                                     setData(
                                                         'productos',
                                                         newProds,
@@ -887,6 +897,8 @@ export default function Index({
                                                     </Label>
                                                     <Input
                                                         type="number"
+                                                        min="1"
+                                                        step="1"
                                                         value={prod.cantidad}
                                                         onChange={(e) => {
                                                             const newProds = [
@@ -898,7 +910,7 @@ export default function Index({
                                                                 parseInt(
                                                                     e.target
                                                                         .value,
-                                                                );
+                                                                ) || 0;
                                                             setData(
                                                                 'productos',
                                                                 newProds,
@@ -913,6 +925,8 @@ export default function Index({
                                                     </Label>
                                                     <Input
                                                         type="number"
+                                                        min="0"
+                                                        step={stepPrecio}
                                                         value={
                                                             prod.precio_unitario
                                                         }
@@ -923,10 +937,20 @@ export default function Index({
                                                             newProds[
                                                                 idx
                                                             ].precio_unitario =
-                                                                parseFloat(
-                                                                    e.target
-                                                                        .value,
-                                                                );
+                                                                currency.decimals ===
+                                                                0
+                                                                    ? Math.trunc(
+                                                                          parseFloat(
+                                                                              e
+                                                                                  .target
+                                                                                  .value,
+                                                                          ),
+                                                                      ) || 0
+                                                                    : parseFloat(
+                                                                          e
+                                                                              .target
+                                                                              .value,
+                                                                      ) || 0;
                                                             setData(
                                                                 'productos',
                                                                 newProds,

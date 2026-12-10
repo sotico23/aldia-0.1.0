@@ -3,6 +3,7 @@
     $button = 'inline-flex min-h-9 items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50';
     $primary = 'inline-flex min-h-9 items-center justify-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50';
     $money = static fn ($amount) => \Illuminate\Support\Number::currency((float) $amount, in: 'CLP', locale: 'es_CL');
+    $cantidad = static fn ($valor): string => rtrim(rtrim(number_format((float) $valor, 3, ',', '.'), '0'), ',');
     $tipos = \App\Livewire\Boms\Index::TIPOS;
 @endphp
 
@@ -96,7 +97,7 @@
                                 <td class="px-3 py-3 font-medium">{{ $bom->nombre }}</td>
                                 <td class="px-3 py-3"><span class="rounded-full bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700">{{ $tipos[$bom->tipo][0] ?? ucfirst((string) $bom->tipo) }}</span></td>
                                 <td class="px-3 py-3">{{ $bom->producto_final ?: '—' }}</td>
-                                <td class="px-3 py-3 tabular-nums">{{ $bom->cantidad }}</td>
+                                <td class="px-3 py-3 tabular-nums">{{ $cantidad($bom->cantidad) }}</td>
                                 <td class="whitespace-nowrap px-3 py-3 tabular-nums">{{ $money($this->costoMateriales($bom)) }}</td>
                                 <td class="whitespace-nowrap px-3 py-3 font-semibold text-emerald-700 tabular-nums">{{ $money($this->precioSugerido($bom)) }}</td>
                                 <td class="px-3 py-3">

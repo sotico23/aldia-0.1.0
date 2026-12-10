@@ -97,6 +97,48 @@ test('pos store without coupon creates venta and detalle', function () {
     expect($venta->detalleVentas()->count())->toBe(1);
 });
 
+test('pos store redondea a entero la cantidad de productos que no se venden por peso', function () {
+    $user = createPosUser();
+    $ownerId = $user->id;
+
+    $cliente = Cliente::factory()->create(['owner_id' => $ownerId]);
+    $almacen = Almacen::factory()->create(['owner_id' => $ownerId]);
+    $producto = Producto::factory()->create([
+        'owner_id' => $ownerId,
+        'categoria_id' => null,
+        'precio_venta' => 10000,
+        'unidad_medida' => 'unidad',
+        'medida_pesable' => false,
+    ]);
+    Inventario::factory()->create([
+        'producto_id' => $producto->id,
+        'almacen_id' => $almacen->id,
+        'cantidad' => 100,
+        'owner_id' => $ownerId,
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('pos.store'), [
+            'cliente_id' => $cliente->id,
+            'metodo_pago' => 'efectivo',
+            'tipo_documento' => 'boleta',
+            'items' => [
+                ['producto_id' => $producto->id, 'cantidad' => 5.002, 'precio' => 10000],
+            ],
+            'subtotal' => 50000,
+            'iva' => 0,
+            'total' => 50000,
+            'almacen_id' => $almacen->id,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $detalle = Venta::where('es_pos', true)->sole()->detalleVentas()->sole();
+
+    expect((float) $detalle->cantidad)->toBe(5.0)
+        ->and((int) $detalle->subtotal)->toBe(50000);
+});
+
 test('pos store creates inventory movement record', function () {
     $user = createPosUser();
     $ownerId = $user->id;

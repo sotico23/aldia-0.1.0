@@ -130,6 +130,7 @@ class PedidoController extends Controller
 
                     PedidoItem::create([
                         'pedido_id' => $pedido->id,
+                        'owner_id' => $publicProfile->owner_id,
                         'producto_id' => $producto->id,
                         'nombre_producto' => $producto->nombre,
                         'precio_unitario' => $precio,

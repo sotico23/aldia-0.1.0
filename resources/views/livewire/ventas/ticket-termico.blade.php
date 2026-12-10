@@ -115,8 +115,15 @@
 
         <hr>
 
+        @php
+            $fechaTicket = $venta->fecha?->format('d-m-Y') ?? $venta->created_at?->format('d-m-Y');
+            $horaTicket = $venta->created_at?->format('H:i');
+            $fechaHoraTicket = trim(implode(' ', array_filter([$fechaTicket, $horaTicket])));
+        @endphp
         <div class="strong">N° {{ $documento }}</div>
-        <div>{{ $venta->fecha?->format('d-m-Y H:i') }}</div>
+        @if($fechaHoraTicket !== '')
+            <div>{{ $fechaHoraTicket }}</div>
+        @endif
         <div>Cliente: {{ $venta->cliente?->nombre ?: 'Cliente general' }}</div>
         @if(filled($venta->cliente?->direccion))
             <div>Dirección: {{ $venta->cliente->direccion }}</div>
@@ -138,7 +145,7 @@
             <tbody>
                 @foreach($venta->getItemsForTicket() as $group)
                     <tr>
-                        <td class="qty">{{ number_format($group['item']->cantidad, 0, ',', '.') }}</td>
+                        <td class="qty">{{ rtrim(rtrim(number_format($group['item']->cantidad, 3, ',', '.'), '0'), ',') }}</td>
                         <td class="desc">
                             {{ $group['producto']->nombre }}
                             @if($group['tipo'] === 'envase_solo')
@@ -149,7 +156,7 @@
                     </tr>
                     @if($group['tipo'] === 'recarga' && $group['envase_item'])
                         <tr class="small">
-                            <td class="qty">{{ number_format($group['envase_item']->cantidad, 0, ',', '.') }}</td>
+                            <td class="qty">{{ rtrim(rtrim(number_format($group['envase_item']->cantidad, 3, ',', '.'), '0'), ',') }}</td>
                             <td class="desc">Envase: {{ $group['envase_item']->producto?->nombre ?: '—' }}</td>
                             <td class="right">${{ number_format($group['envase_item']->subtotal, 0, ',', '.') }}</td>
                         </tr>

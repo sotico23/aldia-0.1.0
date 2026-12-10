@@ -19,6 +19,9 @@ import {
 } from '@/components/ui/card';
 import { useCountry } from '@/hooks/use-country';
 import AppLayout from '@/layouts/app-layout';
+import { show as showStore } from '@/routes/marketplace';
+import { ver as showOrder } from '@/routes/pedidos';
+import { show as showReceivedOrder } from '@/routes/pedidos-recibidos';
 
 interface PedidoItem {
     id: number;
@@ -96,6 +99,11 @@ function renderPedidos(
     return (
         <div className="space-y-4">
             {pedidos.map((pedido) => {
+                const detailsUrl = showCliente
+                    ? showReceivedOrder.url(pedido.id)
+                    : showOrder.url(pedido.id);
+                const store = pedido.public_profile;
+                const storeUrl = store?.slug ? showStore.url(store.slug) : null;
                 const Icon = estadoIconos[pedido.estado] || Clock;
                 const colorClass =
                     estadoColores[pedido.estado] ||
@@ -113,7 +121,12 @@ function renderPedidos(
                                         className="min-w-0 text-base font-semibold [overflow-wrap:anywhere] text-slate-900 sm:text-lg dark:text-white"
                                         title={pedido.numero_pedido}
                                     >
-                                        {pedido.numero_pedido}
+                                        <Link
+                                            href={detailsUrl}
+                                            className="rounded-sm hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                                        >
+                                            {pedido.numero_pedido}
+                                        </Link>
                                     </h3>
                                     <span
                                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${colorClass}`}
@@ -124,9 +137,23 @@ function renderPedidos(
                                     </span>
                                 </div>
                                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                                    {showCliente
-                                        ? `Cliente: ${pedido.cliente?.name || 'Cliente'}`
-                                        : `Tienda: ${pedido.public_profile?.title || 'Tienda'}`}
+                                    {showCliente ? (
+                                        `Cliente: ${pedido.cliente?.name || 'Cliente'}`
+                                    ) : (
+                                        <>
+                                            Tienda:{' '}
+                                            {storeUrl ? (
+                                                <a
+                                                    href={storeUrl}
+                                                    className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                                                >
+                                                    {store?.title || 'Tienda'}
+                                                </a>
+                                            ) : (
+                                                store?.title || 'Tienda'
+                                            )}
+                                        </>
+                                    )}
                                 </p>
                                 <p className="text-sm text-slate-500">
                                     {new Date(
@@ -149,13 +176,19 @@ function renderPedidos(
                         </div>
 
                         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                            <a
-                                href={`/tienda/${pedido.public_profile?.slug}`}
-                                className="text-sm text-slate-600 hover:text-primary dark:text-slate-400"
-                            >
-                                {showCliente ? 'Mi tienda' : 'Ver tienda'}
-                            </a>
-                            <span className="text-slate-300">|</span>
+                            {storeUrl && (
+                                <>
+                                    <a
+                                        href={storeUrl}
+                                        className="text-sm text-slate-600 hover:text-primary dark:text-slate-400"
+                                    >
+                                        {showCliente
+                                            ? 'Mi tienda'
+                                            : 'Ver tienda'}
+                                    </a>
+                                    <span className="text-slate-300">|</span>
+                                </>
+                            )}
                             {pedido.conversacion && (
                                 <>
                                     <Link
@@ -169,11 +202,7 @@ function renderPedidos(
                                 </>
                             )}
                             <Link
-                                href={
-                                    showCliente
-                                        ? `/pedidos-recibidos/${pedido.id}`
-                                        : `/pedidos/${pedido.id}`
-                                }
+                                href={detailsUrl}
                                 className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
                             >
                                 Ver detalles

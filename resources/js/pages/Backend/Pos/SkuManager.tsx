@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
@@ -74,12 +75,16 @@ export default function SkuManager({
 }: Props) {
     const { hasPermission } = usePermissions();
     const canAccess = hasPermission('ventas.variantes.viewAny');
+    const { currency } = useCountry();
+    const stepPrecio = currency.decimals === 0 ? '1' : '0.01';
     const [isOpen, setIsOpen] = useState(false);
 
     const formatNumber = (value: number | string | null) => {
         if (value === null || value === undefined) return '0';
         const num = typeof value === 'string' ? parseFloat(value) : value;
-        return Number.isInteger(num) ? num.toString() : num.toFixed(3);
+        if (!Number.isFinite(num)) return '0';
+        // Sin decimales forzados: 5.000 -> "5", 2.500 -> "2.5", 5.002 -> "5.002".
+        return Number.isInteger(num) ? num.toString() : String(Number(num.toFixed(3)));
     };
 
     const {
@@ -354,7 +359,7 @@ export default function SkuManager({
                                     <Label>Precio Venta</Label>
                                     <Input
                                         type="number"
-                                        step="any"
+                                        step={stepPrecio}
                                         min="0"
                                         value={data.precio_venta}
                                         onChange={(e) =>
@@ -370,7 +375,7 @@ export default function SkuManager({
                                     <Label>Precio Compra</Label>
                                     <Input
                                         type="number"
-                                        step="any"
+                                        step={stepPrecio}
                                         min="0"
                                         value={data.precio_compra}
                                         onChange={(e) =>
@@ -389,7 +394,7 @@ export default function SkuManager({
                                     <Label>Stock</Label>
                                     <Input
                                         type="number"
-                                        step="any"
+                                        step="1"
                                         min="0"
                                         value={data.stock}
                                         onChange={(e) =>
@@ -401,7 +406,7 @@ export default function SkuManager({
                                     <Label>Stock Mínimo</Label>
                                     <Input
                                         type="number"
-                                        step="any"
+                                        step="1"
                                         min="0"
                                         value={data.stock_minimo}
                                         onChange={(e) =>

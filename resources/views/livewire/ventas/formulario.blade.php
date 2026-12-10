@@ -1,6 +1,9 @@
 @php
     $tituloModal = $editando ? 'Editar venta' : 'Nueva venta';
     $etiquetaModal = $editando ? 'Edición de venta' : 'Registro de venta';
+    $decimalesMoneda = \App\Enums\Currency::tryFrom((string) ($form['currency'] ?? $moneda ?? 'CLP'))?->decimals() ?? 0;
+    $stepPrecio = $decimalesMoneda === 0 ? '1' : '0.01';
+    $stepDescuento = ($form['tipo_descuento'] ?? 'monto') === 'porcentaje' || $decimalesMoneda === 0 ? '1' : '0.01';
 @endphp
 
 <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrarFormulario">
@@ -36,6 +39,15 @@
                                 @foreach(['pagada', 'pendiente', 'cancelada'] as $opcionEstado)
                                     <option value="{{ $opcionEstado }}">{{ $states[$opcionEstado] }}</option>
                                 @endforeach
+                            </select>
+                        </label>
+                        <label class="grid grid-cols-1 gap-1 text-sm">Método de pago
+                            <select class="{{ $control }}" wire:model="form.metodo_pago">
+                                @unless(in_array($form['metodo_pago'] ?? null, ['efectivo', 'transferencia'], true))
+                                    <option value="{{ $form['metodo_pago'] ?? '' }}">{{ ucfirst($form['metodo_pago'] ?? '') }}</option>
+                                @endunless
+                                <option value="efectivo">Efectivo</option>
+                                <option value="transferencia">Transferencia</option>
                             </select>
                         </label>
                         @unless($editando)
@@ -98,7 +110,10 @@
                     <h3 class="mb-3 border-b border-slate-100 pb-3 text-sm font-bold uppercase tracking-wide text-slate-700">Productos</h3>
                     <div class="space-y-2">
                         @foreach($form['productos'] ?? [] as $indice => $item)
-                            @php($productoElegido = $productos->firstWhere('id', (int) $item['producto_id']))
+                            @php
+                                $productoElegido = $productos->firstWhere('id', (int) $item['producto_id']);
+                                $esPesable = (bool) ($productoElegido?->medida_pesable || in_array($productoElegido?->unidad_medida, ['kg', 'lt'], true));
+                            @endphp
                             <div class="grid items-end gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-2 lg:grid-cols-5" wire:key="form-producto-{{ $indice }}">
                                 <label class="grid min-w-0 gap-1 text-sm">Producto
                                     <select class="{{ $control }} w-full" wire:model.live="form.productos.{{ $indice }}.producto_id" required>
@@ -109,10 +124,10 @@
                                     </select>
                                 </label>
                                 <label class="grid grid-cols-1 gap-1 text-sm">Cantidad
-                                    <input class="{{ $control }} w-full" type="number" min="0.001" step="0.001" wire:model.blur="form.productos.{{ $indice }}.cantidad" required>
+                                    <input class="{{ $control }} w-full" type="number" min="{{ $esPesable ? '0.001' : '1' }}" step="{{ $esPesable ? 'any' : '1' }}" wire:model.blur="form.productos.{{ $indice }}.cantidad" required>
                                 </label>
                                 <label class="grid grid-cols-1 gap-1 text-sm">Precio unitario
-                                    <input class="{{ $control }} w-full" type="number" min="0" step="0.01" wire:model.blur="form.productos.{{ $indice }}.precio_unitario" required>
+                                    <input class="{{ $control }} w-full" type="number" min="0" step="{{ $stepPrecio }}" wire:model.blur="form.productos.{{ $indice }}.precio_unitario" required>
                                 </label>
                                 @if($productoElegido?->envase_retornable)
                                     <label class="grid grid-cols-1 gap-1 text-sm">Envases devueltos
@@ -130,13 +145,13 @@
                     <h3 class="mb-4 border-b border-slate-100 pb-3 text-sm font-bold uppercase tracking-wide text-slate-700">Descuentos y notas</h3>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label class="grid grid-cols-1 gap-1 text-sm">Tipo de descuento
-                            <select class="{{ $control }}" wire:model="form.tipo_descuento">
+                            <select class="{{ $control }}" wire:model.live="form.tipo_descuento">
                                 <option value="monto">Monto</option>
                                 <option value="porcentaje">Porcentaje</option>
                             </select>
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm">Descuento
-                            <input type="number" min="0" step="0.01" class="{{ $control }}" wire:model="form.valor_descuento">
+                            <input type="number" min="0" step="{{ $stepDescuento }}" class="{{ $control }}" wire:model="form.valor_descuento">
                         </label>
                         @unless($editando)
                             <label class="grid grid-cols-1 gap-1 text-sm">Cupón

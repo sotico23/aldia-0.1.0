@@ -209,6 +209,7 @@ class BookingController extends Controller
 
         PedidoItem::create([
             'pedido_id' => $pedido->id,
+            'owner_id' => $profile->owner_id,
             'producto_id' => $service->id,
             'nombre_producto' => $service->nombre,
             'precio_unitario' => $service->precio_venta,

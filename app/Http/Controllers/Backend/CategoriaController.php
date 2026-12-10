@@ -64,7 +64,7 @@ class CategoriaController extends Controller implements HasMiddleware
     public function crearCategoria(Request $request): void
     {
         $validated = $request->validate([
-            'nombre' => ['required', 'string', 'max:255', 'strip_tags'],
+            'nombre' => ['required', 'string', 'max:255', 'not_regex:/<[^>]*>/'],
             'descripcion' => 'nullable|string',
             'tipo' => ['required', Rule::in(array_keys(Categoria::TIPOS))],
             'activo' => 'boolean',
@@ -103,7 +103,7 @@ class CategoriaController extends Controller implements HasMiddleware
         }
 
         $validated = $request->validate([
-            'nombre' => ['required', 'string', 'max:255', 'strip_tags'],
+            'nombre' => ['required', 'string', 'max:255', 'not_regex:/<[^>]*>/'],
             'descripcion' => 'nullable|string',
             'tipo' => ['required', Rule::in(array_keys(Categoria::TIPOS))],
             'activo' => 'boolean',

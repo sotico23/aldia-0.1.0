@@ -2,14 +2,13 @@
 
 namespace App\Models;
 
-use App\Traits\BelongsToOwner;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Auth;
 
 class PedidoItem extends Model
 {
-    use BelongsToOwner;
     use HasFactory;
 
     protected $table = 'pedido_items';
@@ -23,6 +22,15 @@ class PedidoItem extends Model
         'subtotal',
         'owner_id',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $item): void {
+            if (! $item->owner_id && Auth::check()) {
+                $item->owner_id = Auth::user()->getOwnerId();
+            }
+        });
+    }
 
     protected function casts(): array
     {

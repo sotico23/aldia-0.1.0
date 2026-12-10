@@ -13,8 +13,14 @@ use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
     Permission::findOrCreate('comercial.oportunidades.viewAny', 'web');
+    Permission::findOrCreate('comercial.mensajes-marketplace.viewAny', 'web');
+    Permission::findOrCreate('comercial.mensajes-marketplace.create', 'web');
     $this->dummy = User::factory()->create(['email' => 'dummy@setup.test']);
-    $this->dummy->givePermissionTo('comercial.oportunidades.viewAny');
+    $this->dummy->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
 });
 
 // ============================================================================
@@ -23,9 +29,17 @@ beforeEach(function () {
 
 test('comprador puede ver mensajes de su conversacion de pedido', function () {
     $comprador = User::factory()->create();
-    $comprador->givePermissionTo('comercial.oportunidades.viewAny');
+    $comprador->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $vendedor = User::factory()->create();
-    $vendedor->givePermissionTo('comercial.oportunidades.viewAny');
+    $vendedor->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $profile = PublicProfile::factory()->create(['user_id' => $vendedor->id, 'owner_id' => $vendedor->id]);
 
     $pedido = Pedido::create([
@@ -70,9 +84,17 @@ test('comprador puede ver mensajes de su conversacion de pedido', function () {
 
 test('vendedor puede ver mensajes de su conversacion de pedido', function () {
     $comprador = User::factory()->create();
-    $comprador->givePermissionTo('comercial.oportunidades.viewAny');
+    $comprador->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $vendedor = User::factory()->create();
-    $vendedor->givePermissionTo('comercial.oportunidades.viewAny');
+    $vendedor->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $profile = PublicProfile::factory()->create(['user_id' => $vendedor->id, 'owner_id' => $vendedor->id]);
 
     $pedido = Pedido::create([
@@ -115,11 +137,23 @@ test('vendedor puede ver mensajes de su conversacion de pedido', function () {
 
 test('usuario no participante recibe 403 al consultar mensajes de pedido', function () {
     $comprador = User::factory()->create();
-    $comprador->givePermissionTo('comercial.oportunidades.viewAny');
+    $comprador->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $vendedor = User::factory()->create();
-    $vendedor->givePermissionTo('comercial.oportunidades.viewAny');
+    $vendedor->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $intruso = User::factory()->create();
-    $intruso->givePermissionTo('comercial.oportunidades.viewAny');
+    $intruso->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $profile = PublicProfile::factory()->create(['user_id' => $vendedor->id, 'owner_id' => $vendedor->id]);
 
     $pedido = Pedido::create([
@@ -153,9 +187,17 @@ test('usuario no participante recibe 403 al consultar mensajes de pedido', funct
 test('comprador puede enviar mensaje en conversacion de pedido', function () {
     Notification::fake();
     $comprador = User::factory()->create();
-    $comprador->givePermissionTo('comercial.oportunidades.viewAny');
+    $comprador->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $vendedor = User::factory()->create();
-    $vendedor->givePermissionTo('comercial.oportunidades.viewAny');
+    $vendedor->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $profile = PublicProfile::factory()->create(['user_id' => $vendedor->id, 'owner_id' => $vendedor->id]);
 
     $pedido = Pedido::create([
@@ -206,9 +248,17 @@ test('comprador puede enviar mensaje en conversacion de pedido', function () {
 test('vendedor puede enviar mensaje en conversacion de pedido', function () {
     Notification::fake();
     $comprador = User::factory()->create();
-    $comprador->givePermissionTo('comercial.oportunidades.viewAny');
+    $comprador->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $vendedor = User::factory()->create();
-    $vendedor->givePermissionTo('comercial.oportunidades.viewAny');
+    $vendedor->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $profile = PublicProfile::factory()->create(['user_id' => $vendedor->id, 'owner_id' => $vendedor->id]);
 
     $pedido = Pedido::create([
@@ -257,11 +307,23 @@ test('vendedor puede enviar mensaje en conversacion de pedido', function () {
 
 test('usuario no participante recibe 403 al enviar mensaje en pedido', function () {
     $comprador = User::factory()->create();
-    $comprador->givePermissionTo('comercial.oportunidades.viewAny');
+    $comprador->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $vendedor = User::factory()->create();
-    $vendedor->givePermissionTo('comercial.oportunidades.viewAny');
+    $vendedor->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $intruso = User::factory()->create();
-    $intruso->givePermissionTo('comercial.oportunidades.viewAny');
+    $intruso->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $profile = PublicProfile::factory()->create(['user_id' => $vendedor->id, 'owner_id' => $vendedor->id]);
 
     $pedido = Pedido::create([
@@ -317,9 +379,17 @@ test('invitados no pueden enviar mensaje en pedido', function () {
 
 test('comprador puede ver su conversacion general de marketplace', function () {
     $comprador = User::factory()->create();
-    $comprador->givePermissionTo('comercial.oportunidades.viewAny');
+    $comprador->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $vendedor = User::factory()->create();
-    $vendedor->givePermissionTo('comercial.oportunidades.viewAny');
+    $vendedor->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $profile = PublicProfile::factory()->create(['user_id' => $vendedor->id, 'owner_id' => $vendedor->id]);
 
     $conversation = Conversation::create([
@@ -343,9 +413,17 @@ test('comprador puede ver su conversacion general de marketplace', function () {
 
 test('comprador puede enviar mensaje en chat general', function () {
     $comprador = User::factory()->create();
-    $comprador->givePermissionTo('comercial.oportunidades.viewAny');
+    $comprador->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $vendedor = User::factory()->create();
-    $vendedor->givePermissionTo('comercial.oportunidades.viewAny');
+    $vendedor->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $profile = PublicProfile::factory()->create(['user_id' => $vendedor->id, 'owner_id' => $vendedor->id]);
 
     $conversation = Conversation::create([
@@ -370,11 +448,23 @@ test('comprador puede enviar mensaje en chat general', function () {
 
 test('usuario no participante recibe 403 al enviar mensaje en chat general', function () {
     $comprador = User::factory()->create();
-    $comprador->givePermissionTo('comercial.oportunidades.viewAny');
+    $comprador->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $vendedor = User::factory()->create();
-    $vendedor->givePermissionTo('comercial.oportunidades.viewAny');
+    $vendedor->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $intruso = User::factory()->create();
-    $intruso->givePermissionTo('comercial.oportunidades.viewAny');
+    $intruso->givePermissionTo([
+        'comercial.oportunidades.viewAny',
+        'comercial.mensajes-marketplace.viewAny',
+        'comercial.mensajes-marketplace.create',
+    ]);
     $profile = PublicProfile::factory()->create(['user_id' => $vendedor->id, 'owner_id' => $vendedor->id]);
 
     $conversation = Conversation::create([

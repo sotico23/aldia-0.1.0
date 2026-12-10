@@ -299,7 +299,7 @@ test('accept requiere que el repartidor este disponible', function () {
 
     $this->postJson("/api/v1/delivery/orders/{$pedido->id}/accept")
         ->assertStatus(409)
-        ->assertJsonPath('message', 'Debes estar disponible para aceptar repartos.');
+        ->assertJsonPath('message', 'Debes estar conectado (Online) y disponible para aceptar repartos.');
 });
 
 // ============================================================================
@@ -476,5 +476,7 @@ test('los pedidos quedan aislados por tenant', function () {
         ->assertStatus(200)
         ->assertJsonCount(0, 'pool');
 
-    $this->postJson("/api/v1/delivery/orders/{$pedidoAjeno->id}/accept")->assertStatus(404);
+    $this->postJson("/api/v1/delivery/orders/{$pedidoAjeno->id}/accept")
+        ->assertStatus(403)
+        ->assertJsonPath('message', 'Este pedido está reservado para la flota interna de la empresa.');
 });

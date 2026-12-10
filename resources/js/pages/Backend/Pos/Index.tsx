@@ -61,6 +61,7 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
+import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
@@ -229,6 +230,28 @@ function montoDesdeCantidad(precioVenta: number, cantidad: number): number {
 }
 
 /**
+ * Quita ceros decimales innecesarios (5.000 -> "5", 5.002 -> "5.002").
+ */
+function formatearNumero(valor: number): string {
+    if (!Number.isFinite(valor)) {
+        return '0';
+    }
+
+    return Number.isInteger(valor)
+        ? String(valor)
+        : String(Number(valor.toFixed(3)));
+}
+
+/**
+ * Para productos que no se venden por peso la cantidad siempre es entera.
+ */
+function formatearCantidad(cantidad: number, grameable: boolean): string {
+    return grameable
+        ? formatearNumero(cantidad)
+        : String(Math.max(0, Math.trunc(cantidad)));
+}
+
+/**
  * Para productos pesables el monto digitado por el cajero es la fuente de
  * verdad del subtotal. Así $1.500 siempre cobra $1.500, sin importar el
  * redondeo de los 3 decimales usados para descontar stock.
@@ -261,7 +284,7 @@ function construirMensajeWhatsappTicket(venta: UltimaVenta): string {
         `Documento: ${venta.tipoDocumento}`,
         ...venta.items.map(
             (item) =>
-                `${item.nombre}\n${item.cantidad} × ${formatCurrency(item.precio_venta)}`,
+                `${item.nombre}\n${formatearNumero(item.cantidad)} × ${formatCurrency(item.precio_venta)}`,
         ),
         `Subtotal: ${formatCurrency(venta.subtotal)}`,
         ...(venta.hasDelivery
@@ -377,7 +400,7 @@ function MontoPorMedida({
             <div className="mt-1.5 flex items-center justify-between text-[11px]">
                 <span className="text-muted-foreground">Peso equivalente</span>
                 <span className="font-semibold text-foreground tabular-nums">
-                    ≈ {item.cantidad.toFixed(3)} {unidad}
+                    ≈ {formatearNumero(item.cantidad)} {unidad}
                 </span>
             </div>
         </div>
@@ -676,6 +699,7 @@ export default function PosIndex({
     const [skuSeleccionado, setSkuSeleccionado] = useState<Sku | null>(null);
     const [ultimaVenta, setUltimaVenta] = useState<UltimaVenta | null>(null);
     const { hasPermission } = usePermissions();
+    const { currency } = useCountry();
     const canEmitDte = hasPermission('ventas.facturacion-pos.create');
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const canCreate = hasPermission('ventas.pos.create');
@@ -946,7 +970,11 @@ export default function PosIndex({
 
     const agregarAlCarrito = useCallback(
         (producto: Producto, sku: Sku | null = null) => {
-            const precio = sku?.precio_venta ?? producto.precio_venta;
+            const precioBruto = sku?.precio_venta ?? producto.precio_venta;
+            const precio =
+                currency.decimals === 0
+                    ? Math.trunc(Number(precioBruto) || 0)
+                    : Number(precioBruto) || 0;
             const stock = sku?.stock ?? producto.stock;
             const esPesable =
                 (producto.medida_pesable ?? false) &&
@@ -967,8 +995,9 @@ export default function PosIndex({
                             return item;
                         }
 
-                        const nuevaCantidad =
-                            Math.round((item.cantidad + step) * 1000) / 1000;
+                        const nuevaCantidad = esPesable
+                            ? Math.round((item.cantidad + step) * 1000) / 1000
+                            : Math.trunc(item.cantidad) + 1;
 
                         return {
                             ...item,
@@ -1032,7 +1061,7 @@ export default function PosIndex({
                 setMontoFocusId(cartId);
             }
         },
-        [],
+        [currency.decimals],
     );
 
     const procesarCodigoBarra = useCallback(
@@ -1298,11 +1327,16 @@ export default function PosIndex({
                     return item;
                 }
 
-                const step = esGrameable(item) ? 0.1 : 1;
-                const nuevaCantidad = Math.max(
-                    step,
-                    Math.round((item.cantidad + delta * step) * 1000) / 1000,
-                );
+                const grameable = esGrameable(item);
+                const step = grameable ? 0.1 : 1;
+                const nuevaCantidad = grameable
+                    ? Math.max(
+                          step,
+                          Math.round(
+                              (item.cantidad + delta * step) * 1000,
+                          ) / 1000,
+                      )
+                    : Math.max(1, Math.trunc(item.cantidad) + delta);
                 const maxRetornada = Math.floor(nuevaCantidad);
 
                 return {
@@ -1330,11 +1364,14 @@ export default function PosIndex({
                     return item;
                 }
 
-                const step = esGrameable(item) ? 0.001 : 1;
-                const nuevaCantidad = Math.max(
-                    step,
-                    Math.round((value || 0) * 1000) / 1000,
-                );
+                const grameable = esGrameable(item);
+                const step = grameable ? 0.001 : 1;
+                const nuevaCantidad = grameable
+                    ? Math.max(
+                          step,
+                          Math.round((value || 0) * 1000) / 1000,
+                      )
+                    : Math.max(1, Math.trunc(value || 0));
                 const maxRetornada = Math.floor(nuevaCantidad);
 
                 return {
@@ -2115,8 +2152,8 @@ export default function PosIndex({
                                                         / {item.unidad_medida}
                                                         <span className="ml-1 text-[10px]">
                                                             ·{' '}
-                                                            {item.cantidad.toFixed(
-                                                                3,
+                                                            {formatearNumero(
+                                                                item.cantidad,
                                                             )}{' '}
                                                             {item.unidad_medida}
                                                         </span>
@@ -2126,7 +2163,10 @@ export default function PosIndex({
                                                         {formatCurrency(
                                                             item.precio_venta,
                                                         )}{' '}
-                                                        x {item.cantidad}
+                                                        x {formatearCantidad(
+                                                            item.cantidad,
+                                                            esGrameable(item),
+                                                        )}
                                                         {(item.peso_base ?? 0) >
                                                             0 ||
                                                         (item.contenido_por_unidad ??
@@ -2199,7 +2239,12 @@ export default function PosIndex({
                                                             step="1"
                                                             min="1"
                                                             value={
-                                                                item.cantidad
+                                                                formatearCantidad(
+                                                                    item.cantidad,
+                                                                    esGrameable(
+                                                                        item,
+                                                                    ),
+                                                                )
                                                             }
                                                             onChange={(e) =>
                                                                 setCantidadItem(
@@ -2479,7 +2524,8 @@ export default function PosIndex({
                                             min="0"
                                             step={
                                                 tipoDescuentoManual ===
-                                                'porcentaje'
+                                                    'porcentaje' ||
+                                                currency.decimals === 0
                                                     ? '1'
                                                     : '0.01'
                                             }
@@ -2915,8 +2961,8 @@ export default function PosIndex({
                                                                 }
                                                                 <span className="ml-1 text-[10px]">
                                                                     ·{' '}
-                                                                    {item.cantidad.toFixed(
-                                                                        3,
+                                                                    {formatearNumero(
+                                                                        item.cantidad,
                                                                     )}{' '}
                                                                     {
                                                                         item.unidad_medida
@@ -2929,7 +2975,10 @@ export default function PosIndex({
                                                                     item.precio_venta,
                                                                 )}{' '}
                                                                 x{' '}
-                                                                {item.cantidad}
+                                                                {formatearCantidad(
+                                                                    item.cantidad,
+                                                                    esGrameable(item),
+                                                                )}
                                                             </>
                                                         )}
                                                         {item.stock > 0 &&
@@ -2981,7 +3030,12 @@ export default function PosIndex({
                                                                     step="1"
                                                                     min="1"
                                                                     value={
-                                                                        item.cantidad
+                                                                        formatearCantidad(
+                                                                            item.cantidad,
+                                                                            esGrameable(
+                                                                                item,
+                                                                            ),
+                                                                        )
                                                                     }
                                                                     onChange={(
                                                                         e,
@@ -3688,7 +3742,11 @@ export default function PosIndex({
                                                     {item.nombre}
                                                 </p>
                                                 <p className="text-xs text-muted-foreground">
-                                                    {item.cantidad} x{' '}
+                                                    {formatearCantidad(
+                                                        item.cantidad,
+                                                        esGrameable(item),
+                                                    )}{' '}
+                                                    x{' '}
                                                     {formatCurrency(
                                                         item.precio_venta,
                                                     )}

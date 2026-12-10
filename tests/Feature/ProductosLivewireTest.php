@@ -97,3 +97,23 @@ test('una acción rechaza productos de otra empresa', function () {
     expect(fn () => Livewire::test(Index::class)->call('editar', $ajeno->id))
         ->toThrow(ModelNotFoundException::class);
 });
+
+test('normaliza precios y cantidades sin decimales en moneda CLP', function () {
+    Livewire::test(Index::class)
+        ->call('nueva')
+        ->set('form.codigo', 'LIVE-SIN-DECIMALES')
+        ->set('form.nombre', 'Producto sin decimales')
+        ->set('form.precio_compra', 1099.98)
+        ->set('form.precio_venta', 1599.98)
+        ->set('form.stock', 5.002)
+        ->set('form.stock_minimo', 2.9)
+        ->call('guardar')
+        ->assertHasNoErrors()
+        ->assertSet('mensaje', 'Producto creado correctamente.');
+
+    $producto = Producto::where('codigo', 'LIVE-SIN-DECIMALES')->sole();
+
+    expect((float) $producto->precio_compra)->toBe(1099.0)
+        ->and((float) $producto->precio_venta)->toBe(1599.0)
+        ->and((float) $producto->stock_minimo)->toBe(2.0);
+});

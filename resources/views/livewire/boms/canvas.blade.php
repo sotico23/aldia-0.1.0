@@ -8,6 +8,9 @@
     $configTipo = $tiposCanvas[$form['tipo'] ?? 'bom'] ?? $tiposCanvas['bom'];
     $circunferencia = 2 * 3.14159 * 42;
     $offset = 0;
+    $decimalesMoneda = \App\Enums\Currency::fromCountry(auth()->user()->country ?? 'CL')->decimals();
+    $stepPrecio = $decimalesMoneda === 0 ? '1' : '0.01';
+    $unidadesDiscretas = ['unid', 'pieza', 'porción', 'paq', 'docena', 'caja'];
 @endphp
 
 <div class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-950/70 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrarCanvas">
@@ -81,10 +84,14 @@
                                         </div>
                                     </div>
 
+                                    @php
+                                        $esBaseDiscreta = in_array($material['base_unidad'] ?? 'kg', $unidadesDiscretas, true);
+                                        $esUsadaDiscreta = in_array($material['unidad'] ?? 'kg', $unidadesDiscretas, true);
+                                    @endphp
                                     <div class="mt-2 rounded-md bg-slate-50 p-2">
                                         <p class="mb-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">Presentación base (compra)</p>
                                         <div class="grid grid-cols-2 gap-1 sm:grid-cols-[0.7fr_1fr_1fr]">
-                                            <input class="h-9 min-w-0 rounded-md border border-slate-200 px-1.5 text-xs" type="number" min="0" step="0.01"
+                                            <input class="h-9 min-w-0 rounded-md border border-slate-200 px-1.5 text-xs" type="number" min="0" step="{{ $esBaseDiscreta ? '1' : 'any' }}"
                                                    wire:model="form.materiales.{{ $i }}.base_cantidad" wire:change="cambiarBase({{ $i }})" aria-label="Cantidad base" placeholder="Cant.">
                                             <select class="h-9 min-w-0 rounded-md border border-slate-200 px-1 text-xs"
                                                     wire:change="cambiarBase({{ $i }})" wire:model="form.materiales.{{ $i }}.base_unidad" aria-label="Unidad base">
@@ -92,14 +99,14 @@
                                                     <option value="{{ $unidad }}" @selected(($material['base_unidad'] ?? 'kg') === $unidad)>{{ $unidad }}</option>
                                                 @endforeach
                                             </select>
-                                            <input class="col-span-2 h-8 min-w-0 rounded-md border border-slate-200 px-1.5 text-xs sm:col-span-1" type="number" min="0" step="0.01"
+                                            <input class="col-span-2 h-8 min-w-0 rounded-md border border-slate-200 px-1.5 text-xs sm:col-span-1" type="number" min="0" step="{{ $stepPrecio }}"
                                                    wire:model="form.materiales.{{ $i }}.base_costo" wire:change="cambiarBase({{ $i }})" aria-label="Costo de la presentación" placeholder="Costo presentación">
                                         </div>
                                     </div>
 
                                     <div class="mt-2 grid grid-cols-2 gap-2">
                                         <label class="grid gap-0.5 text-[10px] text-slate-500">Cantidad usada
-                                            <input class="h-9 rounded-md border border-slate-200 px-2 text-xs" type="number" min="0" step="0.01"
+                                            <input class="h-9 rounded-md border border-slate-200 px-2 text-xs" type="number" min="0" step="{{ $esUsadaDiscreta ? '1' : 'any' }}"
                                                    wire:model="form.materiales.{{ $i }}.cantidad" wire:change="actualizarMaterial({{ $i }})">
                                         </label>
                                         <label class="grid gap-0.5 text-[10px] text-slate-500">Medida usada
@@ -139,7 +146,7 @@
                 <aside class="space-y-4">
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                         <label class="grid gap-1 text-xs text-emerald-900">Precio de venta del producto final
-                            <input class="h-9 rounded-md border border-emerald-200 bg-white px-2 text-sm font-bold" type="number" min="0" step="0.01" wire:model.live="precioFinal" placeholder="Ej: 3500">
+                            <input class="h-9 rounded-md border border-emerald-200 bg-white px-2 text-sm font-bold" type="number" min="0" step="{{ $stepPrecio }}" wire:model.live="precioFinal" placeholder="Ej: 3500">
                         </label>
                         <div class="mt-3 space-y-1 border-t border-emerald-200 pt-3 text-xs">
                             <div class="flex justify-between gap-2"><span class="text-emerald-700">Costo de materiales usados</span><span class="font-bold text-emerald-900">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>

@@ -85,7 +85,8 @@ function registrarVentaPos(User $user, Almacen $almacen, Cliente $cliente, Produ
 
 test('el pos expone los empleados activos y preselecciona al usuario autenticado', function () {
     $user = User::factory()->create();
-    $user->syncRoles([]);
+    // Perfil administrativo: puede ver todos los cajeros activos de su organización.
+    $user->syncRoles(['Administrador']);
     grantPosPermissions($user);
 
     $empleadoActual = makeEmpleado($user);

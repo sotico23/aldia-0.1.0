@@ -1,6 +1,10 @@
 @php
     $tituloModal = $editando ? 'Editar producto' : 'Nuevo producto';
     $etiquetaModal = $editando ? 'Modificación de ficha' : 'Alta de producto';
+    $decimalesMoneda = \App\Enums\Currency::fromCountry(auth()->user()->country ?? 'CL')->decimals();
+    $stepPrecio = $decimalesMoneda === 0 ? '1' : '0.01';
+    $esPesable = (bool) (($form['medida_pesable'] ?? false) || in_array($form['unidad_medida'] ?? 'unidad', ['kg', 'lt'], true));
+    $stepCantidad = $esPesable ? 'any' : '1';
 @endphp
 <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrar">
     <section class="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="producto-formulario-titulo" x-trap.noscroll="true">
@@ -52,21 +56,21 @@
                     <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-emerald-600">Precios e inventario</p>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label class="grid grid-cols-1 gap-1 text-sm text-emerald-900">Precio de compra
-                            <input class="{{ $control }}" type="number" min="0" step="0.01" wire:model="form.precio_compra">
+                            <input class="{{ $control }}" type="number" min="0" step="{{ $stepPrecio }}" wire:model="form.precio_compra">
                             @error('form.precio_compra') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm text-emerald-900">Precio de venta
-                            <input class="{{ $control }}" type="number" min="0" step="0.01" wire:model="form.precio_venta">
+                            <input class="{{ $control }}" type="number" min="0" step="{{ $stepPrecio }}" wire:model="form.precio_venta">
                             @error('form.precio_venta') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm text-emerald-900">Comisión por unidad
-                            <input class="{{ $control }}" type="number" min="0" step="0.01" wire:model="form.comision_cajero_por_unidad">
+                            <input class="{{ $control }}" type="number" min="0" step="{{ $stepPrecio }}" wire:model="form.comision_cajero_por_unidad">
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm text-emerald-900">Stock mínimo
-                            <input class="{{ $control }}" type="number" min="0" wire:model="form.stock_minimo">
+                            <input class="{{ $control }}" type="number" min="0" step="{{ $stepCantidad }}" wire:model="form.stock_minimo">
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm text-emerald-900">Stock inicial
-                            <input class="{{ $control }}" type="number" min="0" step="0.001" wire:model="form.stock" @disabled($form['tiene_variantes'] ?? false)>
+                            <input class="{{ $control }}" type="number" min="0" step="{{ $stepCantidad }}" wire:model="form.stock" @disabled($form['tiene_variantes'] ?? false)>
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm text-emerald-900">Fecha de vencimiento
                             <input class="{{ $control }}" type="date" wire:model="form.fecha_vencimiento">
@@ -107,13 +111,13 @@
                             </select>
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm text-teal-900">Cantidad por medida
-                            <input class="{{ $control }}" type="number" min="0" step="0.01" wire:model="form.cantidad_medida">
+                            <input class="{{ $control }}" type="number" min="0" step="any" wire:model="form.cantidad_medida">
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm text-teal-900">Contenido por unidad
-                            <input class="{{ $control }}" type="number" min="0" step="0.01" wire:model="form.contenido_por_unidad">
+                            <input class="{{ $control }}" type="number" min="0" step="any" wire:model="form.contenido_por_unidad">
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm text-teal-900">Peso base
-                            <input class="{{ $control }}" type="number" min="0" step="0.01" wire:model="form.peso_base">
+                            <input class="{{ $control }}" type="number" min="0" step="any" wire:model="form.peso_base">
                         </label>
                         <label class="flex items-center gap-2 text-sm text-teal-900">
                             <input type="checkbox" wire:model.live="form.envase_retornable"> Envase retornable
@@ -219,10 +223,10 @@
                                                     <tr wire:key="sku-{{ $i }}">
                                                         <td class="p-1"><input class="{{ $control }} w-36" wire:model="form.skus.{{ $i }}.sku"></td>
                                                         <td class="p-2 text-slate-700">{{ $sku['etiqueta'] ?? '—' }}</td>
-                                                        <td class="p-1"><input class="{{ $control }} w-24" type="number" min="0" step="0.01" wire:model="form.skus.{{ $i }}.precio_venta"></td>
-                                                        <td class="p-1"><input class="{{ $control }} w-24" type="number" min="0" step="0.01" wire:model="form.skus.{{ $i }}.precio_compra"></td>
-                                                        <td class="p-1"><input class="{{ $control }} w-20" type="number" min="0" step="0.001" wire:model="form.skus.{{ $i }}.stock"></td>
-                                                        <td class="p-1"><input class="{{ $control }} w-20" type="number" min="0" step="0.001" wire:model="form.skus.{{ $i }}.stock_minimo"></td>
+                                                        <td class="p-1"><input class="{{ $control }} w-24" type="number" min="0" step="{{ $stepPrecio }}" wire:model="form.skus.{{ $i }}.precio_venta"></td>
+                                                        <td class="p-1"><input class="{{ $control }} w-24" type="number" min="0" step="{{ $stepPrecio }}" wire:model="form.skus.{{ $i }}.precio_compra"></td>
+                                                        <td class="p-1"><input class="{{ $control }} w-20" type="number" min="0" step="{{ $stepCantidad }}" wire:model="form.skus.{{ $i }}.stock"></td>
+                                                        <td class="p-1"><input class="{{ $control }} w-20" type="number" min="0" step="{{ $stepCantidad }}" wire:model="form.skus.{{ $i }}.stock_minimo"></td>
                                                         <td class="p-1">
                                                             <select class="{{ $control }} w-32" wire:model="form.skus.{{ $i }}.almacen_id">
                                                                 <option value="">—</option>

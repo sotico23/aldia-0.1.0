@@ -22,7 +22,7 @@ test('publica un manifiesto instalable y los recursos de su shell offline', func
 
     $this->get(route('home'))
         ->assertSuccessful()
-        ->assertSee('<meta name="theme-color" content="#b91c1c">', false)
+        ->assertSee('<meta name="theme-color" content="'.$manifest['theme_color'].'">', false)
         ->assertSee('<link rel="manifest" href="/manifest.webmanifest">', false)
         ->assertSee("navigator.serviceWorker.register('/sw.js'", false);
 });

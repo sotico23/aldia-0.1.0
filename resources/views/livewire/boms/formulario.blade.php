@@ -7,6 +7,9 @@
         ->sum(fn ($material) => (float) ($material['cantidad'] ?? 0) * (float) ($material['costo_unitario'] ?? 0));
     $tituloModal = $editando ? 'Editar composición' : 'Nueva composición';
     $etiquetaModal = $editando ? 'Edición de composición' : 'Alta de composición';
+    $decimalesMoneda = \App\Enums\Currency::fromCountry(auth()->user()->country ?? 'CL')->decimals();
+    $stepPrecio = $decimalesMoneda === 0 ? '1' : '0.01';
+    $unidadesDiscretas = ['unid', 'pieza', 'porción', 'paq', 'docena', 'caja'];
 @endphp
 <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrar">
     <section class="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="bom-formulario-titulo" x-trap.noscroll="true">
@@ -62,6 +65,9 @@
                     @else
                         <div class="space-y-2">
                             @foreach($form['materiales'] as $i => $material)
+                                @php
+                                    $esUnidadDiscreta = in_array($material['unidad'] ?? 'unid', $unidadesDiscretas, true);
+                                @endphp
                                 <div class="grid grid-cols-1 gap-2 rounded-lg border border-emerald-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-[2fr_0.7fr_0.9fr_1fr_1fr_auto]" wire:key="material-{{ $i }}">
                                     <input type="hidden" wire:model="form.materiales.{{ $i }}.base_cantidad">
                                     <input type="hidden" wire:model="form.materiales.{{ $i }}.base_unidad">
@@ -73,17 +79,17 @@
                                         @error('form.materiales.'.$i.'.nombre') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
                                     </label>
                                     <label class="grid gap-1 text-xs text-emerald-900">Cantidad
-                                        <input class="{{ $control }}" type="number" min="0" step="0.01" wire:model.blur="form.materiales.{{ $i }}.cantidad" wire:change="actualizarMaterial({{ $i }})">
+                                        <input class="{{ $control }}" type="number" min="0" step="{{ $esUnidadDiscreta ? '1' : 'any' }}" wire:model.blur="form.materiales.{{ $i }}.cantidad" wire:change="actualizarMaterial({{ $i }})">
                                     </label>
                                     <label class="grid gap-1 text-xs text-emerald-900">Unidad
-                                        <select class="{{ $control }}" wire:model="form.materiales.{{ $i }}.unidad">
+                                        <select class="{{ $control }}" wire:model.live="form.materiales.{{ $i }}.unidad">
                                             @foreach($unidades as $unidad)
                                                 <option value="{{ $unidad }}">{{ $unidad }}</option>
                                             @endforeach
                                         </select>
                                     </label>
                                     <label class="grid gap-1 text-xs text-emerald-900">Costo unitario
-                                        <input class="{{ $control }}" type="number" min="0" step="0.01" wire:model.blur="form.materiales.{{ $i }}.costo_unitario" wire:change="actualizarMaterial({{ $i }})">
+                                        <input class="{{ $control }}" type="number" min="0" step="{{ $stepPrecio }}" wire:model.blur="form.materiales.{{ $i }}.costo_unitario" wire:change="actualizarMaterial({{ $i }})">
                                     </label>
                                     <label class="grid gap-1 text-xs text-emerald-900">Costo total
                                         <input class="{{ $control }} bg-muted" type="number" readonly wire:model="form.materiales.{{ $i }}.costo_total">

@@ -184,6 +184,22 @@ class ZoneController extends Controller
      */
     public function asignarPool(AsignarPoolRequest $request, Pedido $pedido): JsonResponse
     {
+        $usuario = $request->user();
+
+        // La asignacion manual es una accion de administracion por tenant:
+        // el enlace de Pedido resuelve entre tenants para el flujo marketplace,
+        // por eso aqui se valida explicitamente la empresa del pedido.
+        if (
+            ! $usuario->hasRole('Master')
+            && ! $usuario->hasRole('Super Admin')
+            && (int) $pedido->owner_id !== $usuario->getOwnerId()
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pedido no encontrado en tu empresa.',
+            ], 404);
+        }
+
         $repartidor = null;
         $zona = null;
 

@@ -60,6 +60,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { comunasChile } from '@/lib/chile-communes';
@@ -222,6 +223,11 @@ export default function Index({
     });
 
     const { hasPermission } = usePermissions();
+    const { currency } = useCountry();
+    const normalizarPrecio = (valor: number | string | null | undefined) => {
+        const num = Number(valor) || 0;
+        return currency.decimals === 0 ? Math.trunc(num) : num;
+    };
     const canCreate = hasPermission('finanzas.facturacion.create');
     const canEdit = hasPermission('finanzas.facturacion.edit');
     const canDelete = hasPermission('finanzas.facturacion.delete');
@@ -346,9 +352,12 @@ export default function Index({
         if (field === 'producto_id') {
             const producto = productos.find((p) => p.id === Number(value));
             if (producto) {
+                const precioNormalizado = normalizarPrecio(
+                    producto.precio_venta,
+                );
                 detalle.producto_id = Number(value);
-                detalle.precio_unitario = producto.precio_venta;
-                detalle.subtotal = detalle.cantidad * producto.precio_venta;
+                detalle.precio_unitario = precioNormalizado;
+                detalle.subtotal = detalle.cantidad * precioNormalizado;
                 detalle.impuesto = Math.round(
                     detalle.subtotal * (data.iva_porcentaje / 100),
                 );
@@ -2075,6 +2084,12 @@ function EditarFacturaDialog({
     almacenes: Almacen[];
 }) {
     const [processing, setProcessing] = useState(false);
+    const { currency } = useCountry();
+    const stepPrecio = currency.decimals === 0 ? '1' : '0.01';
+    const normalizarPrecio = (valor: number | string | null | undefined) => {
+        const num = Number(valor) || 0;
+        return currency.decimals === 0 ? Math.trunc(num) : num;
+    };
 
     const { data, setData, reset } = useForm<{
         numero: string;
@@ -2139,10 +2154,13 @@ function EditarFacturaDialog({
             iva_porcentaje: factura.iva_porcentaje,
             iva_incluido: factura.iva_incluido,
             descuento_tipo: factura.descuento_tipo,
-            descuento_valor: factura.descuento_valor,
+            descuento_valor: normalizarPrecio(factura.descuento_valor),
             almacen_id: (factura.almacen_id || '').toString(),
             estado: factura.estado,
-            detalles: factura.detalles || [],
+            detalles: (factura.detalles || []).map((d) => ({
+                ...d,
+                precio_unitario: normalizarPrecio(d.precio_unitario),
+            })),
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [factura]);
@@ -2179,7 +2197,9 @@ function EditarFacturaDialog({
         if (field === 'producto_id') {
             const product = productos.find((p) => p.id === Number(value));
             if (product) {
-                newDetalles[index].precio_unitario = product.precio_venta;
+                newDetalles[index].precio_unitario = normalizarPrecio(
+                    product.precio_venta,
+                );
             }
         }
 
@@ -2462,7 +2482,7 @@ function EditarFacturaDialog({
                                             updateDetalle(
                                                 index,
                                                 'cantidad',
-                                                parseInt(e.target.value),
+                                                parseInt(e.target.value) || 0,
                                             )
                                         }
                                         min="0.01"
@@ -2475,12 +2495,22 @@ function EditarFacturaDialog({
                                     </Label>
                                     <Input
                                         type="number"
+                                        min="0"
+                                        step={stepPrecio}
                                         value={detalle.precio_unitario}
                                         onChange={(e) =>
                                             updateDetalle(
                                                 index,
                                                 'precio_unitario',
-                                                parseInt(e.target.value),
+                                                currency.decimals === 0
+                                                    ? Math.trunc(
+                                                          parseFloat(
+                                                              e.target.value,
+                                                          ),
+                                                      ) || 0
+                                                    : parseFloat(
+                                                          e.target.value,
+                                                      ) || 0,
                                             )
                                         }
                                     />

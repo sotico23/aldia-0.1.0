@@ -3,6 +3,7 @@
     $tipos = \App\Livewire\Boms\Index::TIPOS;
     $configTipo = $tipos[$bom->tipo] ?? $tipos['bom'];
     $materiales = $bom->materiales ?? [];
+    $formatearCantidad = static fn ($valor): string => rtrim(rtrim(number_format((float) $valor, 3, ',', '.'), '0'), ',');
 @endphp
 <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrarDetalle">
     <section class="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="bom-detalle-titulo" x-trap.noscroll="true">
@@ -20,7 +21,7 @@
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div class="rounded-xl border border-violet-200 bg-violet-50 p-4">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-violet-500">Cantidad</p>
-                    <p class="mt-2 text-2xl font-black text-violet-900">{{ $bom->cantidad }}</p>
+                    <p class="mt-2 text-2xl font-black text-violet-900">{{ $formatearCantidad($bom->cantidad) }}</p>
                 </div>
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-600">Costo materiales</p>

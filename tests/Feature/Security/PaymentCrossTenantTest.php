@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Almacen;
 use App\Models\Categoria;
 use App\Models\Inventario;
 use App\Models\PaymentConfig;
@@ -49,9 +50,16 @@ beforeEach(function () {
         'activo' => true,
     ]);
 
+    $this->almacenA = Almacen::factory()->create([
+        'user_id' => $this->tenantA->id,
+        'owner_id' => $this->tenantA->id,
+        'activo' => true,
+    ]);
+
     Inventario::factory()->create([
         'owner_id' => $this->tenantA->id,
         'producto_id' => $this->productoA->id,
+        'almacen_id' => $this->almacenA->id,
         'cantidad' => 100,
     ]);
 

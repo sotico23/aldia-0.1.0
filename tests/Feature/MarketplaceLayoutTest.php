@@ -27,7 +27,8 @@ test('el lateral muestra la cuenta autenticada y su propia tienda', function () 
         ->blade('<x-app-layout>Otra tienda</x-app-layout>')
         ->assertSee($visitor->name)
         ->assertSee($visitor->email)
-        ->assertSee(route('marketplace.show', $profile->slug))
+        ->assertSee('Tienda activa')
+        ->assertSee(route('public-profile.edit'))
         ->assertSee('Cerrar sesión')
         ->assertDontSee('Ingresa para ver tu perfil y tu tienda.');
 });

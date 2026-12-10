@@ -82,3 +82,20 @@ test('imprime cada dato de contacto del cliente solo cuando está disponible', f
     'solo teléfono' => [null, '+56 9 12345678'],
     'sin datos' => [null, null],
 ]);
+
+test('muestra la fecha de la venta con la hora real de registro y no 00:00', function () {
+    $owner = User::factory()->create();
+    $owner->givePermissionTo(Permission::findOrCreate('ventas.ventas.viewAny'));
+
+    $venta = Venta::factory()->for($owner, 'user')->create([
+        'owner_id' => $owner->getOwnerId(),
+        'fecha' => '2026-12-09',
+        'created_at' => '2026-12-09 21:35:00',
+    ]);
+
+    $this->actingAs($owner)
+        ->get(route('ventas.ticket', $venta))
+        ->assertOk()
+        ->assertSeeText('09-12-2026 21:35')
+        ->assertDontSeeText('09-12-2026 00:00');
+});

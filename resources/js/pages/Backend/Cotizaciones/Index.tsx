@@ -51,6 +51,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDateCLP, getLocalDateString } from '@/lib/utils';
@@ -154,6 +155,12 @@ export default function Index({
     };
 }) {
     const { hasPermission } = usePermissions();
+    const { currency } = useCountry();
+    const stepPrecio = currency.decimals === 0 ? '1' : '0.01';
+    const normalizarPrecio = (valor: number | string | null | undefined) => {
+        const num = Number(valor) || 0;
+        return currency.decimals === 0 ? Math.trunc(num) : num;
+    };
     const canCreate = hasPermission('comercial.cotizaciones.create');
     const canEdit = hasPermission('comercial.cotizaciones.edit');
     const canDelete = hasPermission('comercial.cotizaciones.delete');
@@ -289,7 +296,12 @@ export default function Index({
             total: Number(cot.total) || 0,
             estado: cot.estado,
             notas: cot.notas || '',
-            detalles: cot.detalles || [],
+            detalles: (cot.detalles || []).map((d) => ({
+                ...d,
+                // La cantidad se conserva tal cual: hay productos que se
+                // venden por peso y necesitan decimales.
+                precio: normalizarPrecio(d.precio),
+            })),
             condiciones: cot.condiciones || '',
             iva_personalizado: cot.iva_personalizado ?? 19,
             descuento_tipo: cot.descuento_tipo || null,
@@ -343,7 +355,7 @@ export default function Index({
                 newDetalles[index].descripcion =
                     prod.nombre +
                     (prod.descripcion ? ` - ${prod.descripcion}` : '');
-                newDetalles[index].precio = Number(prod.precio_venta) || 0;
+                newDetalles[index].precio = normalizarPrecio(prod.precio_venta);
             }
         }
         setData('detalles', newDetalles);
@@ -1276,6 +1288,8 @@ export default function Index({
                                                     </Label>
                                                     <Input
                                                         type="number"
+                                                        min="0.001"
+                                                        step="any"
                                                         value={detalle.cantidad}
                                                         onChange={(e) =>
                                                             updateDetalle(
@@ -1284,7 +1298,7 @@ export default function Index({
                                                                 parseFloat(
                                                                     e.target
                                                                         .value,
-                                                                ),
+                                                                ) || 0,
                                                             )
                                                         }
                                                         className="h-9 border-none bg-background/50 font-bold"
@@ -1298,6 +1312,8 @@ export default function Index({
                                                         <DollarSign className="absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
                                                         <Input
                                                             type="number"
+                                                            min="0"
+                                                            step={stepPrecio}
                                                             value={
                                                                 detalle.precio
                                                             }
@@ -1305,10 +1321,22 @@ export default function Index({
                                                                 updateDetalle(
                                                                     idx,
                                                                     'precio',
-                                                                    parseFloat(
-                                                                        e.target
-                                                                            .value,
-                                                                    ),
+                                                                    currency.decimals ===
+                                                                        0
+                                                                        ? Math.trunc(
+                                                                              parseFloat(
+                                                                                  e
+                                                                                      .target
+                                                                                      .value,
+                                                                              ),
+                                                                          ) ||
+                                                                              0
+                                                                        : parseFloat(
+                                                                              e
+                                                                                  .target
+                                                                                  .value,
+                                                                          ) ||
+                                                                              0,
                                                                 )
                                                             }
                                                             className="h-9 border-none bg-background/50 pl-6 font-bold"

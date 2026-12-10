@@ -373,6 +373,22 @@ class PosController extends Controller implements HasMiddleware
                     ? SkuVariante::where('owner_id', $ownerId)->whereIn('id', $skuIds)->get()->keyBy('id')
                     : collect();
 
+                // Los productos que no se venden por peso deben guardarse con
+                // cantidad entera (5,002 -> 5).
+                $request->merge([
+                    'items' => collect($request->items)->map(function (array $item) use ($productosMap): array {
+                        $producto = $productosMap->get((int) $item['producto_id']);
+                        $esPesable = $producto !== null
+                            && ($producto->medida_pesable || in_array($producto->unidad_medida, ['kg', 'lt'], true));
+                        $cantidad = (float) ($item['cantidad'] ?? 0);
+                        $item['cantidad'] = $esPesable
+                            ? round($cantidad, 3)
+                            : max(1, (int) $cantidad);
+
+                        return $item;
+                    })->all(),
+                ]);
+
                 $obtenerPrecioUnitario = static function (array $item) use ($productosMap, $skusMap): float {
                     $producto = $productosMap->get((int) $item['producto_id']);
                     $sku = isset($item['sku_variante_id'])

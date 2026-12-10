@@ -122,7 +122,7 @@ test('manual and automatic conversion reuse one numbered sale and record the act
         ->and($venta->numero)->toBe('VMT-MARKETPLACE-001')
         ->and($venta->pedido_marketplace_id)->toEqual($pedido->id)
         ->and($venta->almacenes->pluck('nombre')->all())->toContain($this->almacen->nombre, 'Despacho norte');
-    $this->assertDatabaseCount('tesorerias', 1);
+    $this->assertDatabaseCount('tesoreria', 1);
     $this->assertDatabaseCount('inventory_movements', 2);
     $this->assertDatabaseHas('inventarios', ['almacen_id' => $secondWarehouse->id, 'cantidad' => 3.5]);
     Livewire::test(Index::class)->call('ver', $venta->id)

@@ -90,6 +90,9 @@ trait ErpSyncTrait
                 }
 
                 if (! $producto->is_service) {
+                    $tieneInventario = Inventario::withoutGlobalScope(OwnerScope::class)
+                        ->where('producto_id', $producto->id)
+                        ->exists();
                     $inventarios = Inventario::withoutGlobalScope(OwnerScope::class)
                         ->where('producto_id', $producto->id)
                         ->whereIn('almacen_id', clone $almacenes)
@@ -99,7 +102,7 @@ trait ErpSyncTrait
                         ->get();
 
                     $disponible = round((float) $inventarios->sum('cantidad'), 3);
-                    if ($disponible < $cantidad) {
+                    if ($tieneInventario && $disponible < $cantidad) {
                         throw new StockInsufficientException($producto->nombre, $cantidad, $disponible, $producto->id);
                     }
 

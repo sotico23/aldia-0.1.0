@@ -35,6 +35,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
@@ -154,6 +155,16 @@ export default function Index({ boms }: { boms: PaginatedData }) {
     const [editando, setEditando] = useState<Bom | null>(null);
     const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
     const { hasPermission } = usePermissions();
+    const { currency } = useCountry();
+    const stepPrecio = currency.decimals === 0 ? '1' : '0.01';
+    const unidadesDiscretas = [
+        'unid',
+        'pieza',
+        'porción',
+        'paq',
+        'docena',
+        'caja',
+    ];
     const canCreate = hasPermission('mrp.boms.create');
     const canEdit = hasPermission('mrp.boms.edit');
     const canDelete = hasPermission('mrp.boms.delete');
@@ -968,7 +979,13 @@ export default function Index({ boms }: { boms: PaginatedData }) {
                                             <Input
                                                 type="number"
                                                 min="0"
-                                                step="0.01"
+                                                step={
+                                                    unidadesDiscretas.includes(
+                                                        mat.unidad,
+                                                    )
+                                                        ? '1'
+                                                        : 'any'
+                                                }
                                                 value={mat.cantidad}
                                                 onChange={(e) =>
                                                     updateMaterial(
@@ -1019,6 +1036,7 @@ export default function Index({ boms }: { boms: PaginatedData }) {
                                             <Input
                                                 type="number"
                                                 min="0"
+                                                step={stepPrecio}
                                                 value={mat.costo_unitario}
                                                 onChange={(e) =>
                                                     updateMaterial(

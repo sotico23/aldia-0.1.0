@@ -10,7 +10,6 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Pedido as PedidoModel;
 use App\Models\PublicProfile;
-use App\Models\User;
 use App\Notifications\NuevoMensajeChatNotification;
 use App\Scopes\OwnerScope;
 use Illuminate\Http\Request;
@@ -172,11 +171,13 @@ class ChatController extends Controller
 
         $message->load('sender');
 
-        $receiverId = $conversation->buyer_id === $user->id
-            ? $profile->user_id
-            : $conversation->buyer_id;
+        $store = PublicProfile::withoutGlobalScope(OwnerScope::class)
+            ->find($conversation->store_profile_id);
 
-        $receiver = User::find($receiverId);
+        $receiver = $conversation->buyer_id === $user->id
+            ? $store?->user
+            : $conversation->buyer;
+
         if ($receiver) {
             NotificationHelper::send($receiver, new NuevoMensajeChatNotification($conversation, $message));
         }

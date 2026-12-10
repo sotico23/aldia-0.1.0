@@ -10,6 +10,7 @@
     $egresosPorProducto = $ventaDetalle->egresosMarketplace->groupBy('product_id');
     $almacenesLabel = $ventaDetalle->almacenes->pluck('nombre')->join(', ')
         ?: ($ventaDetalle->almacen?->nombre ?: '—');
+    $formatearCantidad = static fn ($valor): string => rtrim(rtrim(number_format((float) $valor, 3, ',', '.'), '0'), ',');
 @endphp
 
 <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrarDetalle">
@@ -66,7 +67,7 @@
                                                 <p class="mt-1 text-xs text-slate-500">{{ $egresos->pluck('sourceWarehouse.nombre')->filter()->unique()->join(', ') }}</p>
                                             @endif
                                         </td>
-                                        <td class="py-2 text-center text-slate-600">{{ $linea->cantidad }}</td>
+                                        <td class="py-2 text-center text-slate-600">{{ $formatearCantidad($linea->cantidad) }}</td>
                                         <td class="whitespace-nowrap py-2 text-right text-slate-600">{{ $money($linea->precio_unitario, $ventaDetalle->currency) }}</td>
                                         <td class="whitespace-nowrap py-2 text-right font-semibold text-slate-800">{{ $money($linea->subtotal, $ventaDetalle->currency) }}</td>
                                     </tr>

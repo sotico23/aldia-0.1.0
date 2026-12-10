@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Productos;
 
+use App\Enums\Currency;
 use App\Helpers\SearchHelper;
 use App\Http\Controllers\Backend\ProductoController;
 use App\Models\Almacen;
@@ -196,14 +197,15 @@ class Index extends Component
         }
 
         $base = strtolower(preg_replace('/[^a-z0-9]+/i', '-', (string) ($this->form['nombre'] ?? 'producto')) ?: 'producto');
+        $decimales = $this->decimalesMoneda();
         $this->form['skus'] = [];
         foreach ($combinaciones as $indice => $combinacion) {
             $this->form['skus'][] = [
                 'sku' => $indice === 0 ? $base : $base.'-'.($indice + 1),
-                'precio_venta' => $this->form['precio_venta'] ?? '',
-                'precio_compra' => $this->form['precio_compra'] ?? '',
+                'precio_venta' => ($this->form['precio_venta'] ?? '') === '' ? '' : $this->normalizarNumero($this->form['precio_venta'], $decimales),
+                'precio_compra' => ($this->form['precio_compra'] ?? '') === '' ? '' : $this->normalizarNumero($this->form['precio_compra'], $decimales),
                 'stock' => 0,
-                'stock_minimo' => $this->form['stock_minimo'] ?? 0,
+                'stock_minimo' => $this->normalizarCantidad($this->form['stock_minimo'] ?? 0),
                 'almacen_id' => '',
                 'variante_valores' => $combinacion,
                 'etiqueta' => implode(' / ', $etiquetas[$indice]),
@@ -223,8 +225,15 @@ class Index extends Component
             ->with(['categoria', 'inventarios', 'skus.valores.varianteValor'])
             ->first();
         if ($producto !== null) {
+            $decimales = $this->decimalesMoneda();
             foreach (['nombre', 'descripcion', 'categoria_id', 'precio_compra', 'precio_venta', 'stock_minimo', 'unidad_medida'] as $campo) {
-                $this->form[$campo] = $producto->{$campo};
+                $valor = $producto->{$campo};
+                if (in_array($campo, ['precio_compra', 'precio_venta'], true)) {
+                    $valor = $this->normalizarNumero($valor, $decimales);
+                } elseif ($campo === 'stock_minimo') {
+                    $valor = $this->normalizarCantidad($valor, $producto);
+                }
+                $this->form[$campo] = $valor;
             }
             $this->form['warehouse_ids'] = $producto->inventarios->pluck('almacen_id')->filter()->values()->all();
             $this->form['tiene_variantes'] = (bool) $producto->tiene_variantes;
@@ -264,6 +273,8 @@ class Index extends Component
         if ($envase === 'self') {
             $datos['envase_producto_id'] = '';
         }
+
+        $datos = $this->normalizarDatosFormulario($datos);
 
         // La petición sintética no pasa por ConvertEmptyStringsToNull.
         foreach (['codigo', 'categoria_id', 'fecha_vencimiento', 'tipo_envase', 'envase_producto_id', 'envio_gratis_comuna'] as $nullable) {
@@ -409,12 +420,21 @@ class Index extends Component
     /** @return array<string, mixed> */
     private function formDesdeProducto(Producto $producto): array
     {
+        $decimales = $this->decimalesMoneda();
         $form = $this->formPorDefecto();
         foreach (array_keys($form) as $campo) {
             if (in_array($campo, ['warehouse_ids', 'variante_ids', 'variantes', 'skus'], true)) {
                 continue;
             }
-            $form[$campo] = $producto->{$campo};
+            $valor = $producto->{$campo};
+            if (in_array($campo, ['precio_compra', 'precio_venta', 'comision_cajero_por_unidad'], true)) {
+                $valor = $this->normalizarNumero($valor ?? 0, $decimales);
+            } elseif (in_array($campo, ['stock', 'stock_minimo'], true)) {
+                $valor = $this->normalizarCantidad($valor ?? 0, $producto);
+            } elseif (in_array($campo, ['cantidad_medida', 'contenido_por_unidad', 'peso_base'], true)) {
+                $valor = $this->normalizarCantidad($valor ?? 0, $producto, true);
+            }
+            $form[$campo] = $valor;
         }
         $form['warehouse_ids'] = $producto->inventarios->pluck('almacen_id')->filter()->values()->all();
         $form['variante_ids'] = $producto->productoVariantes->pluck('variante_id')->filter()->values()->all();
@@ -425,5 +445,81 @@ class Index extends Component
         $form['medida_pesable'] = (bool) $producto->medida_pesable;
 
         return $form;
+    }
+
+    private function decimalesMoneda(): int
+    {
+        return Currency::fromCountry(auth()->user()->country ?? 'CL')->decimals();
+    }
+
+    private function normalizarNumero(mixed $valor, int $decimales = 0): int|float
+    {
+        if ($decimales === 0) {
+            // Para monedas sin decimales (CLP) se descartan los centavos en
+            // lugar de redondear: 1599,98 debe quedar como 1599.
+            return (int) ((float) $valor);
+        }
+
+        $redondeado = round((float) $valor, $decimales);
+
+        return $redondeado == (int) $redondeado ? (int) $redondeado : $redondeado;
+    }
+
+    private function normalizarCantidad(mixed $valor, ?Producto $producto = null, bool $permitirDecimal = false): int|float
+    {
+        $esPesable = $permitirDecimal || ($producto !== null
+            && ($producto->medida_pesable || in_array($producto->unidad_medida, ['kg', 'lt'], true)));
+        $numero = (float) $valor;
+
+        if (! $esPesable || $numero == (int) $numero) {
+            return max(0, (int) $numero);
+        }
+
+        return max(0, round($numero, 3));
+    }
+
+    /**
+     * Redondea precios y cantidades antes de enviarlos al controlador.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    private function normalizarDatosFormulario(array $datos): array
+    {
+        $decimales = $this->decimalesMoneda();
+        $esPesable = ! empty($datos['medida_pesable'])
+            || in_array($datos['unidad_medida'] ?? 'unidad', ['kg', 'lt'], true);
+
+        foreach (['precio_compra', 'precio_venta', 'comision_cajero_por_unidad', 'precio_envio'] as $campo) {
+            if (array_key_exists($campo, $datos) && $datos[$campo] !== '' && $datos[$campo] !== null) {
+                $datos[$campo] = $this->normalizarNumero($datos[$campo], $decimales);
+            }
+        }
+
+        foreach (['stock', 'stock_minimo'] as $campo) {
+            if (array_key_exists($campo, $datos) && $datos[$campo] !== '' && $datos[$campo] !== null) {
+                $datos[$campo] = $this->normalizarCantidad($datos[$campo], null, $esPesable);
+            }
+        }
+
+        foreach ($datos['skus'] ?? [] as $indice => $sku) {
+            if (! is_array($sku)) {
+                continue;
+            }
+
+            foreach (['precio_venta', 'precio_compra'] as $campo) {
+                if (($sku[$campo] ?? '') !== '' && ($sku[$campo] ?? null) !== null) {
+                    $datos['skus'][$indice][$campo] = $this->normalizarNumero($sku[$campo], $decimales);
+                }
+            }
+
+            foreach (['stock', 'stock_minimo'] as $campo) {
+                if (($sku[$campo] ?? '') !== '' && ($sku[$campo] ?? null) !== null) {
+                    $datos['skus'][$indice][$campo] = $this->normalizarCantidad($sku[$campo], null, $esPesable);
+                }
+            }
+        }
+
+        return $datos;
     }
 }

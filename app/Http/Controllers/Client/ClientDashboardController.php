@@ -231,6 +231,7 @@ class ClientDashboardController extends Controller
                     // Create Item with price snapshot
                     PedidoItem::create([
                         'pedido_id' => $pedido->id,
+                        'owner_id' => $ownerId,
                         'producto_id' => $producto->id,
                         'nombre_producto' => $producto->nombre,
                         'precio_unitario' => $precio,

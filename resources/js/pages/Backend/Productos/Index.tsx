@@ -66,6 +66,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
@@ -399,6 +400,20 @@ export default function Index({
     const canCreate = hasPermission('comercial.productos.create');
     const canEdit = hasPermission('comercial.productos.edit');
     const canDelete = hasPermission('comercial.productos.delete');
+    const { currency } = useCountry();
+    const stepPrecio = currency.decimals === 0 ? '1' : '0.01';
+    const normalizarPrecio = (valor: number | string | null | undefined) => {
+        const num = Number(valor) || 0;
+        // CLP no usa centavos: 1599,98 queda como 1599.
+        return currency.decimals === 0 ? Math.trunc(num) : num;
+    };
+    const normalizarCantidad = (
+        valor: number | string | null | undefined,
+        pesable: boolean,
+    ) => {
+        const num = Number(valor) || 0;
+        return pesable ? num : Math.trunc(num);
+    };
     const [isOpen, setIsOpen] = useState(false);
     const [editando, setEditando] = useState<Producto | null>(null);
     const [isViewOpen, setIsViewOpen] = useState(false);
@@ -730,9 +745,13 @@ export default function Index({
             setData('descripcion', d.descripcion || '');
         }
         setData('categoria_id', d.categoria_id?.toString() ?? '');
-        setData('precio_compra', d.precio_compra ?? 0);
-        setData('precio_venta', d.precio_venta ?? 0);
-        setData('stock_minimo', d.stock_minimo ?? 0);
+        const esPesable = Boolean(
+            d.medida_pesable ||
+                (d.unidad_medida && d.unidad_medida !== 'unidad'),
+        );
+        setData('precio_compra', normalizarPrecio(d.precio_compra));
+        setData('precio_venta', normalizarPrecio(d.precio_venta));
+        setData('stock_minimo', normalizarCantidad(d.stock_minimo, esPesable));
         setData('unidad_medida', d.unidad_medida ?? 'unidad');
         setData('medida_pesable', d.medida_pesable ?? false);
         setData('tiene_variantes', d.tiene_variantes ?? false);
@@ -768,10 +787,17 @@ export default function Index({
                 sku: sku.sku,
                 imagen: null,
                 imagen_preview: sku.imagen,
-                precio_venta: sku.precio_venta ?? d.precio_venta,
-                precio_compra: sku.precio_compra ?? d.precio_compra,
-                stock: sku.stock ?? 0,
-                stock_minimo: sku.stock_minimo ?? d.stock_minimo,
+                precio_venta: normalizarPrecio(
+                    sku.precio_venta ?? d.precio_venta,
+                ),
+                precio_compra: normalizarPrecio(
+                    sku.precio_compra ?? d.precio_compra,
+                ),
+                stock: normalizarCantidad(sku.stock, esPesable),
+                stock_minimo: normalizarCantidad(
+                    sku.stock_minimo ?? d.stock_minimo,
+                    esPesable,
+                ),
                 almacen_id: '',
                 variante_valores: sku.variante_valores ?? [],
                 labels: sku.labels ?? [],
@@ -1293,22 +1319,31 @@ export default function Index({
             }
         }
 
+        const esPesable = Boolean(
+            (producto as any).medida_pesable ||
+                (producto.unidad_medida &&
+                    producto.unidad_medida !== 'unidad'),
+        );
         setEditando(producto);
         (setData as any)({
             codigo: producto.codigo || '',
             nombre: producto.nombre,
             descripcion: producto.descripcion || '',
             categoria_id: producto.categoria_id?.toString() || '',
-            precio_compra: producto.precio_compra,
-            precio_venta: producto.precio_venta,
+            precio_compra: normalizarPrecio(producto.precio_compra),
+            precio_venta: normalizarPrecio(producto.precio_venta),
             envio_gratis: producto.envio_gratis ?? false,
             envio_gratis_comuna: producto.envio_gratis_comuna ?? "",
             precio_envio: Number(producto.precio_envio ?? 0),
-            comision_cajero_por_unidad:
-                Number(producto.comision_cajero_por_unidad) || 0,
-            stock_minimo: producto.stock_minimo,
+            comision_cajero_por_unidad: normalizarPrecio(
+                producto.comision_cajero_por_unidad,
+            ),
+            stock_minimo: normalizarCantidad(producto.stock_minimo, esPesable),
             fecha_vencimiento: (producto as any).fecha_vencimiento || '',
-            stock: producto.inventario?.cantidad || 0,
+            stock: normalizarCantidad(
+                producto.inventario?.cantidad || 0,
+                esPesable,
+            ),
             warehouse_ids: producto.inventarios
                 ? (producto.inventarios
                       .map((inv) => inv.almacen?.id)
@@ -1351,10 +1386,17 @@ export default function Index({
                     imagen_preview: sku.imagen
                         ? getProductImageUrl(sku.imagen)
                         : null,
-                    precio_venta: sku.precio_venta || producto.precio_venta,
-                    precio_compra: sku.precio_compra || producto.precio_compra,
-                    stock: sku.stock,
-                    stock_minimo: sku.stock_minimo || producto.stock_minimo,
+                    precio_venta: normalizarPrecio(
+                        sku.precio_venta || producto.precio_venta,
+                    ),
+                    precio_compra: normalizarPrecio(
+                        sku.precio_compra || producto.precio_compra,
+                    ),
+                    stock: normalizarCantidad(sku.stock, esPesable),
+                    stock_minimo: normalizarCantidad(
+                        sku.stock_minimo || producto.stock_minimo,
+                        esPesable,
+                    ),
                     almacen_id: '',
                     variante_valores: vvIds,
                     labels: sku.valores.map(
@@ -2872,33 +2914,27 @@ export default function Index({
                                                     </Label>
                                                     <Input
                                                         type="number"
-                                                        step={
-                                                            productoSeVendePorMedida &&
-                                                            data.unidad_medida !==
-                                                                'unidad'
-                                                                ? '0.01'
-                                                                : '1'
-                                                        }
+                                                        min="0"
+                                                        step={stepPrecio}
                                                         value={
                                                             data.precio_compra
                                                         }
                                                         onChange={(e) =>
                                                             setData(
                                                                 'precio_compra',
-                                                                productoSeVendePorMedida &&
-                                                                    data.unidad_medida !==
-                                                                        'unidad'
-                                                                    ? parseFloat(
-                                                                          e
-                                                                              .target
-                                                                              .value,
-                                                                      ) || 0
-                                                                    : Math.floor(
+                                                                currency.decimals ===
+                                                                    0
+                                                                    ? Math.trunc(
                                                                           parseFloat(
                                                                               e
                                                                                   .target
                                                                                   .value,
                                                                           ),
+                                                                      ) || 0
+                                                                    : parseFloat(
+                                                                          e
+                                                                              .target
+                                                                              .value,
                                                                       ) || 0,
                                                             )
                                                         }
@@ -2916,33 +2952,27 @@ export default function Index({
                                                     </Label>
                                                     <Input
                                                         type="number"
-                                                        step={
-                                                            productoSeVendePorMedida &&
-                                                            data.unidad_medida !==
-                                                                'unidad'
-                                                                ? '0.01'
-                                                                : '1'
-                                                        }
+                                                        min="0"
+                                                        step={stepPrecio}
                                                         value={
                                                             data.precio_venta
                                                         }
                                                         onChange={(e) =>
                                                             setData(
                                                                 'precio_venta',
-                                                                productoSeVendePorMedida &&
-                                                                    data.unidad_medida !==
-                                                                        'unidad'
-                                                                    ? parseFloat(
-                                                                          e
-                                                                              .target
-                                                                              .value,
-                                                                      ) || 0
-                                                                    : Math.floor(
+                                                                currency.decimals ===
+                                                                    0
+                                                                    ? Math.trunc(
                                                                           parseFloat(
                                                                               e
                                                                                   .target
                                                                                   .value,
                                                                           ),
+                                                                      ) || 0
+                                                                    : parseFloat(
+                                                                          e
+                                                                              .target
+                                                                              .value,
                                                                       ) || 0,
                                                             )
                                                         }
@@ -3019,7 +3049,7 @@ export default function Index({
                                                     <Input
                                                         type="number"
                                                         min="0"
-                                                        step="0.01"
+                                                        step={stepPrecio}
                                                         value={
                                                             data.comision_cajero_por_unidad
                                                         }
@@ -3565,6 +3595,10 @@ export default function Index({
                                                                                     <td className="px-3 py-2 text-right">
                                                                                         <Input
                                                                                             type="number"
+                                                                                            min="0"
+                                                                                            step={
+                                                                                                stepPrecio
+                                                                                            }
                                                                                             value={
                                                                                                 row.precio_venta
                                                                                             }
@@ -3574,12 +3608,22 @@ export default function Index({
                                                                                                 updateSkuRow(
                                                                                                     i,
                                                                                                     'precio_venta',
-                                                                                                    parseInt(
-                                                                                                        e
-                                                                                                            .target
-                                                                                                            .value,
-                                                                                                    ) ||
-                                                                                                        0,
+                                                                                                    currency.decimals ===
+                                                                                                        0
+                                                                                                        ? Math.trunc(
+                                                                                                              parseFloat(
+                                                                                                                  e
+                                                                                                                      .target
+                                                                                                                      .value,
+                                                                                                              ),
+                                                                                                          ) ||
+                                                                                                              0
+                                                                                                        : parseFloat(
+                                                                                                              e
+                                                                                                                  .target
+                                                                                                                  .value,
+                                                                                                          ) ||
+                                                                                                              0,
                                                                                                 )
                                                                                             }
                                                                                             className="ml-auto h-7 w-20 border-none bg-green-50/50 text-right text-[10px] font-bold"
@@ -3588,6 +3632,10 @@ export default function Index({
                                                                                     <td className="px-3 py-2 text-right">
                                                                                         <Input
                                                                                             type="number"
+                                                                                            min="0"
+                                                                                            step={
+                                                                                                stepPrecio
+                                                                                            }
                                                                                             value={
                                                                                                 row.precio_compra
                                                                                             }
@@ -3597,12 +3645,22 @@ export default function Index({
                                                                                                 updateSkuRow(
                                                                                                     i,
                                                                                                     'precio_compra',
-                                                                                                    parseInt(
-                                                                                                        e
-                                                                                                            .target
-                                                                                                            .value,
-                                                                                                    ) ||
-                                                                                                        0,
+                                                                                                    currency.decimals ===
+                                                                                                        0
+                                                                                                        ? Math.trunc(
+                                                                                                              parseFloat(
+                                                                                                                  e
+                                                                                                                      .target
+                                                                                                                      .value,
+                                                                                                              ),
+                                                                                                          ) ||
+                                                                                                              0
+                                                                                                        : parseFloat(
+                                                                                                              e
+                                                                                                                  .target
+                                                                                                                  .value,
+                                                                                                          ) ||
+                                                                                                              0,
                                                                                                 )
                                                                                             }
                                                                                             className="ml-auto h-7 w-20 border-none bg-primary/5 text-right text-[10px] font-bold"

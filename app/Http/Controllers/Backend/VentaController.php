@@ -112,6 +112,7 @@ class VentaController extends Controller implements HasMiddleware
             'tipo_documento' => 'nullable|in:boleta,factura,nota_credito,cotizacion',
             'cupon_codigo' => 'nullable|string|max:50',
             'currency' => 'nullable|string|max:10',
+            'metodo_pago' => 'nullable|string|max:50',
             'allow_negative_stock' => 'nullable|boolean',
         ]);
 
@@ -229,6 +230,7 @@ class VentaController extends Controller implements HasMiddleware
             'incluye_iva' => $incluyeIva,
             'estado' => $validated['estado'],
             'notas' => $validated['notas'] ?? null,
+            'metodo_pago' => $validated['metodo_pago'] ?? 'efectivo',
             'almacen_id' => $almacenIds[0],
             'tipo_documento' => $tipoDoc,
             'cupon_id' => $cuponId,
@@ -376,6 +378,7 @@ class VentaController extends Controller implements HasMiddleware
             'almacen_ids' => 'nullable|array|min:1',
             'almacen_ids.*' => ['required', Rule::exists('almacenes', 'id')->where('owner_id', $ownerId)],
             'currency' => 'nullable|string|max:10',
+            'metodo_pago' => 'nullable|string|max:50',
         ]);
 
         $estadoAnterior = $venta->estado;
@@ -440,6 +443,7 @@ class VentaController extends Controller implements HasMiddleware
             'incluye_iva' => (bool) $incluyeIva,
             'estado' => $validated['estado'] ?? $venta->estado,
             'notas' => $validated['notas'] ?? $venta->notas,
+            'metodo_pago' => $validated['metodo_pago'] ?? $venta->metodo_pago,
             'almacen_id' => $almacenIdsUpdate ? $almacenIdsUpdate[0] : $venta->almacen_id,
             'currency' => $validated['currency'] ?? $venta->currency ?? $this->resolveCurrency(),
         ]);

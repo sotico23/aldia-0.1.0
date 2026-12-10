@@ -49,13 +49,14 @@ test('new employee with access has a secure random password when none provided',
         'estado' => 'activo',
         'crear_usuario' => true,
         'rol_id' => $role->id,
-        'cargo' => 'Tester',
+        'cargo' => 'cajero',
     ];
 
     $this->actingAs($admin)
         ->from('/empleados')
         ->post('/empleados', $payload)
-        ->assertRedirect('/empleados');
+        ->assertRedirect('/empleados')
+        ->assertSessionHasNoErrors();
 
     $user = User::where('email', 'empleadotest@example.com')->first();
     expect($user)->not->toBeNull();
@@ -110,7 +111,7 @@ test('updating employee to add access works and sets a secure random password', 
         'estado' => 'activo',
         'crear_usuario' => true,
         'rol_id' => $role->id,
-        'cargo' => 'Tester',
+        'cargo' => 'cajero',
         'telefono' => '123456',
         'direccion' => 'Calle Falsa 123',
     ];
@@ -118,7 +119,8 @@ test('updating employee to add access works and sets a secure random password', 
     $this->actingAs($admin)
         ->from('/empleados')
         ->put("/empleados/{$empleado->id}", $payload)
-        ->assertRedirect('/empleados');
+        ->assertRedirect('/empleados')
+        ->assertSessionHasNoErrors();
 
     $user = User::where('email', 'updateaccess@example.com')->first();
     expect($user)->not->toBeNull();

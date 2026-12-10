@@ -79,7 +79,40 @@ class Index extends Component
             $index = (int) $matches[1];
             $producto = Producto::where('owner_id', auth()->user()->getOwnerId())
                 ->find($this->form['productos'][$index]['producto_id'] ?? null);
-            $this->form['productos'][$index]['precio_unitario'] = $producto?->precio_venta ?? 0;
+            $decimales = $this->decimalesMoneda($this->form['currency'] ?? null);
+            $this->form['productos'][$index]['precio_unitario'] = $this->normalizarNumero($producto?->precio_venta ?? 0, $decimales);
+            $this->form['productos'][$index]['cantidad'] = $this->normalizarCantidad(
+                $this->form['productos'][$index]['cantidad'] ?? 1,
+                $producto,
+            );
+        }
+
+        if (preg_match('/^form\.productos\.(\d+)\.(cantidad|precio_unitario)$/', $property, $matches)) {
+            $index = (int) $matches[1];
+            $producto = Producto::where('owner_id', auth()->user()->getOwnerId())
+                ->find($this->form['productos'][$index]['producto_id'] ?? null);
+            $decimales = $this->decimalesMoneda($this->form['currency'] ?? null);
+
+            $this->form['productos'][$index][$matches[2]] = $matches[2] === 'cantidad'
+                ? $this->normalizarCantidad($this->form['productos'][$index]['cantidad'] ?? 1, $producto)
+                : $this->normalizarNumero($this->form['productos'][$index]['precio_unitario'] ?? 0, $decimales);
+        }
+
+        if ($property === 'form.valor_descuento' && ($this->form['tipo_descuento'] ?? 'monto') !== 'porcentaje') {
+            $this->form['valor_descuento'] = $this->normalizarNumero(
+                $this->form['valor_descuento'] ?? 0,
+                $this->decimalesMoneda($this->form['currency'] ?? null),
+            );
+        }
+
+        if ($property === 'form.currency') {
+            $decimales = $this->decimalesMoneda($this->form['currency'] ?? null);
+            foreach ($this->form['productos'] ?? [] as $index => $item) {
+                $this->form['productos'][$index]['precio_unitario'] = $this->normalizarNumero($item['precio_unitario'] ?? 0, $decimales);
+            }
+            if (($this->form['tipo_descuento'] ?? 'monto') === 'monto') {
+                $this->form['valor_descuento'] = $this->normalizarNumero($this->form['valor_descuento'] ?? 0, $decimales);
+            }
         }
     }
 
@@ -183,7 +216,7 @@ class Index extends Component
 
     public function editar(int $id): void
     {
-        $venta = $this->ventas()->with(['detalleVentas', 'almacenes'])->findOrFail($id);
+        $venta = $this->ventas()->with(['detalleVentas.producto', 'almacenes'])->findOrFail($id);
         Gate::authorize('update', $venta);
         $this->abrirFormulario($venta);
     }
@@ -221,10 +254,31 @@ class Index extends Component
         $datos['cliente_id'] = ($datos['cliente_tipo'] ?? null) === 'generico'
             ? null
             : (($datos['cliente_id'] ?? null) ?: null);
-        $datos['productos'] = array_map(fn (array $item): array => [
-            ...$item,
-            'cantidad_retornada' => ($item['cantidad_retornada'] ?? '') === '' ? null : $item['cantidad_retornada'],
-        ], array_values($datos['productos'] ?? []));
+        $decimales = $this->decimalesMoneda($datos['currency'] ?? null);
+        $idsProductos = array_values(array_filter(array_map(
+            fn (array $item): int => (int) ($item['producto_id'] ?? 0),
+            $datos['productos'] ?? [],
+        )));
+        $productosForm = Producto::where('owner_id', auth()->user()->getOwnerId())
+            ->whereIn('id', $idsProductos)
+            ->get()
+            ->keyBy('id');
+        $datos['productos'] = array_map(function (array $item) use ($decimales, $productosForm): array {
+            $producto = $productosForm->get((int) ($item['producto_id'] ?? 0));
+
+            return [
+                ...$item,
+                'cantidad' => $this->normalizarCantidad($item['cantidad'] ?? 1, $producto),
+                'precio_unitario' => $this->normalizarNumero($item['precio_unitario'] ?? 0, $decimales),
+                'cantidad_retornada' => ($item['cantidad_retornada'] ?? '') === '' ? null : $item['cantidad_retornada'],
+            ];
+        }, array_values($datos['productos'] ?? []));
+        if (array_key_exists('valor_descuento', $datos)) {
+            $datos['valor_descuento'] = $this->normalizarNumero(
+                $datos['valor_descuento'] ?? 0,
+                ($datos['tipo_descuento'] ?? 'monto') === 'porcentaje' ? 2 : $decimales,
+            );
+        }
         $request = Request::create('/ventas', 'POST', $datos);
 
         if ($venta) {
@@ -309,7 +363,9 @@ class Index extends Component
             'almacenes' => $this->formOpen ? Almacen::where('owner_id', $owner)
                 ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', $this->form['almacen_ids'] ?? []))->orderBy('nombre')->get(['id', 'nombre']) : collect(),
             'productos' => $this->formOpen ? Producto::where('owner_id', $owner)
-                ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', array_column($this->form['productos'] ?? [], 'producto_id')))->orderBy('nombre')->get(['id', 'nombre', 'codigo', 'envase_retornable']) : collect(),
+                ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', array_column($this->form['productos'] ?? [], 'producto_id')))
+                ->orderBy('nombre')
+                ->get(['id', 'nombre', 'codigo', 'envase_retornable', 'medida_pesable', 'unidad_medida']) : collect(),
             'ventaDetalle' => $this->detalle === null ? null : $base->with(['cliente', 'almacen', 'detalleVentas.producto', 'almacenes', 'egresosMarketplace.sourceWarehouse'])->find($this->detalle),
             'repartidores' => $this->ventaEntrega === null ? [] : app(EntregaController::class)->repartidoresDisponibles($owner),
             'moneda' => Currency::fromCountry(auth()->user()->country ?? 'CL')->value,
@@ -322,6 +378,9 @@ class Index extends Component
     {
         $this->resetValidation();
         $this->editando = $venta?->id;
+        $currency = $venta?->currency ?? Currency::fromCountry(auth()->user()->country ?? 'CL')->value;
+        $decimales = $this->decimalesMoneda($currency);
+        $tipoDescuento = $venta?->tipo_descuento ?? 'monto';
         $this->form = [
             'numero_factura' => $venta?->numero ?? ('V-'.str()->ulid()),
             'cliente_id' => $venta?->cliente_id ?? '',
@@ -332,24 +391,60 @@ class Index extends Component
             'cliente_direccion' => '',
             'fecha' => $venta?->fecha?->toDateString() ?? now()->toDateString(),
             'estado' => $venta?->estado ?? 'pendiente',
+            'metodo_pago' => $venta?->metodo_pago ?? 'efectivo',
             'tipo_documento' => $venta?->tipo_documento ?? 'boleta',
             'incluye_iva' => $venta ? (bool) $venta->incluye_iva : true,
-            'tipo_descuento' => $venta?->tipo_descuento ?? 'monto',
-            'valor_descuento' => $venta?->valor_descuento ?? 0,
+            'tipo_descuento' => $tipoDescuento,
+            'valor_descuento' => $this->normalizarNumero(
+                $venta?->valor_descuento ?? 0,
+                $tipoDescuento === 'porcentaje' ? 2 : $decimales,
+            ),
             'cupon_codigo' => '',
             'notas' => $venta?->notas ?? '',
-            'currency' => $venta?->currency ?? Currency::fromCountry(auth()->user()->country ?? 'CL')->value,
+            'currency' => $currency,
             'almacen_ids' => $venta
                 ? $venta->almacenes->pluck('id')->whenEmpty(fn (Collection $ids) => $ids->merge(array_filter([$venta->almacen_id])))->map(fn ($id) => (string) $id)->all()
                 : [],
             'productos' => $venta?->detalleVentas->map(fn ($item) => [
                 'producto_id' => $item->producto_id,
-                'cantidad' => $item->cantidad,
-                'precio_unitario' => $item->precio_unitario,
+                'cantidad' => $this->normalizarCantidad($item->cantidad, $item->producto),
+                'precio_unitario' => $this->normalizarNumero($item->precio_unitario, $decimales),
                 'cantidad_retornada' => $item->cantidad_retornada,
             ])->all() ?? [],
         ];
         $this->formOpen = true;
+    }
+
+    private function decimalesMoneda(?string $currency): int
+    {
+        return Currency::tryFrom((string) $currency)?->decimals()
+            ?? Currency::fromCountry(auth()->user()->country ?? 'CL')->decimals();
+    }
+
+    private function normalizarNumero(mixed $valor, int $decimales = 0): int|float
+    {
+        if ($decimales === 0) {
+            // Para monedas sin decimales (CLP) se descartan los centavos en
+            // lugar de redondear: 1599,98 debe quedar como 1599.
+            return (int) ((float) $valor);
+        }
+
+        $redondeado = round((float) $valor, $decimales);
+
+        return $redondeado == (int) $redondeado ? (int) $redondeado : $redondeado;
+    }
+
+    private function normalizarCantidad(mixed $valor, ?Producto $producto = null): int|float
+    {
+        $esPesable = $producto !== null
+            && ($producto->medida_pesable || in_array($producto->unidad_medida, ['kg', 'lt'], true));
+        $numero = (float) $valor;
+
+        if (! $esPesable || $numero == (int) $numero) {
+            return max(1, (int) $numero);
+        }
+
+        return round($numero, 3);
     }
 
     private function ventas(): Builder

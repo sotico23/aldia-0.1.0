@@ -109,6 +109,88 @@ test('crea, modifica y elimina una venta desde las acciones Livewire', function 
     $this->assertModelMissing($venta);
 });
 
+test('el formulario normaliza precios y cantidades a enteros en CLP', function () {
+    $owner = User::factory()->create();
+    foreach (['ventas.ventas.viewAny', 'ventas.ventas.create'] as $permiso) {
+        $owner->givePermissionTo(Permission::findOrCreate($permiso));
+    }
+    $this->actingAs($owner);
+    $ownerId = $owner->getOwnerId();
+    $cliente = Cliente::factory()->create(['owner_id' => $ownerId, 'activo' => true]);
+    $almacen = Almacen::factory()->create(['owner_id' => $ownerId, 'activo' => true]);
+    $producto = Producto::factory()->create([
+        'owner_id' => $ownerId,
+        'activo' => true,
+        'envase_retornable' => false,
+        'medida_pesable' => false,
+        'unidad_medida' => 'unidad',
+        'precio_venta' => 1599.98,
+    ]);
+
+    Livewire::test(Index::class)
+        ->call('nueva')
+        ->set('form.numero_factura', 'LIVEWIRE-SIN-DECIMALES')
+        ->set('form.cliente_id', (string) $cliente->id)
+        ->set('form.almacen_ids', [(string) $almacen->id])
+        ->set('form.productos.0.producto_id', (string) $producto->id)
+        ->assertSet('form.productos.0.precio_unitario', 1599)
+        ->set('form.productos.0.cantidad', 5.002)
+        ->assertSet('form.productos.0.cantidad', 5)
+        ->call('guardar')
+        ->assertHasNoErrors()
+        ->assertSet('mensaje', 'Venta creada.');
+
+    $venta = Venta::where('numero', 'LIVEWIRE-SIN-DECIMALES')->sole();
+    $detalle = $venta->detalleVentas()->sole();
+
+    expect((float) $detalle->cantidad)->toBe(5.0)
+        ->and((float) $detalle->precio_unitario)->toBe(1599.0);
+});
+
+test('el formulario permite elegir efectivo o transferencia y guarda el método de pago', function () {
+    $owner = User::factory()->create();
+    foreach (['ventas.ventas.viewAny', 'ventas.ventas.create'] as $permiso) {
+        $owner->givePermissionTo(Permission::findOrCreate($permiso));
+    }
+    $this->actingAs($owner);
+    $ownerId = $owner->getOwnerId();
+    $cliente = Cliente::factory()->create(['owner_id' => $ownerId, 'activo' => true]);
+    $almacen = Almacen::factory()->create(['owner_id' => $ownerId, 'activo' => true]);
+    $producto = Producto::factory()->create([
+        'owner_id' => $ownerId,
+        'activo' => true,
+        'envase_retornable' => false,
+        'precio_venta' => 2500,
+    ]);
+
+    $pagina = Livewire::test(Index::class)
+        ->call('nueva')
+        ->assertSet('form.metodo_pago', 'efectivo')
+        ->assertSee('Efectivo')
+        ->assertSee('Transferencia')
+        ->set('form.numero_factura', 'LIVEWIRE-TRANSFERENCIA')
+        ->set('form.cliente_id', (string) $cliente->id)
+        ->set('form.almacen_ids', [(string) $almacen->id])
+        ->set('form.productos.0.producto_id', (string) $producto->id)
+        ->set('form.metodo_pago', 'transferencia')
+        ->call('guardar')
+        ->assertHasNoErrors()
+        ->assertSet('mensaje', 'Venta creada.');
+
+    $venta = Venta::where('numero', 'LIVEWIRE-TRANSFERENCIA')->sole();
+
+    expect($venta->metodo_pago)->toBe('transferencia');
+
+    $pagina->call('editar', $venta->id)
+        ->assertSet('form.metodo_pago', 'transferencia')
+        ->set('form.metodo_pago', 'efectivo')
+        ->call('guardar')
+        ->assertHasNoErrors()
+        ->assertSet('mensaje', 'Venta actualizada.');
+
+    expect($venta->fresh()->metodo_pago)->toBe('efectivo');
+});
+
 test('una acción Livewire rechaza ventas de otra empresa', function () {
     $owner = User::factory()->create();
     $owner->givePermissionTo(Permission::findOrCreate('ventas.ventas.viewAny'));

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -382,4 +383,49 @@ test('el marketplace web y la API del APK shop exponen cuentas bancarias, binanc
         'slug' => $profile->slug,
         'pedidoId' => $pedido->id,
     ]));
+});
+
+test('el vendedor ve los productos de un pedido creado con el checkout web', function () {
+    [$owner, $profile, , $producto] = setupStoreForPaymentTests();
+
+    $owner->givePermissionTo(
+        Permission::firstOrCreate(['name' => 'comercial.oportunidades.viewAny']),
+    );
+
+    $buyer = User::factory()->create();
+
+    $this->actingAs($buyer)
+        ->post(route('tienda.checkout', $profile->slug), [
+            'public_profile_id' => $profile->id,
+            'nombre_cliente' => 'Comprador Web',
+            'metodo_pago' => 'efectivo',
+            'items' => [['producto_id' => $producto->id, 'cantidad' => 2]],
+        ])
+        ->assertRedirect();
+
+    $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->latest('id')->firstOrFail();
+
+    expect($pedido->items()->count())->toBe(1)
+        ->and($pedido->items()->sole()->nombre_producto)->toBe($producto->nombre)
+        ->and($pedido->items()->sole()->owner_id)->toBe($owner->getOwnerId());
+
+    // El comprador sigue viendo el resumen de su pedido.
+    $this->actingAs($buyer)
+        ->get(route('tienda.confirmacion', [
+            'slug' => $profile->slug,
+            'pedidoId' => $pedido->id,
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('marketplace/Confirmacion')
+            ->has('pedido.items', 1));
+
+    // El vendedor ve los productos solicitados en el detalle del pedido.
+    $this->actingAs($owner)
+        ->get(route('pedidos-recibidos.show', $pedido))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Backend/PedidosRecibidos/Show')
+            ->has('pedido.items', 1)
+            ->where('pedido.items.0.nombre_producto', $producto->nombre));
 });

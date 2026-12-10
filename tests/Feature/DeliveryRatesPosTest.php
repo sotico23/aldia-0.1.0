@@ -166,6 +166,8 @@ test('POS aplica la tarifa configurada y crea un despacho con sus productos', fu
             'has_delivery' => true,
             'delivery_rate_id' => $rate->id,
             'delivery_cost' => 1,
+            'delivery_recipient_name' => 'María Receptora',
+            'delivery_phone' => '+56 9 1234 5678',
             'delivery_address' => 'Av. Central 123, Providencia',
             'almacen_id' => $almacen->id,
         ])
@@ -214,6 +216,8 @@ test('POS calcula una tarifa fija por kilómetro en el servidor', function () {
             'delivery_rate_id' => $rate->id,
             'delivery_cost' => 0,
             'delivery_distance_km' => 3.2,
+            'delivery_recipient_name' => 'María Receptora',
+            'delivery_phone' => '+56 9 1234 5678',
             'delivery_address' => 'Av. Central 123, Providencia',
             'almacen_id' => $almacen->id,
         ])
@@ -246,6 +250,8 @@ test('POS admite monto manual y no acepta tarifas de otro tenant', function () {
             'has_delivery' => true,
             'delivery_cost' => 2750,
             'delivery_distance_km' => 8.5,
+            'delivery_recipient_name' => 'María Receptora',
+            'delivery_phone' => '+56 9 1234 5678',
             'delivery_address' => 'Av. Central 123, Providencia',
             'almacen_id' => $almacen->id,
         ])
@@ -282,6 +288,8 @@ test('POS admite monto manual y no acepta tarifas de otro tenant', function () {
             'has_delivery' => true,
             'delivery_rate_id' => $otherRate->id,
             'delivery_cost' => 1,
+            'delivery_recipient_name' => 'María Receptora',
+            'delivery_phone' => '+56 9 1234 5678',
             'delivery_address' => 'Av. Central 123, Providencia',
             'almacen_id' => $almacen->id,
         ])
