@@ -195,8 +195,15 @@ class DeliveryOrdenController extends Controller
                 ->get()
                 ->filter(function (Pedido $pedido) use ($repartidor) {
                     if ($pedido->destino_lat === null || $pedido->destino_lng === null) {
-                        return $pedido->entrega !== null
-                            && (int) $pedido->owner_id === (int) $repartidor->owner_id;
+                        // Sin coordenadas de destino: no se puede filtrar por distancia.
+                        // Para empleados la consulta ya filtra por owner_id; para
+                        // freelancers se acepta si es de su empresa o del marketplace.
+                        if ($repartidor->isFreelancer()) {
+                            return (int) $pedido->owner_id === (int) $repartidor->owner_id
+                                || $pedido->dispatch_mode === Pedido::DISPATCH_MARKETPLACE;
+                        }
+
+                        return true;
                     }
 
                     $distancia = $repartidor->distanciaA((float) $pedido->destino_lat, (float) $pedido->destino_lng);
