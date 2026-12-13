@@ -16,6 +16,7 @@ use App\Notifications\NuevoPedidoNotification;
 use App\Rules\AvailablePaymentMethod;
 use App\Scopes\OwnerScope;
 use App\Services\PaymentGatewayResolver;
+use App\Support\MarketplaceCart;
 use App\Traits\ErpSyncTrait;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -179,6 +180,9 @@ class PedidoController extends Controller
 
         // --- MANEJO DE PAGOS ---
         $metodoPago = strtolower($validated['metodo_pago'] ?? 'efectivo');
+        if (in_array($metodoPago, ['paypal', 'mercadopago', 'webpay'], true)) {
+            MarketplaceCart::rememberPayment($pedido, $validated['items']);
+        }
 
         if ($metodoPago === 'paypal') {
             return redirect()->route('paypal.pay', ['pedidoId' => $pedido->id]);
@@ -202,6 +206,8 @@ class PedidoController extends Controller
                 NotificationHelper::send($comprador, new ActualizacionEstadoPedidoNotification($pedido, 'pendiente', 'confirmado'));
             }
         }
+
+        MarketplaceCart::removePurchased($publicProfile->id, $validated['items']);
 
         return redirect()->route('tienda.confirmacion', [
             'slug' => $publicProfile->slug,

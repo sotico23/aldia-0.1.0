@@ -11,6 +11,7 @@ use App\Models\StoreReaction;
 use App\Models\StoreReview;
 use App\Scopes\OwnerScope;
 use App\Services\PaymentGatewayResolver;
+use App\Support\MarketplaceCart;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -49,6 +50,15 @@ class MarketplaceStore extends Component
     public function mount(string $slug): void
     {
         $this->slug = $slug;
+        $this->hydrate();
+    }
+
+    public function hydrate(): void
+    {
+        if ($store = $this->store()) {
+            MarketplaceCart::reconcilePayment($store->id);
+        }
+
         $this->carrito = session()->get($this->carritoKey(), []);
     }
 
@@ -452,6 +462,6 @@ class MarketplaceStore extends Component
     {
         $store = $this->store();
 
-        return 'carrito_tienda_'.($store?->id ?? $this->slug);
+        return MarketplaceCart::key($store?->id ?? $this->slug);
     }
 }

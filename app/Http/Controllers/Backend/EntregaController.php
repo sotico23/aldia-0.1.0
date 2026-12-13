@@ -283,9 +283,17 @@ class EntregaController extends Controller implements HasMiddleware
 
             $entrega = Entrega::create($validated);
             if (isset($pedido) && $pedidoOrigen !== null) {
-                $entrega->items()->createMany($pedido->items()->whereNotNull('producto_id')->get()->map(
-                    fn ($item): array => ['producto_id' => $item->producto_id, 'cantidad_pedida' => $item->cantidad, 'owner_id' => $ownerId],
-                )->all());
+                $items = $pedido->items()
+                    ->with(['producto' => fn ($query) => $query->withTrashed()])
+                    ->whereNotNull('producto_id')
+                    ->get();
+
+                $entrega->items()->createMany($items->map(fn ($item): array => [
+                    'producto_id' => $item->producto_id,
+                    'cantidad_pedida' => $item->cantidad,
+                    'unidad_medida' => $item->producto->unidad_medida ?? 'unidad',
+                    'owner_id' => $ownerId,
+                ])->all());
             } else {
                 $this->syncItemsFromVenta($entrega, $ownerId);
             }

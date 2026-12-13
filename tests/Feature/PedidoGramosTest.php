@@ -271,3 +271,32 @@ test('crear accepts multiple items with decimal quantities', function () {
         'cantidad' => 0.750,
     ]);
 });
+
+
+test('checkout clears purchased cart only after accepting the order', function () {
+    $key = \App\Support\MarketplaceCart::key($this->publicProfile->id);
+    $otherKey = \App\Support\MarketplaceCart::key('otra-tienda');
+    $cart = [$this->producto->id => 0.500];
+    $this->actingAs($this->customer)->withSession([
+        $key => $cart,
+        $otherKey => [123 => 2],
+    ]);
+
+    $data = [
+        'public_profile_id' => $this->publicProfile->id,
+        'items' => [['producto_id' => $this->producto->id, 'cantidad' => 0.500]],
+        'nombre_cliente' => 'Cliente Test',
+        'metodo_pago' => 'efectivo',
+    ];
+    $url = route('tienda.checkout', $this->publicProfile->slug);
+
+    $this->post($url, [...$data, 'nombre_cliente' => ''])
+        ->assertSessionHasErrors('nombre_cliente')
+        ->assertSessionHas($key, $cart);
+
+    $this->post($url, $data)
+        ->assertRedirect()
+        ->assertSessionHasNoErrors()
+        ->assertSessionMissing($key)
+        ->assertSessionHas($otherKey, [123 => 2]);
+});
