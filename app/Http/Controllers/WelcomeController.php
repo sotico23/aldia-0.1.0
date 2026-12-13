@@ -44,6 +44,7 @@ class WelcomeController extends Controller
                 'quienes_somos' => $settings->nav_quienes_somos_label ?? 'Quiénes Somos',
                 'feedback_visible' => $settings->nav_feedback_visible ?? true,
                 'feedback' => $settings->nav_feedback_label ?? 'Feedback',
+                'feedback_icon_image' => $settings->nav_feedback_icon_image ?? null,
                 'fundacion_visible' => $settings->nav_fundacion_visible ?? true,
                 'fundacion' => $settings->nav_fundacion_label ?? 'Nuestra Fundación',
             ],
@@ -187,6 +188,50 @@ class WelcomeController extends Controller
         ]);
     }
 
+    public function apkDownload(): RedirectResponse|Response
+    {
+        $user = auth()->user();
+        abort_unless($user?->hasRole('Master'), 403);
+
+        $settings = WebSetting::getSettings();
+        $nav = $this->buildNav($settings);
+
+        return Inertia::render('Frontend/ApkDownload', [
+            'title' => $settings->apk_east_title ?? 'Descarga de APKs',
+            'subtitle' => 'Descarga nuestras aplicaciones móviles y gestiona tu negocio desde cualquier lugar.',
+            'apk' => [
+                'download_visible' => $settings->apk_download_visible ?? false,
+                'east' => [
+                    'title' => $settings->apk_east_title ?? 'Descargar App RedCliente',
+                    'subtitle' => $settings->apk_east_subtitle ?? 'Lleva tu negocio en el bolsillo con nuestra app para clientes.',
+                    'file' => $settings->apk_east_file,
+                    'photos_count' => $settings->apk_east_photos_count ?? 3,
+                    'photo_1' => $settings->apk_east_photo_1 ?? '',
+                    'photo_2' => $settings->apk_east_photo_2 ?? '',
+                    'photo_3' => $settings->apk_east_photo_3 ?? '',
+                    'photo_4' => $settings->apk_east_photo_4 ?? '',
+                    'photo_5' => $settings->apk_east_photo_5 ?? '',
+                ],
+                'repartidor' => [
+                    'title' => $settings->apk_repartidor_title ?? 'Descargar App Repartidores',
+                    'subtitle' => $settings->apk_repartidor_subtitle ?? 'Gestiona tus repartos con nuestra app para repartidores.',
+                    'file' => $settings->apk_repartidor_file,
+                    'photos_count' => $settings->apk_repartidor_photos_count ?? 3,
+                    'photo_1' => $settings->apk_repartidor_photo_1 ?? '',
+                    'photo_2' => $settings->apk_repartidor_photo_2 ?? '',
+                    'photo_3' => $settings->apk_repartidor_photo_3 ?? '',
+                    'photo_4' => $settings->apk_repartidor_photo_4 ?? '',
+                    'photo_5' => $settings->apk_repartidor_photo_5 ?? '',
+                ],
+            ],
+            'web_settings' => [
+                'app_name' => $settings->app_name,
+                'app_logo' => $settings->app_logo,
+            ],
+            'nav' => $nav,
+        ]);
+    }
+
     public function terminos(): RedirectResponse|Response
     {
         $settings = WebSetting::getSettings();
@@ -267,6 +312,7 @@ class WelcomeController extends Controller
             'quienes_somos' => $settings->nav_quienes_somos_label ?? 'Quiénes Somos',
             'feedback_visible' => $settings->nav_feedback_visible ?? true,
             'feedback' => $settings->nav_feedback_label ?? 'Feedback',
+            'feedback_icon_image' => $settings->nav_feedback_icon_image ?? null,
             'fundacion_visible' => $settings->nav_fundacion_visible ?? true,
             'fundacion' => $settings->nav_fundacion_label ?? 'Nuestra Fundación',
             'terminos_visible' => $settings->web_terminos_visible ?? true,

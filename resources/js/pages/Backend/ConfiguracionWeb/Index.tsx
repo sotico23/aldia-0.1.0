@@ -1,4 +1,4 @@
-import { Deferred, Head, Link, useForm } from '@inertiajs/react';
+﻿import { Deferred, Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
 import {
     LayoutGrid,
@@ -97,7 +97,7 @@ const themeColorFields: {
     {
         key: 'accent_color',
         label: 'Color de acento',
-        description: 'Resaltados, gráficos e indicadores',
+        description: 'Resaltados, grÃ¡ficos e indicadores',
     },
 ];
 
@@ -161,6 +161,25 @@ interface WebSetting {
     whatsapp_contact_url?: string | null;
     telegram_login_bot_token?: string;
     telegram_login_redirect_uri?: string;
+    apk_download_visible?: boolean;
+    apk_east_title?: string;
+    apk_east_subtitle?: string;
+    apk_east_file?: string;
+    apk_east_photos_count?: number;
+    apk_east_photo_1?: string;
+    apk_east_photo_2?: string;
+    apk_east_photo_3?: string;
+    apk_east_photo_4?: string;
+    apk_east_photo_5?: string;
+    apk_repartidor_title?: string;
+    apk_repartidor_subtitle?: string;
+    apk_repartidor_file?: string;
+    apk_repartidor_photos_count?: number;
+    apk_repartidor_photo_1?: string;
+    apk_repartidor_photo_2?: string;
+    apk_repartidor_photo_3?: string;
+    apk_repartidor_photo_4?: string;
+    apk_repartidor_photo_5?: string;
 }
 
 interface FormFields {
@@ -233,50 +252,77 @@ interface FormFields {
     telegram_login_bot_name: string;
     telegram_login_bot_token: string;
     telegram_login_redirect_uri: string;
+    apk: {
+        download_visible: boolean;
+        east: {
+            title: string;
+            subtitle: string;
+            file: string;
+            file_file: File | null;
+            photos_count: number;
+            photo_1: { url: string; file: File | null };
+            photo_2: { url: string; file: File | null };
+            photo_3: { url: string; file: File | null };
+            photo_4: { url: string; file: File | null };
+            photo_5: { url: string; file: File | null };
+        };
+        repartidor: {
+            title: string;
+            subtitle: string;
+            file: string;
+            file_file: File | null;
+            photos_count: number;
+            photo_1: { url: string; file: File | null };
+            photo_2: { url: string; file: File | null };
+            photo_3: { url: string; file: File | null };
+            photo_4: { url: string; file: File | null };
+            photo_5: { url: string; file: File | null };
+        };
+    };
 }
 
 const defaultHero = {
     titulo: 'Gestiona tu negocio como un experto',
     subtitulo:
-        'La plataforma todo-en-uno que necesitas para hacer crecer tu empresa. Desde inventario hasta facturación, todo en un solo lugar.',
+        'La plataforma todo-en-uno que necesitas para hacer crecer tu empresa. Desde inventario hasta facturaciÃ³n, todo en un solo lugar.',
     boton_principal: 'Comenzar gratis',
     boton_secundario: 'Ver demo',
-    badge: '¡Nuevo! IA integrada para predicción de inventario',
+    badge: 'Â¡Nuevo! IA integrada para predicciÃ³n de inventario',
 };
 
 const defaultCaracteristicas: Caracteristica[] = [
     {
-        icono: '📊',
+        icono: 'ðŸ“Š',
         titulo: 'Dashboard Inteligente',
         descripcion:
-            'Visualiza tus métricas en tiempo real con gráficos interactivos',
+            'Visualiza tus mÃ©tricas en tiempo real con grÃ¡ficos interactivos',
     },
     {
-        icono: '👥',
-        titulo: 'Gestión de Clientes',
+        icono: 'ðŸ‘¥',
+        titulo: 'GestiÃ³n de Clientes',
         descripcion:
             'CRM completo para gestionar prospectos, oportunidades y clientes',
     },
     {
-        icono: '📦',
+        icono: 'ðŸ“¦',
         titulo: 'Control de Inventario',
         descripcion:
-            'Gestiona tu stock con alertas automáticas y múltiples almacenes',
+            'Gestiona tu stock con alertas automÃ¡ticas y mÃºltiples almacenes',
     },
     {
-        icono: '💰',
-        titulo: 'Facturación Electrónica',
-        descripcion: 'Emite facturas, cotizaciones y gestiona tu tesorería',
+        icono: 'ðŸ’°',
+        titulo: 'FacturaciÃ³n ElectrÃ³nica',
+        descripcion: 'Emite facturas, cotizaciones y gestiona tu tesorerÃ­a',
     },
     {
-        icono: '📈',
+        icono: 'ðŸ“ˆ',
         titulo: 'Reportes Avanzados',
-        descripcion: 'Toma decisiones basadas en datos con análisis detallados',
+        descripcion: 'Toma decisiones basadas en datos con anÃ¡lisis detallados',
     },
     {
-        icono: '🔗',
+        icono: 'ðŸ”—',
         titulo: 'Integraciones',
-        descripcion: 'Conecta con pasarelas de pago, envíos y más',
+        descripcion: 'Conecta con pasarelas de pago, envÃ­os y mÃ¡s',
     },
 ];
 
@@ -289,7 +335,7 @@ const defaultPlanes: Plan[] = [
         popular: false,
         caracteristicas: [
             'Hasta 10 clientes',
-            'Gestión básica de inventario',
+            'GestiÃ³n bÃ¡sica de inventario',
             '1 usuario administrador',
             'Reportes simples',
             'Soporte por email',
@@ -303,9 +349,9 @@ const defaultPlanes: Plan[] = [
         popular: false,
         caracteristicas: [
             'Hasta 100 clientes',
-            'Gestión completa de inventario',
+            'GestiÃ³n completa de inventario',
             '3 usuarios',
-            'Facturación electrónica',
+            'FacturaciÃ³n electrÃ³nica',
             'Reportes avanzados',
             'Soporte prioritario',
         ],
@@ -314,15 +360,15 @@ const defaultPlanes: Plan[] = [
         nombre: 'Premium',
         precio: '$99',
         periodo: '/mes',
-        descripcion: 'Para pequeñas empresas',
+        descripcion: 'Para pequeÃ±as empresas',
         popular: true,
         caracteristicas: [
             'Clientes ilimitados',
-            'Gestión de proveedores',
+            'GestiÃ³n de proveedores',
             '10 usuarios',
-            'Facturación electrónica completa',
+            'FacturaciÃ³n electrÃ³nica completa',
             'Reportes detallados',
-            'Múltiples almacenes',
+            'MÃºltiples almacenes',
             'Integraciones',
             'Soporte por chat',
         ],
@@ -336,12 +382,12 @@ const defaultPlanes: Plan[] = [
         caracteristicas: [
             'Todo del plan Premium',
             'Usuarios ilimitados',
-            'Múltiples sucursales',
-            'Gestión de empleados',
+            'MÃºltiples sucursales',
+            'GestiÃ³n de empleados',
             'Control de acceso avanzado',
-            'Auditoría completa',
-            'Personalización completa',
-            'Soporte telefónico',
+            'AuditorÃ­a completa',
+            'PersonalizaciÃ³n completa',
+            'Soporte telefÃ³nico',
         ],
     },
     {
@@ -353,9 +399,9 @@ const defaultPlanes: Plan[] = [
         caracteristicas: [
             'Todo del plan Enterprise',
             'Servidor dedicado',
-            '部署 local',
-            'Personalización de marca',
-            'Capacitación dedicada',
+            'éƒ¨ç½² local',
+            'PersonalizaciÃ³n de marca',
+            'CapacitaciÃ³n dedicada',
             'Gerente de cuenta',
             'SLA garantizado',
             'Soporte 24/7',
@@ -364,33 +410,35 @@ const defaultPlanes: Plan[] = [
 ];
 
 const defaultCta = {
-    titulo: '¿Listo para transformar tu negocio?',
-    descripcion: 'Únete a miles de empresas que ya están creciendo con GrowERP',
+    titulo: 'Â¿Listo para transformar tu negocio?',
+    descripcion: 'Ãšnete a miles de empresas que ya estÃ¡n creciendo con GrowERP',
     boton: 'Crear cuenta gratis',
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/dashboard' },
-    { title: 'Configuración Web', href: '/configuracion-web' },
+    { title: 'ConfiguraciÃ³n Web', href: '/configuracion-web' },
 ];
 
+const apkGroups = ['east', 'repartidor'] as const;
+
 const iconos = [
-    '📊',
-    '👥',
-    '📦',
-    '💰',
-    '📈',
-    '🔗',
-    '🏭',
-    '🚚',
-    '🛒',
-    '⚙️',
-    '📋',
-    '💼',
-    '🎯',
-    '✅',
-    '⭐',
-    '🚀',
+    'ðŸ“Š',
+    'ðŸ‘¥',
+    'ðŸ“¦',
+    'ðŸ’°',
+    'ðŸ“ˆ',
+    'ðŸ”—',
+    'ðŸ­',
+    'ðŸšš',
+    'ðŸ›’',
+    'âš™ï¸',
+    'ðŸ“‹',
+    'ðŸ’¼',
+    'ðŸŽ¯',
+    'âœ…',
+    'â­',
+    'ðŸš€',
 ];
 
 function ImageUploadField({
@@ -502,8 +550,8 @@ function ImageUploadField({
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
                                 {accept.includes('ico')
-                                    ? 'PNG, ICO, SVG · máx 512 KB'
-                                    : 'PNG, JPG, SVG, WebP · máx 2 MB'}
+                                    ? 'PNG, ICO, SVG Â· mÃ¡x 512 KB'
+                                    : 'PNG, JPG, SVG, WebP Â· mÃ¡x 2 MB'}
                             </p>
                         </div>
                         <input
@@ -643,6 +691,33 @@ export default function Index({
         telegram_login_bot_name: settings.telegram_login_bot_name || '',
         telegram_login_bot_token: settings.telegram_login_bot_token || '',
         telegram_login_redirect_uri: settings.telegram_login_redirect_uri || '',
+        apk: {
+            download_visible: settings.apk_download_visible || false,
+            east: {
+                title: settings.apk_east_title || 'Descargar App RedCliente',
+                subtitle: settings.apk_east_subtitle || 'Lleva tu negocio en el bolsillo con nuestra app para clientes.',
+                file: settings.apk_east_file || '',
+                file_file: null as File | null,
+                photos_count: settings.apk_east_photos_count ?? 3,
+                photo_1: { url: settings.apk_east_photo_1 || '', file: null as File | null },
+                photo_2: { url: settings.apk_east_photo_2 || '', file: null as File | null },
+                photo_3: { url: settings.apk_east_photo_3 || '', file: null as File | null },
+                photo_4: { url: settings.apk_east_photo_4 || '', file: null as File | null },
+                photo_5: { url: settings.apk_east_photo_5 || '', file: null as File | null },
+            },
+            repartidor: {
+                title: settings.apk_repartidor_title || 'Descargar App Repartidores',
+                subtitle: settings.apk_repartidor_subtitle || 'Gestiona tus repartos con nuestra app para repartidores.',
+                file: settings.apk_repartidor_file || '',
+                file_file: null as File | null,
+                photos_count: settings.apk_repartidor_photos_count ?? 3,
+                photo_1: { url: settings.apk_repartidor_photo_1 || '', file: null as File | null },
+                photo_2: { url: settings.apk_repartidor_photo_2 || '', file: null as File | null },
+                photo_3: { url: settings.apk_repartidor_photo_3 || '', file: null as File | null },
+                photo_4: { url: settings.apk_repartidor_photo_4 || '', file: null as File | null },
+                photo_5: { url: settings.apk_repartidor_photo_5 || '', file: null as File | null },
+            },
+        },
     });
 
     const [activeSection, setActiveSection] = useState('general');
@@ -723,7 +798,7 @@ export default function Index({
     const disconnectTelegramLogin = async () => {
         if (
             !window.confirm(
-                '¿Estás seguro de que deseas desvincular el bot de Telegram Login? Se eliminarán las credenciales guardadas y se desactivará el inicio de sesión con Telegram.',
+                'Â¿EstÃ¡s seguro de que deseas desvincular el bot de Telegram Login? Se eliminarÃ¡n las credenciales guardadas y se desactivarÃ¡ el inicio de sesiÃ³n con Telegram.',
             )
         ) {
             return;
@@ -758,9 +833,9 @@ export default function Index({
         setData('caracteristicas', [
             ...data.caracteristicas!,
             {
-                icono: '📊',
-                titulo: 'Nueva característica',
-                descripcion: 'Descripción',
+                icono: 'ðŸ“Š',
+                titulo: 'Nueva caracterÃ­stica',
+                descripcion: 'DescripciÃ³n',
             },
         ]);
     };
@@ -783,7 +858,7 @@ export default function Index({
 
     const addPlanCaracteristica = (planIndex: number) => {
         const newPlanes = [...data.planes!];
-        newPlanes[planIndex].caracteristicas.push('Nueva característica');
+        newPlanes[planIndex].caracteristicas.push('Nueva caracterÃ­stica');
         setData('planes', newPlanes);
     };
 
@@ -815,13 +890,79 @@ export default function Index({
                 periodo: '/mes',
                 duracion_valor: 1,
                 duracion_unidad: 'months',
-                descripcion: 'Descripción del plan',
+                descripcion: 'DescripciÃ³n del plan',
                 popular: false,
-                caracteristicas: ['Característica 1'],
+                caracteristicas: ['CaracterÃ­stica 1'],
                 permisos: [],
             },
         ]);
     };
+
+    const toggleApkDownloadVisible = () => {
+        setData('apk', { ...data.apk!, download_visible: !data.apk!.download_visible });
+    };
+
+    const updateApkScalar = (
+        group: 'east' | 'repartidor',
+        field: 'title' | 'subtitle' | 'file' | 'photos_count',
+        value: string | number,
+    ) => {
+        setData('apk', {
+            ...data.apk!,
+            [group]: { ...data.apk![group], [field]: value },
+        });
+    };
+
+    const updateApkPhotoUrl = (
+        group: 'east' | 'repartidor',
+        index: number,
+        value: string,
+    ) => {
+        const photos = data.apk![group] as unknown as Record<string, { url: string; file: File | null }>;
+        setData('apk', {
+            ...data.apk!,
+            [group]: {
+                ...data.apk![group],
+                [`photo_${index}`]: {
+                    ...photos[`photo_${index}`],
+                    url: value,
+                },
+            },
+        });
+    };
+
+    const updateApkPhotoFile = (
+        group: 'east' | 'repartidor',
+        index: number,
+        file: File | null,
+    ) => {
+        const photos = data.apk![group] as unknown as Record<string, { url: string; file: File | null }>;
+        setData('apk', {
+            ...data.apk!,
+            [group]: {
+                ...data.apk![group],
+                [`photo_${index}`]: {
+                    ...photos[`photo_${index}`],
+                    file,
+                },
+            },
+        });
+    };
+
+    const updateApkFileUpload = (group: 'east' | 'repartidor', file: File | null) => {
+        setData('apk', {
+            ...data.apk!,
+            [group]: { ...data.apk![group], file_file: file },
+        });
+    };
+
+    const apkFileLabel = (group: 'east' | 'repartidor') =>
+        group === 'east' ? 'APK clientes (east)' : 'APK repartidores';
+
+    const apkPhotoPlaceholder = (group: 'east' | 'repartidor') =>
+        group === 'east'
+            ? 'Captura de pantalla de la app para clientes'
+            : 'Captura de pantalla de la app para repartidores';
 
     const [permissionFilter, setPermissionFilter] = useState('');
 
@@ -871,28 +1012,28 @@ export default function Index({
     };
 
     const sections = [
-        { id: 'general', label: 'Configuración', icon: '⚙️' },
-        { id: 'hero', label: 'Hero', icon: '🎯' },
-        { id: 'caracteristicas', label: 'Características', icon: '✨' },
-        { id: 'planes', label: 'Planes', icon: '💰' },
-        { id: 'global-payments', label: 'Pagos Globales', icon: '💳' },
-        { id: 'gateways', label: 'Gateways', icon: '🏦' },
-        { id: 'marketplace', label: 'Marketplace', icon: '💰' },
-        { id: 'wallets', label: 'Billeteras', icon: '👛' },
-        { id: 'webhooks', label: 'Webhooks', icon: '🔔' },
-        { id: 'cta', label: 'CTA Final', icon: '📢' },
-        { id: 'pages', label: 'Páginas', icon: '📄' },
-        { id: 'email-marketing', label: 'Email Marketing', icon: '📧' },
-        { id: 'social', label: 'Redes Sociales', icon: '🔗' },
-        { id: 'financial-automations', label: 'Auto. Financieras', icon: '⚡' },
-        { id: 'countries', label: 'Países', icon: '🌎' },
-        { id: 'logs', label: 'Logs', icon: '📋' },
+        { id: 'general', label: 'ConfiguraciÃ³n', icon: 'âš™ï¸' },
+        { id: 'hero', label: 'Hero', icon: 'ðŸŽ¯' },
+        { id: 'caracteristicas', label: 'CaracterÃ­sticas', icon: 'âœ¨' },
+        { id: 'planes', label: 'Planes', icon: 'ðŸ’°' },
+        { id: 'global-payments', label: 'Pagos Globales', icon: 'ðŸ’³' },
+        { id: 'gateways', label: 'Gateways', icon: 'ðŸ¦' },
+        { id: 'marketplace', label: 'Marketplace', icon: 'ðŸ’°' },
+        { id: 'wallets', label: 'Billeteras', icon: 'ðŸ‘›' },
+        { id: 'webhooks', label: 'Webhooks', icon: 'ðŸ””' },
+        { id: 'cta', label: 'CTA Final', icon: 'ðŸ“¢' },
+        { id: 'pages', label: 'PÃ¡ginas', icon: 'ðŸ“„' },
+        { id: 'email-marketing', label: 'Email Marketing', icon: 'ðŸ“§' },
+        { id: 'social', label: 'Redes Sociales', icon: 'ðŸ”—' },
+        { id: 'financial-automations', label: 'Auto. Financieras', icon: 'âš¡' },
+        { id: 'countries', label: 'PaÃ­ses', icon: 'ðŸŒŽ' },
+        { id: 'logs', label: 'Logs', icon: 'ðŸ“‹' },
         {
             id: 'solicitudes-repartidores',
             label: 'Solicitudes Repartidores',
-            icon: '🚚',
+            icon: 'ðŸšš',
         },
-        ...(isN8nAllowed ? [{ id: 'n8n', label: 'n8n', icon: '⚡' }] : []),
+        ...(isN8nAllowed ? [{ id: 'n8n', label: 'n8n', icon: 'âš¡' }] : []),
     ];
 
     if (!canAccess) {
@@ -900,7 +1041,7 @@ export default function Index({
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="flex items-center justify-center py-12">
                     <p className="text-muted-foreground">
-                        No tienes permiso para acceder a esta página.
+                        No tienes permiso para acceder a esta pÃ¡gina.
                     </p>
                 </div>
             </AppLayout>
@@ -909,16 +1050,16 @@ export default function Index({
 
     return (
         <>
-            <Head title="Configuración Web" />
+            <Head title="ConfiguraciÃ³n Web" />
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 p-3 sm:gap-6 sm:p-6">
                     <div className="flex min-w-0 flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
                         <div>
                             <h1 className="text-2xl font-bold tracking-tight">
-                                Configuración de Página de Inicio
+                                ConfiguraciÃ³n de PÃ¡gina de Inicio
                             </h1>
                             <p className="text-muted-foreground">
-                                Personaliza el contenido de la página de inicio
+                                Personaliza el contenido de la pÃ¡gina de inicio
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -979,12 +1120,12 @@ export default function Index({
                             <div className="grid gap-6 md:grid-cols-2">
                                 <Card>
                                     <CardHeader>
-                                        <CardTitle>Configuración SEO</CardTitle>
+                                        <CardTitle>ConfiguraciÃ³n SEO</CardTitle>
                                         <CardDescription>
                                             Datos para SEO y Configuracion web
                                         </CardDescription>
                                         <CardDescription>
-                                            Nombre y descripción
+                                            Nombre y descripciÃ³n
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent className="space-y-4">
@@ -1002,7 +1143,7 @@ export default function Index({
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label>Título (Meta) *</Label>
+                                            <Label>TÃ­tulo (Meta) *</Label>
                                             <Input
                                                 value={data.app_title}
                                                 onChange={(e) =>
@@ -1015,7 +1156,7 @@ export default function Index({
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label>Descripción (Meta)</Label>
+                                            <Label>DescripciÃ³n (Meta)</Label>
                                             <Input
                                                 value={data.app_description}
                                                 onChange={(e) =>
@@ -1036,7 +1177,7 @@ export default function Index({
                                                         e.target.value,
                                                     )
                                                 }
-                                                placeholder="erp, gestión, empresa"
+                                                placeholder="erp, gestiÃ³n, empresa"
                                             />
                                         </div>
                                     </CardContent>
@@ -1072,7 +1213,7 @@ export default function Index({
                                                 setData('app_favicon_file', f)
                                             }
                                             accept="image/x-icon,image/png"
-                                            hint="Se muestra en la pestaña del navegador"
+                                            hint="Se muestra en la pestaÃ±a del navegador"
                                         />
                                     </CardContent>
                                 </Card>
@@ -1085,7 +1226,7 @@ export default function Index({
                                         <CardDescription>
                                             Define los colores primario,
                                             secundario y de acento que se
-                                            aplican en la web pública y en todo
+                                            aplican en la web pÃºblica y en todo
                                             el sistema.
                                         </CardDescription>
                                     </CardHeader>
@@ -1232,17 +1373,17 @@ export default function Index({
                         {activeSection === 'hero' && (
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>Sección Hero</CardTitle>
+                                    <CardTitle>SecciÃ³n Hero</CardTitle>
                                     <CardDescription>
-                                        La sección principal de la página de
+                                        La secciÃ³n principal de la pÃ¡gina de
                                         inicio
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
                                     <div className="space-y-2">
                                         <Label>
-                                            Badge (texto pequeño arriba del
-                                            título)
+                                            Badge (texto pequeÃ±o arriba del
+                                            tÃ­tulo)
                                         </Label>
                                         <Input
                                             value={data.hero?.badge}
@@ -1252,11 +1393,11 @@ export default function Index({
                                                     badge: e.target.value,
                                                 })
                                             }
-                                            placeholder="¡Nuevo! IA integrada..."
+                                            placeholder="Â¡Nuevo! IA integrada..."
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>Título Principal *</Label>
+                                        <Label>TÃ­tulo Principal *</Label>
                                         <Input
                                             value={data.hero?.titulo}
                                             onChange={(e) =>
@@ -1269,7 +1410,7 @@ export default function Index({
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>Subtítulo</Label>
+                                        <Label>SubtÃ­tulo</Label>
                                         <Input
                                             value={data.hero?.subtitulo}
                                             onChange={(e) =>
@@ -1283,7 +1424,7 @@ export default function Index({
                                     </div>
                                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
                                         <div className="space-y-2">
-                                            <Label>Botón Principal</Label>
+                                            <Label>BotÃ³n Principal</Label>
                                             <Input
                                                 value={
                                                     data.hero?.boton_principal
@@ -1299,7 +1440,7 @@ export default function Index({
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label>Botón Secundario</Label>
+                                            <Label>BotÃ³n Secundario</Label>
                                             <Input
                                                 value={
                                                     data.hero?.boton_secundario
@@ -1323,10 +1464,10 @@ export default function Index({
                             <Card>
                                 <CardHeader className="flex flex-row items-center justify-between">
                                     <div>
-                                        <CardTitle>Características</CardTitle>
+                                        <CardTitle>CaracterÃ­sticas</CardTitle>
                                         <CardDescription>
-                                            Las características que se muestran
-                                            en la página
+                                            Las caracterÃ­sticas que se muestran
+                                            en la pÃ¡gina
                                         </CardDescription>
                                     </div>
                                     <Button
@@ -1373,7 +1514,7 @@ export default function Index({
                                                 </div>
                                                 <div className="flex-1 space-y-2">
                                                     <Label className="text-xs">
-                                                        Título
+                                                        TÃ­tulo
                                                     </Label>
                                                     <Input
                                                         value={caract.titulo}
@@ -1388,7 +1529,7 @@ export default function Index({
                                                 </div>
                                                 <div className="flex-1 space-y-2">
                                                     <Label className="text-xs">
-                                                        Descripción
+                                                        DescripciÃ³n
                                                     </Label>
                                                     <Input
                                                         value={
@@ -1543,7 +1684,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-2">
                                                     <Label className="text-xs">
-                                                        Período
+                                                        PerÃ­odo
                                                     </Label>
                                                     <Input
                                                         value={plan.periodo}
@@ -1572,7 +1713,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-2">
                                                     <Label className="text-xs">
-                                                        Descripción
+                                                        DescripciÃ³n
                                                     </Label>
                                                     <Input
                                                         value={plan.descripcion}
@@ -1596,14 +1737,14 @@ export default function Index({
                                                                 newPlanes,
                                                             );
                                                         }}
-                                                        placeholder="Para pequeñas empresas"
+                                                        placeholder="Para pequeÃ±as empresas"
                                                     />
                                                 </div>
                                             </div>
                                             <div className="grid grid-cols-1 gap-4 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
                                                 <div className="space-y-2">
                                                     <Label className="text-xs">
-                                                        Tiempo de suscripción
+                                                        Tiempo de suscripciÃ³n
                                                         (cantidad)
                                                     </Label>
                                                     <Input
@@ -1678,13 +1819,13 @@ export default function Index({
                                                         className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
                                                     >
                                                         <option value="days">
-                                                            Días
+                                                            DÃ­as
                                                         </option>
                                                         <option value="months">
                                                             Meses
                                                         </option>
                                                         <option value="years">
-                                                            Años
+                                                            AÃ±os
                                                         </option>
                                                     </select>
                                                 </div>
@@ -1692,7 +1833,7 @@ export default function Index({
                                             <div>
                                                 <div className="mb-2 flex items-center justify-between">
                                                     <Label className="text-xs">
-                                                        Características
+                                                        CaracterÃ­sticas
                                                     </Label>
                                                     <Button
                                                         type="button"
@@ -1735,7 +1876,7 @@ export default function Index({
                                                                                 .value,
                                                                         )
                                                                     }
-                                                                    placeholder="Característica"
+                                                                    placeholder="CaracterÃ­stica"
                                                                 />
                                                                 <Button
                                                                     type="button"
@@ -1999,14 +2140,14 @@ export default function Index({
                         {activeSection === 'cta' && (
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>Sección CTA Final</CardTitle>
+                                    <CardTitle>SecciÃ³n CTA Final</CardTitle>
                                     <CardDescription>
-                                        El llamado a la acción antes del footer
+                                        El llamado a la acciÃ³n antes del footer
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
                                     <div className="space-y-2">
-                                        <Label>Título</Label>
+                                        <Label>TÃ­tulo</Label>
                                         <Input
                                             value={data.cta?.titulo}
                                             onChange={(e) =>
@@ -2015,11 +2156,11 @@ export default function Index({
                                                     titulo: e.target.value,
                                                 })
                                             }
-                                            placeholder="¿Listo para transformar tu negocio?"
+                                            placeholder="Â¿Listo para transformar tu negocio?"
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>Descripción</Label>
+                                        <Label>DescripciÃ³n</Label>
                                         <Input
                                             value={data.cta?.descripcion}
                                             onChange={(e) =>
@@ -2028,11 +2169,11 @@ export default function Index({
                                                     descripcion: e.target.value,
                                                 })
                                             }
-                                            placeholder="Únete a miles de empresas..."
+                                            placeholder="Ãšnete a miles de empresas..."
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>Texto del Botón</Label>
+                                        <Label>Texto del BotÃ³n</Label>
                                         <Input
                                             value={data.cta?.boton}
                                             onChange={(e) =>
@@ -2053,12 +2194,12 @@ export default function Index({
                                 <Card>
                                     <CardHeader>
                                         <CardTitle className="flex items-center gap-2">
-                                            <span>📄</span> Páginas de
-                                            Navegación
+                                            <span>ðŸ“„</span> PÃ¡ginas de
+                                            NavegaciÃ³n
                                         </CardTitle>
                                         <CardDescription>
                                             Controla la visibilidad y edita el
-                                            contenido de cada página
+                                            contenido de cada pÃ¡gina
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent className="space-y-8">
@@ -2068,12 +2209,12 @@ export default function Index({
                                                 <div>
                                                     <h4 className="font-semibold">
                                                         Nombre / Logo de la
-                                                        aplicación
+                                                        aplicaciÃ³n
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         Muestra u oculta el logo
                                                         y nombre en el header
-                                                        del sitio público
+                                                        del sitio pÃºblico
                                                     </p>
                                                 </div>
                                                 <Switch
@@ -2093,12 +2234,12 @@ export default function Index({
                                             </div>
                                         </div>
 
-                                        {/* Quiénes Somos */}
+                                        {/* QuiÃ©nes Somos */}
                                         <div className="rounded-xl border p-4">
                                             <div className="mb-4 flex items-center justify-between">
                                                 <div>
                                                     <h4 className="font-semibold">
-                                                        Quiénes Somos
+                                                        QuiÃ©nes Somos
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         /{'quienes-somos'}
@@ -2139,12 +2280,12 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Quiénes Somos"
+                                                            placeholder="QuiÃ©nes Somos"
                                                         />
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            Subtítulo
+                                                            SubtÃ­tulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2169,7 +2310,7 @@ export default function Index({
                                                         Imagen de portada
                                                     </Label>
                                                     <ImageUploadField
-                                                        label="Imagen - Quiénes Somos"
+                                                        label="Imagen - QuiÃ©nes Somos"
                                                         currentUrl={
                                                             settings.nav_quienes_somos_image ||
                                                             null
@@ -2197,7 +2338,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la página
+                                                        Contenido de la pÃ¡gina
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2212,7 +2353,7 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la página Quiénes Somos..."
+                                                        placeholder="Escribe el contenido de la pÃ¡gina QuiÃ©nes Somos..."
                                                     />
                                                 </div>
                                             </div>
@@ -2268,7 +2409,7 @@ export default function Index({
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            Subtítulo
+                                                            SubtÃ­tulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2284,7 +2425,7 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Tu opinión importa"
+                                                            placeholder="Tu opiniÃ³n importa"
                                                         />
                                                     </div>
                                                 </div>
@@ -2321,7 +2462,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la página
+                                                        Contenido de la pÃ¡gina
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2336,18 +2477,18 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la página Feedback..."
+                                                        placeholder="Escribe el contenido de la pÃ¡gina Feedback..."
                                                     />
                                                 </div>
                                             </div>
                                         </div>
 
-                                        {/* Nuestra Fundación */}
+                                        {/* Nuestra FundaciÃ³n */}
                                         <div className="rounded-xl border p-4">
                                             <div className="mb-4 flex items-center justify-between">
                                                 <div>
                                                     <h4 className="font-semibold">
-                                                        Nuestra Fundación
+                                                        Nuestra FundaciÃ³n
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         /{'fundacion'}
@@ -2388,12 +2529,12 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Nuestra Fundación"
+                                                            placeholder="Nuestra FundaciÃ³n"
                                                         />
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            Subtítulo
+                                                            SubtÃ­tulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2418,7 +2559,7 @@ export default function Index({
                                                         Imagen de portada
                                                     </Label>
                                                     <ImageUploadField
-                                                        label="Imagen - Fundación"
+                                                        label="Imagen - FundaciÃ³n"
                                                         currentUrl={
                                                             settings.nav_fundacion_image ||
                                                             null
@@ -2446,7 +2587,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la página
+                                                        Contenido de la pÃ¡gina
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2461,17 +2602,17 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la página Fundación..."
+                                                        placeholder="Escribe el contenido de la pÃ¡gina FundaciÃ³n..."
                                                     />
                                                 </div>
                                             </div>
                                         </div>
-                                        {/* Términos y Condiciones */}
+                                        {/* TÃ©rminos y Condiciones */}
                                         <div className="rounded-xl border p-4">
                                             <div className="mb-4 flex items-center justify-between">
                                                 <div>
                                                     <h4 className="font-semibold">
-                                                        Términos y Condiciones
+                                                        TÃ©rminos y Condiciones
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         /{'terminos'}
@@ -2511,12 +2652,12 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Términos y Condiciones"
+                                                            placeholder="TÃ©rminos y Condiciones"
                                                         />
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            Subtítulo
+                                                            SubtÃ­tulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2532,13 +2673,13 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Conoce nuestros términos y condiciones..."
+                                                            placeholder="Conoce nuestros tÃ©rminos y condiciones..."
                                                         />
                                                     </div>
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la página
+                                                        Contenido de la pÃ¡gina
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2553,18 +2694,18 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de Términos y Condiciones..."
+                                                        placeholder="Escribe el contenido de TÃ©rminos y Condiciones..."
                                                     />
                                                 </div>
                                             </div>
                                         </div>
 
-                                        {/* Política de Privacidad */}
+                                        {/* PolÃ­tica de Privacidad */}
                                         <div className="rounded-xl border p-4">
                                             <div className="mb-4 flex items-center justify-between">
                                                 <div>
                                                     <h4 className="font-semibold">
-                                                        Política de Privacidad
+                                                        PolÃ­tica de Privacidad
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         /{'privacidad'}
@@ -2605,12 +2746,12 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Política de Privacidad"
+                                                            placeholder="PolÃ­tica de Privacidad"
                                                         />
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            Subtítulo
+                                                            SubtÃ­tulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2632,7 +2773,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la página
+                                                        Contenido de la pÃ¡gina
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2647,7 +2788,7 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la Política de Privacidad..."
+                                                        placeholder="Escribe el contenido de la PolÃ­tica de Privacidad..."
                                                     />
                                                 </div>
                                             </div>
@@ -2703,7 +2844,7 @@ export default function Index({
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            Subtítulo
+                                                            SubtÃ­tulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2719,13 +2860,13 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Escríbenos, estamos para ayudarte..."
+                                                            placeholder="EscrÃ­benos, estamos para ayudarte..."
                                                         />
                                                     </div>
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la página
+                                                        Contenido de la pÃ¡gina
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2740,13 +2881,293 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la página de Contacto..."
+                                                        placeholder="Escribe el contenido de la pÃ¡gina de Contacto..."
                                                     />
                                                 </div>
                                             </div>
                                         </div>
                                     </CardContent>
                                 </Card>
+                                {isMaster && (
+                                    <Card>
+                                        <CardHeader>
+                                            <CardTitle className="flex items-center gap-2">
+                                                <span>ðŸ“±</span> Descarga de APKs
+                                            </CardTitle>
+                                            <CardDescription>
+                                                Configura los APKs disponibles para descarga (clientes
+                                                "east" y repartidores). Esta secciÃ³n solo es visible
+                                                para Masters.
+                                            </CardDescription>
+                                        </CardHeader>
+                                        <CardContent className="space-y-6">
+                                            <div className="space-y-2">
+                                                <Label>
+                                                    Habilitar pÃ¡gina de descarga de APKs
+                                                </Label>
+                                                <Switch
+                                                    checked={data.apk.download_visible}
+                                                    onCheckedChange={toggleApkDownloadVisible}
+                                                />
+                                            </div>
+                                            {apkGroups.map((group) => (
+                                                    <Card
+                                                        key={group}
+                                                        className="border-l-4"
+                                                    >
+                                                        <CardHeader>
+                                                            <CardTitle>
+                                                                {group === 'east'
+                                                                    ? 'App Clientes (East)'
+                                                                    : 'App Repartidores'}
+                                                            </CardTitle>
+                                                            <CardDescription>
+                                                                {group === 'east'
+                                                                    ? 'APK para clientes'
+                                                                    : 'APK para repartidores'}
+                                                            </CardDescription>
+                                                        </CardHeader>
+                                                        <CardContent
+                                                            className="space-y-4"
+                                                        >
+                                                            <div
+                                                                className="grid gap-4 sm:grid-cols-2"
+                                                            >
+                                                                <div
+                                                                    className="space-y-1"
+                                                                >
+                                                                    <Label
+                                                                        className="text-xs"
+                                                                    >
+                                                                        TÃ­tulo del enlace
+                                                                    </Label>
+                                                                    <Input
+                                                                        value={
+                                                                            data.apk[group].title
+                                                                        }
+                                                                        onChange={(e) =>
+                                                                            updateApkScalar(
+                                                                                group,
+                                                                                'title',
+                                                                                e.target.value,
+                                                                            )
+                                                                        }
+                                                                        placeholder={
+                                                                            group === 'east'
+                                                                                ? 'Descargar App RedCliente'
+                                                                                : 'Descargar App Repartidores'
+                                                                        }
+                                                                    />
+                                                                </div>
+                                                                <div
+                                                                    className="space-y-1"
+                                                                >
+                                                                    <Label
+                                                                        className="text-xs"
+                                                                    >
+                                                                        Cantidad de fotos
+                                                                    </Label>
+                                                                    <select
+                                                                        value={String(
+                                                                            data.apk[group]
+                                                                                .photos_count,
+                                                                        )}
+                                                                        onChange={(e) =>
+                                                                            updateApkScalar(
+                                                                                group,
+                                                                                'photos_count',
+                                                                                Number(e.target.value),
+                                                                            )
+                                                                        }
+                                                                        className="input input-sm"
+                                                                    >
+                                                                        <option value="3">
+                                                                            3 fotos
+                                                                        </option>
+                                                                        <option value="5">
+                                                                            5 fotos
+                                                                        </option>
+                                                                    </select>
+                                                                </div>
+                                                            </div>
+                                                            <div className="space-y-1">
+                                                                <Label
+                                                                    className="text-xs"
+                                                                >
+                                                                    SubtÃ­tulo / descripciÃ³n
+                                                                </Label>
+                                                                <Input
+                                                                    value={
+                                                                        data.apk[group].subtitle
+                                                                    }
+                                                                    onChange={(e) =>
+                                                                        updateApkScalar(
+                                                                            group,
+                                                                            'subtitle',
+                                                                            e.target.value,
+                                                                        )
+                                                                    }
+                                                                    placeholder={
+                                                                        group === 'east'
+                                                                            ? 'Lleva tu negocio en el bolsillo...'
+                                                                            : 'Gestiona tus repartos...'
+                                                                    }
+                                                                />
+                                                            </div>
+                                                            <div className="space-y-1">
+                                                                <Label
+                                                                    className="text-xs"
+                                                                >
+                                                                    Archivo APK (.apk)
+                                                                </Label>
+                                                                <input
+                                                                    type="file"
+                                                                    accept=".apk"
+                                                                    onChange={(e) =>
+                                                                        updateApkFileUpload(
+                                                                            group,
+                                                                            e.target
+                                                                                .files?.[0] ??
+                                                                            null,
+                                                                        )
+                                                                    }
+                                                                    className="file-input file-input-bordered w-full"
+                                                                />
+                                                                {data.apk[group].file && (
+                                                                    <a
+                                                                        href={
+                                                                            data.apk[group].file
+                                                                        }
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="text-sm text-primary hover:underline"
+                                                                    >
+                                                                        Ver APK actual
+                                                                    </a>
+                                                                )}
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label
+                                                                    className="text-xs"
+                                                                >
+                                                                    Fotos de la app
+                                                                </Label>
+                                                                <div className="space-y-3">
+                                                                     {[1, 2, 3, 4, 5]
+                                                                         .slice(0, data.apk[group].photos_count)
+                                                                         .map((i) => {
+                                                                        const photo =
+                                                                            (data.apk[group] as unknown as Record<string, { url: string; file: File | null }>)[
+                                                                                `photo_${i}`
+                                                                            ];
+                                                                        const previewSrc = photo.file
+                                                                            ? URL.createObjectURL(
+                                                                                    photo.file,
+                                                                                )
+                                                                            : photo.url || undefined;
+                                                                        return (
+                                                                            <div
+                                                                                key={i}
+                                                                                className="rounded-xl border p-3 flex items-center gap-3"
+                                                                            >
+                                                                                <div
+                                                                                    className="flex shrink-0 items-center gap-2"
+                                                                                >
+                                                                                    <span
+                                                                                        className="text-xs font-medium text-muted-foreground"
+                                                                                    >
+                                                                                        Foto {i}
+                                                                                    </span>
+                                                                                </div>
+                                                                                <div
+                                                                                    className="flex-1 grid gap-2 sm:grid-cols-2"
+                                                                                >
+                                                                                    <div
+                                                                                        className="space-y-1"
+                                                                                    >
+                                                                                        <Label
+                                                                                            className="text-xs leading-none"
+                                                                                        >
+                                                                                            URL
+                                                                                        </Label>
+                                                                                        <Input
+                                                                                            value={
+                                                                                                photo.url
+                                                                                            }
+                                                                                            onChange={(e) =>
+                                                                                                updateApkPhotoUrl(
+                                                                                                    group,
+                                                                                                    i,
+                                                                                                    e.target.value,
+                                                                                                )
+                                                                                            }
+                                                                                            placeholder="https://ejemplo.com/foto.png"
+                                                                                        />
+                                                                                    </div>
+                                                                                    <div
+                                                                                        className="space-y-1"
+                                                                                    >
+                                                                                        <Label
+                                                                                            className="text-xs leading-none"
+                                                                                        >
+                                                                                            Subir
+                                                                                        </Label>
+                                                                                        <input
+                                                                                            type="file"
+                                                                                            accept="image/*"
+                                                                                            onChange={(e) =>
+                                                                                                updateApkPhotoFile(
+                                                                                                    group,
+                                                                                                    i,
+                                                                                                    e.target.files?.[0] ??
+                                                                                                        null,
+                                                                                                )
+                                                                                            }
+                                                                                            className="file-input file-input-bordered w-full"
+                                                                                        />
+                                                                                    </div>
+                                                                                </div>
+                                                                                {previewSrc && (
+                                                                                    <img
+                                                                                        src={previewSrc}
+                                                                                        alt=""
+                                                                                        className="h-16 w-20 rounded object-cover border"
+                                                                                        onError={(e) => {
+                                                                                            (e.target as HTMLImageElement).style.display =
+                                                                                                'none';
+                                                                                        }}
+                                                                                    />
+                                                                                )}
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => {
+                                                                                        updateApkPhotoUrl(
+                                                                                            group,
+                                                                                            i,
+                                                                                            '',
+                                                                                        );
+                                                                                        updateApkPhotoFile(
+                                                                                            group,
+                                                                                            i,
+                                                                                            null,
+                                                                                        );
+                                                                                    }}
+                                                                                    className="text-xs text-destructive hover:text-destructive/80"
+                                                                                >
+                                                                                    Quitar
+                                                                                </button>
+                                                                            </div>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            </div>
+                                                        </CardContent>
+                                                    </Card>
+                                                ),
+                                            )}
+                                        </CardContent>
+                                    </Card>
+                                )}
                             </div>
                         )}
 
@@ -2775,7 +3196,7 @@ export default function Index({
                                                 </CardTitle>
                                                 <CardDescription>
                                                     Se usa en el contacto de la
-                                                    página de inicio y para
+                                                    pÃ¡gina de inicio y para
                                                     compartir el resumen de
                                                     ventas del POS.
                                                 </CardDescription>
@@ -2878,11 +3299,11 @@ export default function Index({
                                     <Card>
                                         <CardHeader>
                                             <CardTitle className="flex items-center gap-2">
-                                                <span>✈️ Telegram Login</span>
+                                                <span>âœˆï¸ Telegram Login</span>
                                             </CardTitle>
                                             <CardDescription>
                                                 Credenciales del bot para el
-                                                inicio de sesión con Telegram.
+                                                inicio de sesiÃ³n con Telegram.
                                                 Crea el bot en @BotFather y
                                                 ejecuta{' '}
                                                 <code className="rounded bg-muted px-1">
@@ -2966,8 +3387,8 @@ export default function Index({
                                                         <RefreshCw className="h-4 w-4" />
                                                     )}
                                                     {testingTelegramLogin
-                                                        ? 'Probando conexión...'
-                                                        : 'Probar Conexión'}
+                                                        ? 'Probando conexiÃ³n...'
+                                                        : 'Probar ConexiÃ³n'}
                                                 </Button>
                                                 <Button
                                                     type="submit"
@@ -3016,12 +3437,12 @@ export default function Index({
                                 <Card className="md:col-span-2">
                                     <CardHeader>
                                         <CardTitle className="flex items-center gap-2">
-                                            <span>⚡ n8n</span>
+                                            <span>âš¡ n8n</span>
                                         </CardTitle>
                                         <CardDescription>
-                                            Configuración global de n8n para
-                                            automatización de reportes. Esta
-                                            integración es utilizada por todos
+                                            ConfiguraciÃ³n global de n8n para
+                                            automatizaciÃ³n de reportes. Esta
+                                            integraciÃ³n es utilizada por todos
                                             los negocios del sistema.
                                         </CardDescription>
                                     </CardHeader>
@@ -3081,7 +3502,7 @@ export default function Index({
                                             <p className="text-xs text-muted-foreground">
                                                 URL del webhook de n8n para el
                                                 proxy de Telegram. Se usa para
-                                                notificar la configuración de
+                                                notificar la configuraciÃ³n de
                                                 canales.
                                             </p>
                                         </div>
@@ -3102,14 +3523,14 @@ export default function Index({
                                                 placeholder={
                                                     n8nLoaded &&
                                                     !n8nConfig.api_key
-                                                        ? '•••••••••••••••• (ya configurada)'
+                                                        ? 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢ (ya configurada)'
                                                         : 'Ingresa la API Key'
                                                 }
                                             />
                                             <p className="text-xs text-muted-foreground">
                                                 La API Key se almacena
-                                                encriptada. Si se deja vacía, se
-                                                mantendrá la existente.
+                                                encriptada. Si se deja vacÃ­a, se
+                                                mantendrÃ¡ la existente.
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2">
@@ -3153,11 +3574,11 @@ export default function Index({
                                                             },
                                                         );
                                                         toast.success(
-                                                            'Configuración guardada correctamente',
+                                                            'ConfiguraciÃ³n guardada correctamente',
                                                         );
                                                     } catch {
                                                         toast.error(
-                                                            'Error al guardar la configuración',
+                                                            'Error al guardar la configuraciÃ³n',
                                                         );
                                                     } finally {
                                                         setSavingN8n(false);
@@ -3171,7 +3592,7 @@ export default function Index({
                                                 ) : null}
                                                 {savingN8n
                                                     ? 'Guardando...'
-                                                    : 'Guardar Configuración'}
+                                                    : 'Guardar ConfiguraciÃ³n'}
                                             </Button>
                                             <Button
                                                 type="button"
@@ -3187,7 +3608,7 @@ export default function Index({
                                                             toast.success(
                                                                 res.data
                                                                     .message ||
-                                                                    'Conexión exitosa',
+                                                                    'ConexiÃ³n exitosa',
                                                             );
                                                         } else {
                                                             toast.error(
@@ -3200,7 +3621,7 @@ export default function Index({
                                                         toast.error(
                                                             error.response?.data
                                                                 ?.message ||
-                                                                'Error al probar la conexión',
+                                                                'Error al probar la conexiÃ³n',
                                                         );
                                                     } finally {
                                                         setTestingN8n(false);
@@ -3215,8 +3636,8 @@ export default function Index({
                                                     <RefreshCw className="h-4 w-4" />
                                                 )}
                                                 {testingN8n
-                                                    ? 'Probando conexión...'
-                                                    : 'Probar Conexión n8n'}
+                                                    ? 'Probando conexiÃ³n...'
+                                                    : 'Probar ConexiÃ³n n8n'}
                                             </Button>
                                         </div>
                                     </CardContent>
@@ -3233,7 +3654,7 @@ export default function Index({
                                                 <div className="flex items-center gap-3">
                                                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                                                         <span className="text-lg">
-                                                            📋
+                                                            ðŸ“‹
                                                         </span>
                                                     </div>
                                                     <div>
@@ -3241,7 +3662,7 @@ export default function Index({
                                                             Registro de Logs
                                                         </CardTitle>
                                                         <CardDescription>
-                                                            Últimos 100 eventos
+                                                            Ãšltimos 100 eventos
                                                             del sistema
                                                         </CardDescription>
                                                     </div>
@@ -3427,7 +3848,7 @@ export default function Index({
                                                                         <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground/70">
                                                                             <span className="hidden sm:inline">
                                                                                 <span className="mr-1">
-                                                                                    🕒
+                                                                                    ðŸ•’
                                                                                 </span>
                                                                                 {
                                                                                     log.date
@@ -3457,12 +3878,12 @@ export default function Index({
                                             <div className="flex items-center gap-3">
                                                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/10 text-green-600">
                                                     <span className="text-lg">
-                                                        👥
+                                                        ðŸ‘¥
                                                     </span>
                                                 </div>
                                                 <div>
                                                     <CardTitle className="text-base">
-                                                        En Línea
+                                                        En LÃ­nea
                                                     </CardTitle>
                                                     <CardDescription>
                                                         {onlineUsers.length}{' '}
@@ -3488,7 +3909,7 @@ export default function Index({
                                                         <Users className="h-5 w-5 text-muted-foreground" />
                                                     </div>
                                                     <p className="text-sm text-muted-foreground">
-                                                        Sin usuarios en línea
+                                                        Sin usuarios en lÃ­nea
                                                     </p>
                                                 </div>
                                             ) : (

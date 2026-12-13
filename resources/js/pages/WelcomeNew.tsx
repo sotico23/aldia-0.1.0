@@ -52,6 +52,7 @@ interface WelcomeProps {
     nav?: {
         quienes_somos: string;
         feedback: string;
+        feedback_icon_image?: string | null;
         fundacion: string;
         app_brand_visible?: boolean;
         quienes_somos_visible?: boolean;

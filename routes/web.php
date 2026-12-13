@@ -66,6 +66,7 @@ Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::get('/quienes-somos', [WelcomeController::class, 'quienesSomos'])->name('quienes-somos');
 Route::get('/feedback', [WelcomeController::class, 'feedback'])->name('feedback');
 Route::get('/fundacion', [WelcomeController::class, 'fundacion'])->name('fundacion');
+Route::get('/descarga-apk', [WelcomeController::class, 'apkDownload'])->name('apk.download')->middleware('auth');
 Route::get('/terminos', [WelcomeController::class, 'terminos'])->name('terminos');
 Route::get('/privacidad', [WelcomeController::class, 'privacidad'])->name('privacidad');
 Route::get('/contacto', [WelcomeController::class, 'contacto'])->name('contacto');

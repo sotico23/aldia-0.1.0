@@ -308,6 +308,26 @@ class WebSettingController extends Controller implements HasMiddleware
             'nav.contacto_subtitle' => 'nullable|string|max:500',
             'nav.contacto_content' => 'nullable|string',
 
+            'apk.download_visible' => 'nullable|boolean',
+            'apk.east.title' => 'nullable|string|max:255',
+            'apk.east.subtitle' => 'nullable|string|max:10000',
+            'apk.east.file' => 'nullable|string|max:500',
+            'apk.east.photos_count' => 'nullable|integer|in:3,5',
+            'apk.east.photo_1' => 'nullable|string|max:500',
+            'apk.east.photo_2' => 'nullable|string|max:500',
+            'apk.east.photo_3' => 'nullable|string|max:500',
+            'apk.east.photo_4' => 'nullable|string|max:500',
+            'apk.east.photo_5' => 'nullable|string|max:500',
+            'apk.repartidor.title' => 'nullable|string|max:255',
+            'apk.repartidor.subtitle' => 'nullable|string|max:10000',
+            'apk.repartidor.file' => 'nullable|string|max:500',
+            'apk.repartidor.photos_count' => 'nullable|integer|in:3,5',
+            'apk.repartidor.photo_1' => 'nullable|string|max:500',
+            'apk.repartidor.photo_2' => 'nullable|string|max:500',
+            'apk.repartidor.photo_3' => 'nullable|string|max:500',
+            'apk.repartidor.photo_4' => 'nullable|string|max:500',
+            'apk.repartidor.photo_5' => 'nullable|string|max:500',
+
             'nav_extra' => 'nullable|array',
             'nav_extra.*' => 'nullable|string|max:1000',
 
@@ -453,6 +473,30 @@ class WebSettingController extends Controller implements HasMiddleware
             $validated['nav_extra'] = $navExtra;
         }
 
+        // Extraer campos de descarga de APK (estructura anidada apk.east / apk.repartidor)
+        $apk = $request->input('apk');
+        if (is_array($apk)) {
+            $validated['apk_download_visible'] = $apk['download_visible'] ?? false;
+
+            $east = $apk['east'] ?? [];
+            $validated['apk_east_title'] = $east['title'] ?? null;
+            $validated['apk_east_subtitle'] = $east['subtitle'] ?? null;
+            $validated['apk_east_file'] = $east['file'] ?? null; // URL ingresada
+            $validated['apk_east_photos_count'] = $east['photos_count'] ?? 3;
+            for ($i = 1; $i <= 5; $i++) {
+                $validated["apk_east_photo_{$i}"] = $east["photo_{$i}"] ?? null; // URL ingresada
+            }
+
+            $repartidor = $apk['repartidor'] ?? [];
+            $validated['apk_repartidor_title'] = $repartidor['title'] ?? null;
+            $validated['apk_repartidor_subtitle'] = $repartidor['subtitle'] ?? null;
+            $validated['apk_repartidor_file'] = $repartidor['file'] ?? null;
+            $validated['apk_repartidor_photos_count'] = $repartidor['photos_count'] ?? 3;
+            for ($i = 1; $i <= 5; $i++) {
+                $validated["apk_repartidor_photo_{$i}"] = $repartidor["photo_{$i}"] ?? null;
+            }
+        }
+
         // Handle navigation pages file uploads (flat and nested keys)
         $navImageFields = [
             'nav_quienes_somos_image_file' => 'nav_quienes_somos_image',
@@ -474,6 +518,50 @@ class WebSettingController extends Controller implements HasMiddleware
                 }
                 $path = $file->store('branding', 'public');
                 $validated[$dbColumn] = '/storage/'.$path;
+            }
+        }
+
+        // Handle APK file uploads (clientes "east" y repartidores)
+        $apkGroups = [
+            'east' => 'apk_east',
+            'repartidor' => 'apk_repartidor',
+        ];
+
+        foreach ($apkGroups as $group => $dbPrefix) {
+            // Archivo binario del APK
+            $fileInput = "apk.{$group}.file_file";
+            $dbColumn = "{$dbPrefix}_file";
+            $file = null;
+            if ($request->hasFile($fileInput)) {
+                $file = $request->file($fileInput);
+            }
+
+            if ($file) {
+                if ($configuracion_web->$dbColumn && str_starts_with($configuracion_web->$dbColumn, '/storage/')) {
+                    Storage::disk('public')->delete(str_replace('/storage/', '', $configuracion_web->$dbColumn));
+                }
+                $path = $file->store('apks', 'public');
+                $validated[$dbColumn] = '/storage/'.$path;
+            }
+
+            // Slots de fotos: cada uno acepta archivo (photo_N_file) o URL (photo_N)
+            for ($i = 1; $i <= 5; $i++) {
+                $photoFileInput = "apk.{$group}.photo_{$i}_file";
+                $photoDbColumn = "{$dbPrefix}_photo_{$i}";
+                $photoFile = null;
+                if ($request->hasFile($photoFileInput)) {
+                    $photoFile = $request->file($photoFileInput);
+                }
+
+                if ($photoFile) {
+                    if ($configuracion_web->$photoDbColumn && str_starts_with($configuracion_web->$photoDbColumn, '/storage/')) {
+                        Storage::disk('public')->delete(str_replace('/storage/', '', $configuracion_web->$photoDbColumn));
+                    }
+                    $path = $photoFile->store('apk-photos', 'public');
+                    $validated[$photoDbColumn] = '/storage/'.$path;
+                } elseif ($request->has("apk.{$group}.photo_{$i}_url")) {
+                    $validated[$photoDbColumn] = $request->input("apk.{$group}.photo_{$i}_url") ?: null;
+                }
             }
         }
 

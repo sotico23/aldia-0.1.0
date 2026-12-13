@@ -14,6 +14,7 @@ import {
 export interface PublicNavigation {
     quienes_somos?: string;
     feedback?: string;
+    feedback_icon_image?: string | null;
     fundacion?: string;
     app_brand_visible?: boolean;
     quienes_somos_visible?: boolean;
@@ -198,7 +199,18 @@ export function PublicHeader({
                                         : 'text-gray-500',
                                 )}
                             >
-                                {item.title}
+                                {item.key === 'feedback' && nav?.feedback_icon_image ? (
+                                    <>
+                                        <img
+                                            src={nav.feedback_icon_image}
+                                            alt=""
+                                            className="mr-1.5 size-4 shrink-0 rounded-sm object-contain"
+                                        />
+                                        {item.title}
+                                    </>
+                                ) : (
+                                    item.title
+                                )}
                             </Link>
                         ))}
                     </div>
@@ -250,7 +262,18 @@ export function PublicHeader({
                                         : 'text-gray-600',
                                 )}
                             >
-                                {item.title}
+                                {item.key === 'feedback' && nav?.feedback_icon_image ? (
+                                    <>
+                                        <img
+                                            src={nav.feedback_icon_image}
+                                            alt=""
+                                            className="mr-1.5 size-4 shrink-0 rounded-sm object-contain"
+                                        />
+                                        {item.title}
+                                    </>
+                                ) : (
+                                    item.title
+                                )}
                             </Link>
                         ))}
                     </div>
