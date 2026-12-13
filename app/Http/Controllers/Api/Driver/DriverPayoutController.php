@@ -89,6 +89,12 @@ class DriverPayoutController extends Controller
         return response()->json(null, 204);
     }
 
+    /** Lista de bancos disponibles en Chile para transferencia bancaria. */
+    public function banks(): JsonResponse
+    {
+        return response()->json(['banks' => config('driver.banks', [])]);
+    }
+
     private function method(Request $request, int $id): DriverPaymentMethod
     {
         $this->payouts->driver($request->user());
@@ -99,6 +105,8 @@ class DriverPayoutController extends Controller
     /** @return array{type: string, label: string, details: array<string, string>} */
     private function methodData(Request $request): array
     {
+        $bankValues = collect(config('driver.banks', []))->map(fn ($b) => $b['value'])->all();
+
         $fields = match ($request->input('type')) {
             'bank' => [
                 'holder' => ['required', 'string', 'max:120'],

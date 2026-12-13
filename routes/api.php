@@ -288,6 +288,8 @@ Route::prefix('v1/driver')->group(function () {
             ->name('api.v1.driver.documents.index');
         Route::post('documents', [DriverDocumentsController::class, 'store'])
             ->name('api.v1.driver.documents.store');
+        Route::get('banks', [DriverPayoutController::class, 'banks'])
+            ->name('api.v1.driver.banks');
     });
 
     // Endpoints protegidos — requieren rol Repartidor y perfil aprobado

@@ -96,4 +96,44 @@ class ApiService {
       throw Exception(data['message'] ?? 'Error al rechazar pedido.');
     }
   }
+
+  /// Modelo para un banco disponible en Chile.
+  class Bank {
+    final String value;
+    final String label;
+
+    Bank({required this.value, required this.label});
+
+    factory Bank.fromJson(Map<String, dynamic> json) {
+      return Bank(
+        value: json['value'] as String? ?? '',
+        label: json['label'] as String? ?? '',
+      );
+    }
+  }
+
+  /// Obtiene la lista de bancos disponibles en Chile para transferencia bancaria.
+  Future<List<Bank>> fetchBanks({String? token}) async {
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+
+    final response = await http.get(
+      Uri.parse('$baseUrl/v1/driver/banks'),
+      headers: headers,
+    ).timeout(const Duration(seconds: 15));
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final banks = (data['banks'] as List<dynamic>? ?? [])
+          .map((e) => Bank.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return banks;
+    } else if (response.statusCode == 401) {
+      throw Exception('No autorizado. Sesión expirada.');
+    } else {
+      throw Exception('Error al cargar bancos: ${response.statusCode}');
+    }
+  }
 }
