@@ -38,16 +38,7 @@ class WelcomeController extends Controller
                 'app_description' => $settings->app_description,
                 'app_keywords' => $settings->app_keywords,
             ],
-            'nav' => [
-                'app_brand_visible' => $settings->nav_app_brand_visible ?? true,
-                'quienes_somos_visible' => $settings->nav_quienes_somos_visible ?? true,
-                'quienes_somos' => $settings->nav_quienes_somos_label ?? 'Quiénes Somos',
-                'feedback_visible' => $settings->nav_feedback_visible ?? true,
-                'feedback' => $settings->nav_feedback_label ?? 'Feedback',
-                'feedback_icon_image' => $settings->nav_feedback_icon_image ?? null,
-                'fundacion_visible' => $settings->nav_fundacion_visible ?? true,
-                'fundacion' => $settings->nav_fundacion_label ?? 'Nuestra Fundación',
-            ],
+            'nav' => $this->buildNav($settings),
             'hero' => [
                 'titulo' => $settings->hero_titulo ?? 'Gestiona tu negocio como un experto',
                 'subtitulo' => $settings->hero_subtitulo ?? 'La plataforma todo-en-uno que necesitas para hacer crecer tu empresa. Desde inventario hasta facturación, todo en un solo lugar.',
@@ -321,6 +312,7 @@ class WelcomeController extends Controller
             'privacidad' => $settings->web_privacidad_label ?? 'Privacidad',
             'contacto_visible' => $settings->web_contacto_visible ?? true,
             'contacto' => $settings->web_contacto_label ?? 'Contacto',
+            'apk_visible' => $settings->apk_download_visible && auth()->user()?->hasRole('Master'),
         ];
     }
 }

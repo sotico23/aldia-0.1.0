@@ -43,6 +43,22 @@ function revisionRepartidor(array $attributes = []): Repartidor
     ], $attributes));
 }
 
+test('la ruta forces full page navigation para peticiones inertia', function () {
+    $response = $this->actingAs($this->master)
+        ->get('/admin/repartidores/revision', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1']);
+
+    // Inertia::location() devuelve 409 con la cabecera X-Inertia-Location.
+    $response->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', route('admin.repartidores.revision'));
+});
+
+test('la ruta renderiza el componente livewire en navegacion normal', function () {
+    $this->actingAs($this->master)
+        ->get('/admin/repartidores/revision')
+        ->assertOk()
+        ->assertSee('Revisión de Repartidores');
+});
+
 test('el submenu de administracion incluye la revision de repartidores en ambos navigadores', function () {
     $sidebar = file_get_contents(config_path('sidebar-navigation.php'));
     $reactNav = file_get_contents(resource_path('js/config/navigation.ts'));

@@ -1,6 +1,10 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { MessageCircle } from 'lucide-react';
-import { PublicHeader } from '@/components/public-header';
+import {
+    PublicHeader,
+    type PublicNavigation,
+} from '@/components/public-header';
+import { apkDownload } from '@/actions/App/Http/Controllers/WelcomeController';
 import { useCountry } from '@/hooks/use-country';
 import { contacto, privacidad, terminos } from '@/routes';
 
@@ -49,16 +53,7 @@ interface WelcomeProps {
         descripcion: string;
         boton: string;
     };
-    nav?: {
-        quienes_somos: string;
-        feedback: string;
-        feedback_icon_image?: string | null;
-        fundacion: string;
-        app_brand_visible?: boolean;
-        quienes_somos_visible?: boolean;
-        feedback_visible?: boolean;
-        fundacion_visible?: boolean;
-    };
+    nav?: PublicNavigation;
 }
 
 const getPlanStyles = (plan: Plan, index: number) => {
@@ -468,34 +463,52 @@ export default function WelcomeNew({
                             © 2026 {appName}. Todos los derechos reservados.
                         </p>
                         <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
-                            <Link
-                                href={terminos.url()}
-                                className="text-sm text-gray-500 hover:text-gray-900"
-                            >
-                                Términos
-                            </Link>
-                            <Link
-                                href={privacidad.url()}
-                                className="text-sm text-gray-500 hover:text-gray-900"
-                            >
-                                Privacidad
-                            </Link>
-                            {whatsapp_contact_url ? (
-                                <a
-                                    href={whatsapp_contact_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900"
-                                >
-                                    <MessageCircle aria-hidden="true" className="size-4" />
-                                    Contacto por WhatsApp
-                                </a>
-                            ) : (
+                            {(nav?.terminos_visible ?? true) && (
                                 <Link
-                                    href={contacto.url()}
+                                    href={terminos.url()}
                                     className="text-sm text-gray-500 hover:text-gray-900"
                                 >
-                                    Contacto
+                                    {nav?.terminos || 'Términos'}
+                                </Link>
+                            )}
+                            {(nav?.privacidad_visible ?? true) && (
+                                <Link
+                                    href={privacidad.url()}
+                                    className="text-sm text-gray-500 hover:text-gray-900"
+                                >
+                                    {nav?.privacidad || 'Privacidad'}
+                                </Link>
+                            )}
+                            {(nav?.contacto_visible ?? true) &&
+                                (whatsapp_contact_url ? (
+                                    <a
+                                        href={whatsapp_contact_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900"
+                                    >
+                                        <MessageCircle
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                        {nav?.contacto
+                                            ? `${nav.contacto} por WhatsApp`
+                                            : 'Contacto por WhatsApp'}
+                                    </a>
+                                ) : (
+                                    <Link
+                                        href={contacto.url()}
+                                        className="text-sm text-gray-500 hover:text-gray-900"
+                                    >
+                                        {nav?.contacto || 'Contacto'}
+                                    </Link>
+                                ))}
+                            {nav?.apk_visible && (
+                                <Link
+                                    href={apkDownload.url()}
+                                    className="text-sm text-gray-500 hover:text-gray-900"
+                                >
+                                    Descarga de APKs
                                 </Link>
                             )}
                         </div>

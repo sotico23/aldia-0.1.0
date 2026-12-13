@@ -47,13 +47,7 @@ test('welcome page passes the feedback icon image to the header nav', function (
 test('apk download settings can be saved from configuracion web paginas', function () {
     $this->actingAs($this->master)
         ->withoutMiddleware(ValidateCsrfToken::class)
-        ->put("/configuracion-web/{$this->settings->id}", [
-            'app_name' => 'RedCliente',
-            'app_title' => 'RedCliente ERP',
-            'timezone' => 'America/Lima',
-            'locale' => 'es',
-            'currency' => 'PEN',
-            'currency_symbol' => 'S/',
+        ->post(route('configuracion-web.pages.update'), [
             'apk' => [
                 'download_visible' => true,
                 'east' => [
@@ -93,6 +87,58 @@ test('apk download settings can be saved from configuracion web paginas', functi
     expect($this->settings->apk_repartidor_photos_count)->toBe(3);
     expect($this->settings->apk_repartidor_photo_3)->toBe('/storage/apk-photos/rep3.png');
 });
+
+test('la visibilidad guardada en Páginas persiste al recargar y llega al inicio', function (bool $visible) {
+    $flag = $visible ? '1' : '0';
+    $this->settings->update([
+        'nav_quienes_somos_visible' => ! $visible,
+        'nav_feedback_visible' => ! $visible,
+        'nav_fundacion_visible' => ! $visible,
+        'web_terminos_visible' => ! $visible,
+        'web_privacidad_visible' => ! $visible,
+        'web_contacto_visible' => ! $visible,
+        'apk_download_visible' => ! $visible,
+        'app_name' => 'Nombre original',
+        'apk_repartidor_file' => '/storage/apks/actual.apk',
+    ]);
+    $this->get('/')->assertOk();
+
+    $this->actingAs($this->master)->post(route('configuracion-web.pages.update'), [
+        'app_name' => 'No pertenece a Páginas',
+        'nav' => [
+            'quienes_somos_visible' => $flag,
+            'feedback_visible' => $flag,
+            'fundacion_visible' => $flag,
+            'terminos_visible' => $flag,
+            'privacidad_visible' => $flag,
+            'contacto_visible' => $flag,
+        ],
+        'apk' => ['download_visible' => $flag],
+    ])->assertRedirect('/configuracion-web')->assertSessionHasNoErrors();
+
+    $this->get('/configuracion-web')->assertInertia(fn ($page) => $page
+        ->where('settings.nav_quienes_somos_visible', $visible)
+        ->where('settings.nav_feedback_visible', $visible)
+        ->where('settings.nav_fundacion_visible', $visible)
+        ->where('settings.web_terminos_visible', $visible)
+        ->where('settings.web_privacidad_visible', $visible)
+        ->where('settings.web_contacto_visible', $visible)
+        ->where('settings.apk_download_visible', $visible)
+        ->where('settings.apk_repartidor_file', '/storage/apks/actual.apk')
+        ->where('settings.app_name', 'Nombre original')
+    );
+    $this->get('/')->assertInertia(fn ($page) => $page
+        ->where('nav.quienes_somos_visible', $visible)
+        ->where('nav.feedback_visible', $visible)
+        ->where('nav.fundacion_visible', $visible)
+        ->where('nav.terminos_visible', $visible)
+        ->where('nav.privacidad_visible', $visible)
+        ->where('nav.contacto_visible', $visible)
+        ->where('nav.apk_visible', $visible)
+    );
+    $this->actingAs($this->usuario)->get('/')
+        ->assertInertia(fn ($page) => $page->where('nav.apk_visible', false));
+})->with([true, false]);
 
 test('apk download page is only visible to masters', function () {
     $this->settings->update(['apk_download_visible' => true]);

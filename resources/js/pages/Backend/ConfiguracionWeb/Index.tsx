@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { index as maintenanceIndex } from '@/actions/App/Http/Controllers/Backend/MaintenanceController';
 import {
     update as updateWebSettings,
+    updatePages,
     updateWhatsAppContact,
 } from '@/actions/App/Http/Controllers/Backend/WebSettingController';
 import { sounds as soundSettings } from '@/routes/configuracion-web';
@@ -614,7 +615,7 @@ export default function Index({
     const whatsappContact = whatsappForm.data.whatsapp_contact_url.trim();
     const whatsappContactIsValid =
         /^https:\/\/wa\.me\/[1-9][0-9]{7,14}\/?$/.test(whatsappContact);
-    const { data, setData, post, processing } = useForm<FormFields>({
+    const { data, setData, post, processing, transform, errors } = useForm<FormFields>({
         _method: 'PUT',
         app_name: settings.app_name || '',
         app_logo: settings.app_logo || '',
@@ -1008,7 +1009,25 @@ export default function Index({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        post(updateWebSettings.url(settings.id), { forceFormData: true });
+        const pagesOnly = activeSection === 'pages';
+        transform((form) =>
+            pagesOnly
+                ? { nav: form.nav, ...(isMaster ? { apk: form.apk } : {}) }
+                : form,
+        );
+        post(
+            pagesOnly ? updatePages.url() : updateWebSettings.url(settings.id),
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () =>
+                    toast.success(
+                        pagesOnly
+                            ? 'Páginas guardadas.'
+                            : 'Configuración guardada.',
+                    ),
+            },
+        );
     };
 
     const sections = [
@@ -1118,6 +1137,18 @@ export default function Index({
                     </div>
 
                     <form id="config-form" onSubmit={handleSubmit}>
+                        {Object.keys(errors).length > 0 && (
+                            <ul
+                                role="alert"
+                                className="mb-4 list-disc space-y-1 rounded-md border border-destructive/40 p-3 pl-8 text-sm text-destructive"
+                            >
+                                {Object.entries(errors).map(
+                                    ([field, error]) => (
+                                        <li key={field}>{error}</li>
+                                    ),
+                                )}
+                            </ul>
+                        )}
                         {activeSection === 'general' && (
                             <div className="grid gap-6 md:grid-cols-2">
                                 <Card>

@@ -10,6 +10,7 @@ use App\Http\Controllers\Backend\MaintenanceController;
 use App\Http\Controllers\Backend\MarketplaceSettingsController;
 use App\Http\Controllers\Backend\MasterPaymentGatewayController;
 use App\Http\Controllers\Backend\PaisController;
+use App\Http\Controllers\Backend\RepartidorRevisionesController;
 use App\Http\Controllers\Backend\RepartidorSolicitudesController;
 use App\Http\Controllers\Backend\ReporteController;
 use App\Http\Controllers\Backend\ShopAuthSettingsController;
@@ -18,7 +19,6 @@ use App\Http\Controllers\Backend\UsuarioRolController;
 use App\Http\Controllers\Backend\WalletSettingsController;
 use App\Http\Controllers\Backend\WebhookSettingsController;
 use App\Http\Controllers\Backend\WebSettingController;
-use App\Livewire\Admin\RepartidorRevisiones;
 use App\Livewire\NotificationSoundSettings;
 use App\Livewire\SystemSettingsPage;
 use App\Livewire\UsuariosSuscripciones;
@@ -54,7 +54,7 @@ Route::middleware(['permission:admin.countries.viewAny'])->group(function () {
 
 Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () {
     Route::prefix('admin/repartidores')->name('admin.repartidores.')->group(function () {
-        Route::get('revision', RepartidorRevisiones::class)->name('revision');
+        Route::get('revision', [RepartidorRevisionesController::class, 'index'])->name('revision');
         Route::get('solicitudes', [RepartidorSolicitudesController::class, 'index'])->name('solicitudes');
         Route::get('{id}/detalle', [RepartidorSolicitudesController::class, 'detalle'])->name('detalle');
         Route::get('{id}/documentos/{tipo}', [RepartidorSolicitudesController::class, 'documento'])->name('documento');
@@ -117,6 +117,9 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
     Route::patch('configuracion-web/whatsapp-contact', [WebSettingController::class, 'updateWhatsAppContact'])
         ->name('configuracion-web.whatsapp-contact.update')
         ->middleware(RoleMiddleware::using('Master'));
+    Route::post('configuracion-web/paginas', [WebSettingController::class, 'updatePages'])
+        ->name('configuracion-web.pages.update')
+        ->middleware('permission:admin.web-settings.edit');
     Route::resource('configuracion-web', WebSettingController::class)->only(['index', 'update']);
     Route::middleware([RoleMiddleware::using('Master'), 'throttle:60,1'])
         ->prefix('configuracion-web/cupones-suscripcion')->name('configuracion-web.subscription-coupons.')

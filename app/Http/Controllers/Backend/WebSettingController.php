@@ -275,58 +275,7 @@ class WebSettingController extends Controller implements HasMiddleware
             'cta.descripcion' => 'nullable|string|max:500',
             'cta.boton' => 'nullable|string|max:255',
 
-            'nav' => 'nullable|array',
-            'nav.app_brand_visible' => 'nullable|boolean',
-            'nav.quienes_somos_visible' => 'nullable|boolean',
-            'nav.quienes_somos_label' => 'nullable|string|max:255',
-            'nav.quienes_somos_subtitle' => 'nullable|string|max:500',
-            'nav.quienes_somos_content' => 'nullable|string|max:10000',
-            'nav.quienes_somos_image' => 'nullable|string|max:500',
-            'nav.feedback_visible' => 'nullable|boolean',
-            'nav.feedback_label' => 'nullable|string|max:255',
-            'nav.feedback_subtitle' => 'nullable|string|max:500',
-            'nav.feedback_content' => 'nullable|string|max:10000',
-            'nav.feedback_image' => 'nullable|string|max:500',
-            'nav.fundacion_visible' => 'nullable|boolean',
-            'nav.fundacion_label' => 'nullable|string|max:255',
-            'nav.fundacion_subtitle' => 'nullable|string|max:500',
-            'nav.fundacion_content' => 'nullable|string|max:10000',
-            'nav.fundacion_image' => 'nullable|string|max:500',
-
-            'nav.terminos_visible' => 'nullable|boolean',
-            'nav.terminos_label' => 'nullable|string|max:255',
-            'nav.terminos_subtitle' => 'nullable|string|max:500',
-            'nav.terminos_content' => 'nullable|string',
-
-            'nav.privacidad_visible' => 'nullable|boolean',
-            'nav.privacidad_label' => 'nullable|string|max:255',
-            'nav.privacidad_subtitle' => 'nullable|string|max:500',
-            'nav.privacidad_content' => 'nullable|string',
-
-            'nav.contacto_visible' => 'nullable|boolean',
-            'nav.contacto_label' => 'nullable|string|max:255',
-            'nav.contacto_subtitle' => 'nullable|string|max:500',
-            'nav.contacto_content' => 'nullable|string',
-
-            'apk.download_visible' => 'nullable|boolean',
-            'apk.east.title' => 'nullable|string|max:255',
-            'apk.east.subtitle' => 'nullable|string|max:10000',
-            'apk.east.file' => 'nullable|string|max:500',
-            'apk.east.photos_count' => 'nullable|integer|in:3,5',
-            'apk.east.photo_1' => 'nullable|string|max:500',
-            'apk.east.photo_2' => 'nullable|string|max:500',
-            'apk.east.photo_3' => 'nullable|string|max:500',
-            'apk.east.photo_4' => 'nullable|string|max:500',
-            'apk.east.photo_5' => 'nullable|string|max:500',
-            'apk.repartidor.title' => 'nullable|string|max:255',
-            'apk.repartidor.subtitle' => 'nullable|string|max:10000',
-            'apk.repartidor.file' => 'nullable|string|max:500',
-            'apk.repartidor.photos_count' => 'nullable|integer|in:3,5',
-            'apk.repartidor.photo_1' => 'nullable|string|max:500',
-            'apk.repartidor.photo_2' => 'nullable|string|max:500',
-            'apk.repartidor.photo_3' => 'nullable|string|max:500',
-            'apk.repartidor.photo_4' => 'nullable|string|max:500',
-            'apk.repartidor.photo_5' => 'nullable|string|max:500',
+            ...$this->pageRules(),
 
             'nav_extra' => 'nullable|array',
             'nav_extra.*' => 'nullable|string|max:1000',
@@ -416,84 +365,135 @@ class WebSettingController extends Controller implements HasMiddleware
             $validated['cta_boton'] = $cta['boton'] ?? null;
         }
 
-        $nav = $request->input('nav');
-        if (is_array($nav)) {
-            $validated['nav_app_brand_visible'] = $nav['app_brand_visible'] ?? true;
-            $validated['nav_quienes_somos_visible'] = $nav['quienes_somos_visible'] ?? true;
-            $validated['nav_quienes_somos_label'] = $nav['quienes_somos_label'] ?? null;
-            $validated['nav_quienes_somos_content'] = $nav['quienes_somos_content'] ?? null;
-            $validated['nav_quienes_somos_subtitle'] = $nav['quienes_somos_subtitle'] ?? null;
-            $validated['nav_quienes_somos_image'] = $nav['quienes_somos_image'] ?? null;
-
-            $validated['nav_feedback_visible'] = $nav['feedback_visible'] ?? true;
-            $validated['nav_feedback_label'] = $nav['feedback_label'] ?? null;
-            $validated['nav_feedback_content'] = $nav['feedback_content'] ?? null;
-            $validated['nav_feedback_subtitle'] = $nav['feedback_subtitle'] ?? null;
-            $validated['nav_feedback_image'] = $nav['feedback_image'] ?? null;
-
-            $validated['nav_fundacion_visible'] = $nav['fundacion_visible'] ?? true;
-            $validated['nav_fundacion_label'] = $nav['fundacion_label'] ?? null;
-            $validated['nav_fundacion_content'] = $nav['fundacion_content'] ?? null;
-            $validated['nav_fundacion_subtitle'] = $nav['fundacion_subtitle'] ?? null;
-            $validated['nav_fundacion_image'] = $nav['fundacion_image'] ?? null;
-
-            $validated['web_terminos_visible'] = $nav['terminos_visible'] ?? true;
-            $validated['web_terminos_label'] = $nav['terminos_label'] ?? null;
-            $validated['web_terminos_content'] = $nav['terminos_content'] ?? null;
-            $validated['web_terminos_subtitle'] = $nav['terminos_subtitle'] ?? null;
-
-            $validated['web_privacidad_visible'] = $nav['privacidad_visible'] ?? true;
-            $validated['web_privacidad_label'] = $nav['privacidad_label'] ?? null;
-            $validated['web_privacidad_content'] = $nav['privacidad_content'] ?? null;
-            $validated['web_privacidad_subtitle'] = $nav['privacidad_subtitle'] ?? null;
-
-            $validated['web_contacto_visible'] = $nav['contacto_visible'] ?? true;
-            $validated['web_contacto_label'] = $nav['contacto_label'] ?? null;
-            $validated['web_contacto_content'] = $nav['contacto_content'] ?? null;
-            $validated['web_contacto_subtitle'] = $nav['contacto_subtitle'] ?? null;
-        } else {
-            $validated['nav_quienes_somos_visible'] = $request->input('nav_quienes_somos_visible', true);
-            $validated['nav_quienes_somos_label'] = $request->input('nav_quienes_somos_label');
-            $validated['nav_quienes_somos_content'] = $request->input('nav_quienes_somos_content');
-            $validated['nav_quienes_somos_subtitle'] = $request->input('nav_quienes_somos_subtitle');
-
-            $validated['nav_feedback_visible'] = $request->input('nav_feedback_visible', true);
-            $validated['nav_feedback_label'] = $request->input('nav_feedback_label');
-            $validated['nav_feedback_content'] = $request->input('nav_feedback_content');
-            $validated['nav_feedback_subtitle'] = $request->input('nav_feedback_subtitle');
-
-            $validated['nav_fundacion_visible'] = $request->input('nav_fundacion_visible', true);
-            $validated['nav_fundacion_label'] = $request->input('nav_fundacion_label');
-            $validated['nav_fundacion_content'] = $request->input('nav_fundacion_content');
-            $validated['nav_fundacion_subtitle'] = $request->input('nav_fundacion_subtitle');
-        }
-
         $navExtra = $request->input('nav_extra');
         if (is_array($navExtra)) {
             $validated['nav_extra'] = $navExtra;
         }
 
+        $validated = array_replace($validated, $this->pageAttributes($request, $configuracion_web));
+
+        $configuracion_web->update($validated);
+        WebSetting::clearCache();
+
+        return redirect()->route('configuracion-web.index')->with('success', 'Configuración guardada.');
+    }
+
+    public function updatePages(Request $request): RedirectResponse
+    {
+        if ($request->has('apk')) {
+            abort_unless($request->user()->hasRole('Master'), 403);
+        }
+
+        $request->validate($this->pageRules());
+        $settings = WebSetting::getSettings();
+        $settings->update($this->pageAttributes($request, $settings, legacy: false));
+
+        return redirect()->route('configuracion-web.index')->with('success', 'Páginas guardadas.');
+    }
+
+    private function pageRules(): array
+    {
+        return [
+            'nav' => 'nullable|array',
+            'nav.app_brand_visible' => 'nullable|boolean',
+            'nav.quienes_somos_visible' => 'nullable|boolean',
+            'nav.quienes_somos_label' => 'nullable|string|max:255',
+            'nav.quienes_somos_subtitle' => 'nullable|string|max:500',
+            'nav.quienes_somos_content' => 'nullable|string|max:10000',
+            'nav.quienes_somos_image' => 'nullable|string|max:500',
+            'nav.feedback_visible' => 'nullable|boolean',
+            'nav.feedback_label' => 'nullable|string|max:255',
+            'nav.feedback_subtitle' => 'nullable|string|max:500',
+            'nav.feedback_content' => 'nullable|string|max:10000',
+            'nav.feedback_image' => 'nullable|string|max:500',
+            'nav.fundacion_visible' => 'nullable|boolean',
+            'nav.fundacion_label' => 'nullable|string|max:255',
+            'nav.fundacion_subtitle' => 'nullable|string|max:500',
+            'nav.fundacion_content' => 'nullable|string|max:10000',
+            'nav.fundacion_image' => 'nullable|string|max:500',
+
+            'nav.terminos_visible' => 'nullable|boolean',
+            'nav.terminos_label' => 'nullable|string|max:255',
+            'nav.terminos_subtitle' => 'nullable|string|max:500',
+            'nav.terminos_content' => 'nullable|string',
+
+            'nav.privacidad_visible' => 'nullable|boolean',
+            'nav.privacidad_label' => 'nullable|string|max:255',
+            'nav.privacidad_subtitle' => 'nullable|string|max:500',
+            'nav.privacidad_content' => 'nullable|string',
+
+            'nav.contacto_visible' => 'nullable|boolean',
+            'nav.contacto_label' => 'nullable|string|max:255',
+            'nav.contacto_subtitle' => 'nullable|string|max:500',
+            'nav.contacto_content' => 'nullable|string',
+
+            'apk' => 'nullable|array',
+            'apk.east' => 'nullable|array',
+            'apk.repartidor' => 'nullable|array',
+            'apk.download_visible' => 'nullable|boolean',
+            'apk.east.title' => 'nullable|string|max:255',
+            'apk.east.subtitle' => 'nullable|string|max:10000',
+            'apk.east.file' => 'nullable|string|max:500',
+            'apk.east.photos_count' => 'nullable|integer|in:3,5',
+            'apk.east.photo_1' => 'nullable|string|max:500',
+            'apk.east.photo_2' => 'nullable|string|max:500',
+            'apk.east.photo_3' => 'nullable|string|max:500',
+            'apk.east.photo_4' => 'nullable|string|max:500',
+            'apk.east.photo_5' => 'nullable|string|max:500',
+            'apk.repartidor.title' => 'nullable|string|max:255',
+            'apk.repartidor.subtitle' => 'nullable|string|max:10000',
+            'apk.repartidor.file' => 'nullable|string|max:500',
+            'apk.repartidor.photos_count' => 'nullable|integer|in:3,5',
+            'apk.repartidor.photo_1' => 'nullable|string|max:500',
+            'apk.repartidor.photo_2' => 'nullable|string|max:500',
+            'apk.repartidor.photo_3' => 'nullable|string|max:500',
+            'apk.repartidor.photo_4' => 'nullable|string|max:500',
+            'apk.repartidor.photo_5' => 'nullable|string|max:500',
+        ];
+    }
+
+    private function pageAttributes(Request $request, WebSetting $configuracion_web, bool $legacy = true): array
+    {
+        $validated = [];
+        $nav = $request->input('nav') ?? [];
+        $pageGroups = [
+            'quienes_somos' => 'nav_quienes_somos',
+            'feedback' => 'nav_feedback',
+            'fundacion' => 'nav_fundacion',
+            'terminos' => 'web_terminos',
+            'privacidad' => 'web_privacidad',
+            'contacto' => 'web_contacto',
+        ];
+        if (isset($nav['app_brand_visible'])) {
+            $validated['nav_app_brand_visible'] = $nav['app_brand_visible'];
+        }
+        foreach ($pageGroups as $key => $column) {
+            foreach (['visible', 'label', 'content', 'subtitle', 'image'] as $field) {
+                $input = "{$key}_{$field}";
+                $attribute = "{$column}_{$field}";
+                if (array_key_exists($input, $nav)
+                    && ($field !== 'image' || str_starts_with($column, 'nav_'))
+                    && ($field !== 'visible' || $nav[$input] !== null)) {
+                    $validated[$attribute] = $nav[$input];
+                } elseif ($legacy && str_starts_with($column, 'nav_') && $request->has($attribute)) {
+                    $validated[$attribute] = $request->input($attribute);
+                }
+            }
+        }
+
         // Extraer campos de descarga de APK (estructura anidada apk.east / apk.repartidor)
         $apk = $request->input('apk');
         if (is_array($apk)) {
-            $validated['apk_download_visible'] = $apk['download_visible'] ?? false;
-
-            $east = $apk['east'] ?? [];
-            $validated['apk_east_title'] = $east['title'] ?? null;
-            $validated['apk_east_subtitle'] = $east['subtitle'] ?? null;
-            $validated['apk_east_file'] = $east['file'] ?? null; // URL ingresada
-            $validated['apk_east_photos_count'] = $east['photos_count'] ?? 3;
-            for ($i = 1; $i <= 5; $i++) {
-                $validated["apk_east_photo_{$i}"] = $east["photo_{$i}"] ?? null; // URL ingresada
+            if (isset($apk['download_visible'])) {
+                $validated['apk_download_visible'] = $apk['download_visible'];
             }
-
-            $repartidor = $apk['repartidor'] ?? [];
-            $validated['apk_repartidor_title'] = $repartidor['title'] ?? null;
-            $validated['apk_repartidor_subtitle'] = $repartidor['subtitle'] ?? null;
-            $validated['apk_repartidor_file'] = $repartidor['file'] ?? null;
-            $validated['apk_repartidor_photos_count'] = $repartidor['photos_count'] ?? 3;
-            for ($i = 1; $i <= 5; $i++) {
-                $validated["apk_repartidor_photo_{$i}"] = $repartidor["photo_{$i}"] ?? null;
+            foreach (['east', 'repartidor'] as $group) {
+                $configuration = $apk[$group] ?? [];
+                foreach (['title', 'subtitle', 'file', 'photos_count', 'photo_1', 'photo_2', 'photo_3', 'photo_4', 'photo_5'] as $field) {
+                    if (array_key_exists($field, $configuration)) {
+                        $validated["apk_{$group}_{$field}"] = $configuration[$field];
+                    }
+                }
             }
         }
 
@@ -508,6 +508,8 @@ class WebSettingController extends Controller implements HasMiddleware
             $file = null;
             if ($request->hasFile($fileInput)) {
                 $file = $request->file($fileInput);
+            } elseif ($request->hasFile('nav.'.substr($fileInput, 4))) {
+                $file = $request->file('nav.'.substr($fileInput, 4));
             } elseif ($request->hasFile("nav.{$fileInput}")) {
                 $file = $request->file("nav.{$fileInput}");
             }
@@ -565,10 +567,7 @@ class WebSettingController extends Controller implements HasMiddleware
             }
         }
 
-        $configuracion_web->update($validated);
-        WebSetting::clearCache();
-
-        return redirect()->route('configuracion-web.index')->with('success', 'Configuración guardada.');
+        return $validated;
     }
 
     public function disconnectTelegramLogin(): JsonResponse

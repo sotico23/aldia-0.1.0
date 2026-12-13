@@ -49,6 +49,8 @@ beforeEach(function () {
 });
 
 test('reserva por comercio, permite retirar todo, deduplica reintentos y conserva pagos confirmados', function () {
+    DB::table('settings')->where('key', 'driver_payout_eligible_from')
+        ->update(['value' => now()->toDateTimeString()]);
     $order = ($this->order)($this->merchant);
     ($this->order)($this->merchant, ['hora_entregado' => now()->subDay()]);
     ($this->order)($this->otherMerchant, ['ganancia_repartidor' => 2000]);

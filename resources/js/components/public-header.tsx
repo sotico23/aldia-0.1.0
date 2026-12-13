@@ -20,13 +20,26 @@ export interface PublicNavigation {
     quienes_somos_visible?: boolean;
     feedback_visible?: boolean;
     fundacion_visible?: boolean;
+    terminos_visible?: boolean;
+    terminos?: string;
+    privacidad_visible?: boolean;
+    privacidad?: string;
+    contacto_visible?: boolean;
+    contacto?: string;
+    apk_visible?: boolean;
 }
 
 interface PublicHeaderProps {
     appName: string;
     appLogo?: string | null;
     nav?: PublicNavigation;
-    activePage?: 'quienes-somos' | 'feedback' | 'fundacion';
+    activePage?:
+        | 'quienes-somos'
+        | 'feedback'
+        | 'fundacion'
+        | 'terminos'
+        | 'privacidad'
+        | 'contacto';
     tone?: 'amber' | 'emerald' | 'rose';
     brandPrefix?: string;
     canRegister?: boolean;
