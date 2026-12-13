@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Download, Phone, Users, AlertTriangle } from 'lucide-react';
-import { PublicHeader } from '@/components/public-header';
+import { PublicHeader, type PublicNavigation } from '@/components/public-header';
 
 interface ApkApp {
     title: string;
@@ -28,7 +28,7 @@ interface Props {
         app_name: string;
         app_logo: string | null;
     };
-    nav?: any;
+    nav?: PublicNavigation;
 }
 
 const photoKeys = ['photo_1', 'photo_2', 'photo_3', 'photo_4', 'photo_5'] as const;
@@ -74,7 +74,8 @@ export default function ApkDownload({
                 appName={appName}
                 appLogo={appLogo}
                 nav={nav}
-                activePage={undefined as any}
+                activePage="apk"
+                showLogin={false}
             />
 
             <main className="flex-grow">
@@ -84,6 +85,12 @@ export default function ApkDownload({
                             {title}
                         </h1>
                         <p className="text-lg text-gray-600">{subtitle}</p>
+                        <p className="mt-3 text-sm text-gray-600">
+                            Usa la app de clientes para consultar comercios y
+                            pedidos. Usa la app de repartidores para recibir y
+                            gestionar entregas. Descarga el archivo desde esta
+                            página e instálalo en tu dispositivo Android.
+                        </p>
                     </div>
 
                     <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-2">

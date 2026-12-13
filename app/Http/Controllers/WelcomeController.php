@@ -188,8 +188,8 @@ class WelcomeController extends Controller
         $nav = $this->buildNav($settings);
 
         return Inertia::render('Frontend/ApkDownload', [
-            'title' => $settings->apk_east_title ?? 'Descarga de APKs',
-            'subtitle' => 'Descarga nuestras aplicaciones móviles y gestiona tu negocio desde cualquier lugar.',
+            'title' => 'Descarga de APKs',
+            'subtitle' => 'Aplicaciones oficiales de RedCliente para Android. Elige la versión correspondiente a tu actividad.',
             'apk' => [
                 'download_visible' => $settings->apk_download_visible ?? false,
                 'east' => [
@@ -236,7 +236,7 @@ class WelcomeController extends Controller
         return Inertia::render('Frontend/Terminos', [
             'title' => $settings->web_terminos_label ?? 'Términos y Condiciones',
             'subtitle' => $settings->web_terminos_subtitle ?? 'Conoce los términos que rigen el uso de nuestra plataforma.',
-            'content' => $settings->web_terminos_content ?? 'Contenido en construcción.',
+            'content' => $this->pageContent($settings->web_terminos_content, 'terminos'),
             'image' => null,
             'nav_extra' => $settings->nav_extra ?? [],
             'web_settings' => [
@@ -260,7 +260,7 @@ class WelcomeController extends Controller
         return Inertia::render('Frontend/Privacidad', [
             'title' => $settings->web_privacidad_label ?? 'Política de Privacidad',
             'subtitle' => $settings->web_privacidad_subtitle ?? 'Conoce cómo protegemos y tratamos tu información personal.',
-            'content' => $settings->web_privacidad_content ?? 'Contenido en construcción.',
+            'content' => $this->pageContent($settings->web_privacidad_content, 'privacidad'),
             'image' => null,
             'nav_extra' => $settings->nav_extra ?? [],
             'web_settings' => [
@@ -284,7 +284,8 @@ class WelcomeController extends Controller
         return Inertia::render('Frontend/Contacto', [
             'title' => $settings->web_contacto_label ?? 'Contáctanos',
             'subtitle' => $settings->web_contacto_subtitle ?? 'Estamos aquí para ayudarte. Escríbenos y te responderemos a la brevedad.',
-            'content' => $settings->web_contacto_content ?? 'Contenido en construcción.',
+            'content' => $this->pageContent($settings->web_contacto_content, 'contacto'),
+            'whatsapp_contact_url' => $settings->whatsapp_contact_url,
             'image' => null,
             'nav_extra' => $settings->nav_extra ?? [],
             'web_settings' => [
@@ -293,6 +294,16 @@ class WelcomeController extends Controller
             ],
             'nav' => $nav,
         ]);
+    }
+
+    private function pageContent(?string $content, string $page): string
+    {
+        $text = trim(html_entity_decode(strip_tags($content ?? '')));
+        if (blank($content) || $text === 'Contenido en construcción.' || $content === '<p></p>') {
+            return config("public-pages.{$page}");
+        }
+
+        return $content;
     }
 
     private function buildNav(WebSetting $settings): array
@@ -307,9 +318,9 @@ class WelcomeController extends Controller
             'fundacion_visible' => $settings->nav_fundacion_visible ?? true,
             'fundacion' => $settings->nav_fundacion_label ?? 'Nuestra Fundación',
             'terminos_visible' => $settings->web_terminos_visible ?? true,
-            'terminos' => $settings->web_terminos_label ?? 'Términos',
+            'terminos' => $settings->web_terminos_label ?? 'Términos y Condiciones',
             'privacidad_visible' => $settings->web_privacidad_visible ?? true,
-            'privacidad' => $settings->web_privacidad_label ?? 'Privacidad',
+            'privacidad' => $settings->web_privacidad_label ?? 'Política de Privacidad',
             'contacto_visible' => $settings->web_contacto_visible ?? true,
             'contacto' => $settings->web_contacto_label ?? 'Contacto',
             'apk_visible' => $settings->apk_download_visible && auth()->user()?->hasRole('Master'),

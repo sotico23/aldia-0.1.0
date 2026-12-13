@@ -1,14 +1,18 @@
 import { Link } from '@inertiajs/react';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { apkDownload } from '@/actions/App/Http/Controllers/WelcomeController';
 import { cn } from '@/lib/utils';
 import {
+    contacto,
     feedback,
     fundacion,
     home,
     login,
+    privacidad,
     quienesSomos,
     register,
+    terminos,
 } from '@/routes';
 
 export interface PublicNavigation {
@@ -39,7 +43,8 @@ interface PublicHeaderProps {
         | 'fundacion'
         | 'terminos'
         | 'privacidad'
-        | 'contacto';
+        | 'contacto'
+        | 'apk';
     tone?: 'amber' | 'emerald' | 'rose';
     brandPrefix?: string;
     canRegister?: boolean;
@@ -100,6 +105,30 @@ export function PublicHeader({
             title: nav?.fundacion || 'Nuestra Fundación',
             href: fundacion(),
             visible: nav?.fundacion_visible ?? true,
+        },
+        {
+            key: 'terminos',
+            title: nav?.terminos || 'Términos y Condiciones',
+            href: terminos(),
+            visible: nav?.terminos_visible ?? true,
+        },
+        {
+            key: 'privacidad',
+            title: nav?.privacidad || 'Política de Privacidad',
+            href: privacidad(),
+            visible: nav?.privacidad_visible ?? true,
+        },
+        {
+            key: 'contacto',
+            title: nav?.contacto || 'Contacto',
+            href: contacto(),
+            visible: nav?.contacto_visible ?? true,
+        },
+        {
+            key: 'apk',
+            title: 'Descarga de APKs',
+            href: apkDownload(),
+            visible: nav?.apk_visible ?? false,
         },
     ].filter((item) => item.visible);
 
@@ -194,9 +223,9 @@ export function PublicHeader({
 
                 <nav
                     aria-label="Navegación principal"
-                    className="hidden min-w-0 items-center justify-end gap-6 xl:flex"
+                    className="hidden min-w-0 items-center justify-end gap-4 xl:flex"
                 >
-                    <div className="flex min-w-0 items-center gap-6">
+                    <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2">
                         {items.map((item) => (
                             <Link
                                 key={item.key}

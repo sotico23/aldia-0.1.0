@@ -194,6 +194,32 @@ test('dos fotos multipart se guardan juntas y un valor vacío quita una foto sin
     }
 });
 
+test('la migración restaura las columnas de Feedback y permite guardar Páginas', function () {
+    Schema::table('web_settings', fn ($table) => $table->dropColumn([
+        'nav_feedback_visible', 'nav_feedback_label', 'nav_feedback_content', 'nav_feedback_image', 'nav_feedback_subtitle',
+    ]));
+    $migration = require database_path('migrations/2026_12_13_044042_restore_feedback_page_columns_in_web_settings_table.php');
+    $migration->up();
+
+    $this->actingAs($this->master)->post(route('configuracion-web.pages.update'), [
+        'nav' => [
+            'feedback_visible' => '0',
+            'feedback_label' => 'Opiniones',
+            'feedback_content' => 'Envía tus comentarios.',
+            'feedback_image' => '/storage/branding/feedback.png',
+            'feedback_subtitle' => 'Tu experiencia',
+        ],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $migration->up();
+    expect($this->settings->refresh())
+        ->nav_feedback_visible->toBeFalse()
+        ->nav_feedback_label->toBe('Opiniones')
+        ->nav_feedback_content->toBe('Envía tus comentarios.')
+        ->nav_feedback_image->toBe('/storage/branding/feedback.png')
+        ->nav_feedback_subtitle->toBe('Tu experiencia');
+});
+
 test('guardar con el esquema antiguo muestra las migraciones pendientes y no cambia la visibilidad', function () {
     Schema::table('web_settings', fn ($table) => $table->dropColumn('apk_east_photo_5'));
     $this->settings->update(['nav_quienes_somos_visible' => true]);
@@ -224,6 +250,33 @@ test('si falla una subida múltiple conserva la foto anterior y limpia la subida
     expect($this->settings->refresh()->apk_east_photo_1)->toBe('/storage/apk-photos/anterior.png');
 });
 
+test('las páginas públicas usan contenido inicial y conservan el personalizado', function (string $path, string $field, string $heading) {
+    $this->settings->update([$field => '<p>Contenido en construcción.</p>']);
+    $this->get($path)->assertInertia(fn ($page) => $page
+        ->where('content', fn ($content) => str_contains($content, $heading))
+        ->where('nav.terminos', 'Términos y Condiciones')
+        ->where('nav.privacidad', 'Política de Privacidad')
+        ->where('nav.apk_visible', false)
+    );
+
+    $this->settings->update([$field => '<p>Contenido preparado por RedCliente.</p>']);
+    $this->get($path)->assertInertia(fn ($page) => $page
+        ->where('content', '<p>Contenido preparado por RedCliente.</p>')
+    );
+})->with([
+    ['/terminos', 'web_terminos_content', 'Cuenta y acceso'],
+    ['/privacidad', 'web_privacidad_content', 'Consultas y solicitudes'],
+    ['/contacto', 'web_contacto_content', 'Antes de escribirnos'],
+]);
+
+test('contacto usa el WhatsApp configurado', function () {
+    $this->settings->update(['whatsapp_contact_url' => 'https://wa.me/56912345678']);
+
+    $this->get('/contacto')->assertInertia(fn ($page) => $page
+        ->where('whatsapp_contact_url', 'https://wa.me/56912345678')
+    );
+});
+
 test('apk download page is only visible to masters', function () {
     $this->settings->update(['apk_download_visible' => true]);
     WebSetting::clearCache();
@@ -238,6 +291,8 @@ test('apk download page is only visible to masters', function () {
         ->get('/descarga-apk')
         ->assertInertia(fn ($page) => $page
             ->component('Frontend/ApkDownload')
+            ->where('title', 'Descarga de APKs')
+            ->where('nav.apk_visible', true)
             ->where('apk.download_visible', true)
             ->where('apk.east.title', 'Descargar App RedCliente')
             ->where('apk.repartidor.title', 'Descargar App Repartidores')
