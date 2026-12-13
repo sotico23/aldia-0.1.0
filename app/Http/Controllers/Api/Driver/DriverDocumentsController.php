@@ -80,9 +80,15 @@ class DriverDocumentsController extends Controller
 
         // Si el legajo había sido rechazado, una nueva carga lo devuelve a
         // revisión para que el equipo valide los documentos corregidos.
+        // Se registra el reenvío para que la administración lo vea como
+        // "Reenviados / Nueva revisión" y conserve el historial de envíos.
         if ($repartidor->approval_status === Repartidor::APPROVAL_REJECTED) {
             $updates['approval_status'] = Repartidor::APPROVAL_PENDING;
             $updates['rejected_reason'] = null;
+            $updates['resubmission_count'] = (int) ($repartidor->resubmission_count ?? 0) + 1;
+            $updates['resubmitted_at'] = now();
+            $updates['reviewed_at'] = null;
+            $updates['reviewed_by'] = null;
         }
 
         $repartidor->update($updates);

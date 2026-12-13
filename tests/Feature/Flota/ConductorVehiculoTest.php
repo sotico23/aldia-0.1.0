@@ -136,3 +136,18 @@ test('libera el vehículo al eliminar el conductor', function () {
     expect(Conductor::find($conductor->id))->toBeNull()
         ->and($vehiculo->fresh()->estado)->toBe('disponible');
 });
+
+test('el listado de conductores comparte los vehículos de la flota', function () {
+    $vehiculo = Vehiculo::factory()->create([
+        'owner_id' => $this->admin->getOwnerId(),
+        'estado' => 'disponible',
+    ]);
+
+    $this->actingAs($this->admin)->get('/conductores')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Backend/Conductores/Index')
+            ->has('vehiculos', 1)
+            ->where('vehiculos.0.placa', $vehiculo->placa)
+            ->where('vehiculos.0.estado', 'disponible'));
+});

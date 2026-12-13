@@ -38,12 +38,19 @@ class Index extends Component
     ];
 
     public string $busqueda = '';
+
     public string $estado = '';
+
     public string $almacen = '';
+
     public bool $formulario = false;
+
     public array $form = [];
+
     public $foto = null;
+
     public $archivo = null;
+
     public string $mensaje = '';
 
     #[Locked]

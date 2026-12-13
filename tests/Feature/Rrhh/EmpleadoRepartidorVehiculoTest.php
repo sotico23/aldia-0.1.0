@@ -1,10 +1,12 @@
 <?php
 
+use App\Livewire\Empleados\Index as EmpleadosIndex;
 use App\Models\Empleado;
 use App\Models\Repartidor;
 use App\Models\User;
 use App\Models\Vehiculo;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -127,4 +129,24 @@ test('al marcar vehículo personal libera el vehículo de flota', function () {
     expect($repartidor->usa_vehiculo_personal)->toBeTrue()
         ->and($repartidor->vehiculo_id)->toBeNull()
         ->and($vehiculo->fresh()->estado)->toBe('disponible');
+});
+
+test('el formulario de empleado expone la asignación de vehículo al marcar repartidor', function () {
+    $vehiculo = Vehiculo::factory()->create([
+        'owner_id' => $this->admin->getOwnerId(),
+        'estado' => 'disponible',
+    ]);
+
+    $this->actingAs($this->admin);
+
+    Livewire::test(EmpleadosIndex::class)
+        ->call('nuevo')
+        ->assertDontSee('Usará vehículo personal')
+        ->set('form.es_repartidor', true)
+        ->assertSee('Usará vehículo personal')
+        ->assertSee('Vehículo de flota')
+        ->assertSee($vehiculo->placa)
+        ->set('form.vehiculo_id', (string) $vehiculo->id)
+        ->set('form.usa_vehiculo_personal', true)
+        ->assertSet('form.vehiculo_id', '');
 });

@@ -147,5 +147,11 @@
             <path d="M18 6 6 18" />
             <path d="m6 6 12 12" />
             @break
+        @case('Truck')
+            <path d="M10 17h4V5H2v12h3" />
+            <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5" />
+            <circle cx="7.5" cy="17.5" r="2.5" />
+            <circle cx="16.5" cy="17.5" r="2.5" />
+            @break
     @endswitch
 </svg>

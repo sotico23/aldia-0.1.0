@@ -69,6 +69,12 @@ export const adminNavItems = (): ExtendedNavItem[] => [
                 icon: Globe,
                 permission: ['admin.countries.viewAny'],
             },
+            {
+                title: 'Revisión de Repartidores',
+                href: buildRouteUrl('/admin/repartidores/revision'),
+                icon: Truck,
+                permission: ['admin.web-settings.viewAny'],
+            },
         ],
     },
 ];

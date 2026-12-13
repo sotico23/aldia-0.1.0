@@ -557,6 +557,14 @@ return [
                     'admin.countries.viewAny',
                 ],
             ],
+            [
+                'title' => 'Revisión de Repartidores',
+                'href' => '/admin/repartidores/revision',
+                'icon' => 'Truck',
+                'permission' => [
+                    'admin.web-settings.viewAny',
+                ],
+            ],
         ],
     ],
 ];

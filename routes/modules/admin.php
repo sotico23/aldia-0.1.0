@@ -18,6 +18,7 @@ use App\Http\Controllers\Backend\UsuarioRolController;
 use App\Http\Controllers\Backend\WalletSettingsController;
 use App\Http\Controllers\Backend\WebhookSettingsController;
 use App\Http\Controllers\Backend\WebSettingController;
+use App\Livewire\Admin\RepartidorRevisiones;
 use App\Livewire\NotificationSoundSettings;
 use App\Livewire\SystemSettingsPage;
 use App\Livewire\UsuariosSuscripciones;
@@ -53,6 +54,7 @@ Route::middleware(['permission:admin.countries.viewAny'])->group(function () {
 
 Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () {
     Route::prefix('admin/repartidores')->name('admin.repartidores.')->group(function () {
+        Route::get('revision', RepartidorRevisiones::class)->name('revision');
         Route::get('solicitudes', [RepartidorSolicitudesController::class, 'index'])->name('solicitudes');
         Route::get('{id}/detalle', [RepartidorSolicitudesController::class, 'detalle'])->name('detalle');
         Route::get('{id}/documentos/{tipo}', [RepartidorSolicitudesController::class, 'documento'])->name('documento');
