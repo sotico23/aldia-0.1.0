@@ -4,8 +4,9 @@ namespace App\Http\Controllers\Api\Driver;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Driver\RegisterFreelancerRequest;
-use App\Models\Repartidor;
+use App\Http\Requests\Driver\RegisterSocialDriverRequest;
 use App\Models\User;
+use App\Services\Driver\DriverRegistrationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Models\Role;
 
 /**
  * Controlador para el registro y aprobación de repartidores Freelancer.
@@ -25,6 +25,8 @@ use Spatie\Permission\Models\Role;
  */
 class DriverRegistrationController extends Controller
 {
+    public function __construct(private readonly DriverRegistrationService $registration) {}
+
     public function invite(Request $request): JsonResponse
     {
         $actor = $request->user();
@@ -62,23 +64,8 @@ class DriverRegistrationController extends Controller
         try {
             DB::beginTransaction();
 
-            $companyId = null;
-            if (isset($validated['invitation_token'])) {
-                $invitation = DB::table('driver_invitations')
-                    ->where('token_hash', hash('sha256', $validated['invitation_token']))
-                    ->where('expires_at', '>', now());
+            $companyId = $this->registration->resolveCompanyId($validated['invitation_token'] ?? null);
 
-                $companyId = $invitation->lockForUpdate()->value('owner_id');
-                if ($companyId === null || $invitation->delete() !== 1) {
-                    throw ValidationException::withMessages([
-                        'invitation_token' => 'La invitación es inválida o ya no está disponible.',
-                    ]);
-                }
-
-                $companyId = (int) $companyId;
-            }
-
-            // Crear el usuario
             $user = (new User)->forceFill([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
@@ -92,41 +79,16 @@ class DriverRegistrationController extends Controller
             ]);
             $user->save();
 
-            if ($companyId === null) {
-                $user->forceFill(['owner_id' => $user->id])->save();
-            }
-            $ownerId = $companyId ?? $user->id;
+            // Mismo servicio que el registro social: perfil pendiente, rol y
+            // vinculación con la empresa. Aquí no hay perfil previo.
+            $repartidor = $this->registration->registerProfile($user, $validated, $companyId);
 
-            // Asignar el rol por defecto de repartidor via Spatie.
-            // Asegurar que el rol exista con guard 'web' para evitar
-            // RoleDoesNotExist -> HTTP 500.
-            $rolRepartidor = Role::firstOrCreate(
-                ['name' => Repartidor::defaultRole(), 'guard_name' => 'web'],
-                ['owner_id' => null]
-            );
-            $user->syncRoles([$rolRepartidor]);
-
-            // Crear perfil de repartidor en estado pendiente
-            $repartidor = Repartidor::create([
-                'owner_id' => $ownerId,
-                'user_id' => $user->id,
-                'driver_type' => Repartidor::TYPE_FREELANCER,
-                'approval_status' => Repartidor::APPROVAL_PENDING,
-                'vehiculo_tipo' => $validated['vehiculo_tipo'],
-                'antecedentes_aceptados_at' => ($validated['antecedentes_aceptados'] ?? false) ? now() : null,
-                'is_online' => false,
-                'estado' => 'offline',
-                'capacidad_max' => 1,
-                'radio_km' => $validated['radio_km'] ?? 10,
-                'comision_pct' => 80.00, // 80% del costo de envío por defecto
-            ]);
-
-            // Guardar notas del vehículo en el perfil (sin tabla separada por ahora)
             Log::info('driver.registration', [
                 'user_id' => $user->id,
                 'repartidor_id' => $repartidor->id,
                 'vehiculo_tipo' => $validated['vehiculo_tipo'],
-                'owner_id' => $ownerId,
+                'owner_id' => $user->owner_id,
+                'source' => 'json',
             ]);
 
             DB::commit();
@@ -134,16 +96,67 @@ class DriverRegistrationController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Tu solicitud fue enviada. Recibirás una notificación cuando sea aprobada.',
-                'data' => [
-                    'user_id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'roles' => $user->getRoleNames()->values(),
-                    'owner_id' => $user->owner_id,
-                    'repartidor_id' => $repartidor->id,
-                    'approval_status' => $repartidor->approval_status,
-                    'driver_type' => $repartidor->driver_type,
-                ],
+                'data' => $this->registration->payload($user, $repartidor),
+            ], 201);
+
+        } catch (ValidationException $exception) {
+            DB::rollBack();
+
+            throw $exception;
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('driver.registration.error', ['exception_type' => $e::class]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo completar el registro. Intenta de nuevo.',
+            ], 500);
+        }
+    }
+
+    /**
+     * POST /api/v1/driver/register-social
+     *
+     * Crea el legajo del usuario ya autenticado con Google/Facebook (token
+     * Sanctum), usando exactamente las mismas reglas que el registro estándar.
+     * Es idempotente: si el usuario ya tenía Repartidor (por ejemplo, creado
+     * por OAuth antes de existir este endpoint), lo reutiliza. Un perfil ya
+     * aprobado nunca se degrada a pending_approval.
+     *
+     * IMPORTANTE: esto NO otorga acceso a repartir; el estado sigue siendo
+     * pending_approval hasta que Master apruebe la solicitud.
+     */
+    public function registerWithSocial(RegisterSocialDriverRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validated();
+        $existing = $this->registration->findProfile($user);
+
+        try {
+            DB::beginTransaction();
+
+            // Si ya hay legajo, no se consume la invitación ni se cambia el
+            // estado de aprobación: sólo se completan datos pendientes.
+            $companyId = $existing === null
+                ? $this->registration->resolveCompanyId($validated['invitation_token'] ?? null)
+                : null;
+
+            $repartidor = $this->registration->registerProfile($user, $validated, $companyId);
+
+            Log::info('driver.registration', [
+                'user_id' => $user->id,
+                'repartidor_id' => $repartidor->id,
+                'owner_id' => $user->owner_id,
+                'source' => 'social',
+                'reused' => $existing !== null,
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Tu solicitud fue enviada. Recibirás una notificación cuando sea aprobada.',
+                'data' => $this->registration->payload($user, $repartidor),
             ], 201);
 
         } catch (ValidationException $exception) {

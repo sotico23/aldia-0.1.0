@@ -9,6 +9,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -29,6 +30,25 @@ class RepartidorRevisiones extends Component
         'permiso_circulacion' => 'Permiso de circulación',
         'foto_vehiculo' => 'Foto del vehículo',
         'otro' => 'Otro documento',
+    ];
+
+    /** Documentos exigidos por el registro móvil (el resto son opcionales). */
+    private const DOCUMENT_REQUIRED = [
+        'cedula_frontal',
+        'cedula_reverso',
+        'licencia',
+        'antecedentes_penales',
+    ];
+
+    /** Claves históricas / alternativas que pueden aparecer en registros antiguos. */
+    private const DOCUMENT_ALIASES = [
+        'cedula' => 'cedula_frontal',
+        'cedula_frente' => 'cedula_frontal',
+        'cedula_dorso' => 'cedula_reverso',
+        'certificado_antecedentes' => 'antecedentes_penales',
+        'antecedentes' => 'antecedentes_penales',
+        'permiso' => 'permiso_circulacion',
+        'foto_vehiculo_personal' => 'foto_vehiculo',
     ];
 
     #[Url]
@@ -259,8 +279,17 @@ class RepartidorRevisiones extends Component
         $repartidores = $query->paginate(15);
 
         $detalle = $this->detalleId !== null
-            ? Repartidor::query()->with(['user:id,name,email,rut,telefono,created_at', 'vehiculo:id,placa,marca,modelo'])->find($this->detalleId)
+            ? Repartidor::query()->with(['user:id,name,email,rut,telefono,created_at,creator_id,owner_id', 'vehiculo:id,placa,marca,modelo'])->find($this->detalleId)
             : null;
+
+        $empresa = null;
+        $companyId = $detalle?->user?->creator_id;
+        if (! $companyId && $detalle?->user && (int) $detalle->user->owner_id !== (int) $detalle->user->id) {
+            $companyId = $detalle->user->owner_id;
+        }
+        if ($companyId) {
+            $empresa = User::withoutGlobalScopes()->find($companyId, ['id', 'name', 'email']);
+        }
 
         return view('livewire.admin.repartidor-revisiones', [
             'repartidores' => $repartidores,
@@ -268,6 +297,11 @@ class RepartidorRevisiones extends Component
             'estados' => $this->estadosDisponibles(),
             'detalle' => $detalle,
             'documentos' => $detalle ? $this->documentos($detalle) : [],
+            'empresa' => $empresa,
+            'consentimiento' => [
+                'aceptado' => $detalle?->antecedentes_aceptados_at !== null,
+                'fecha' => $detalle?->antecedentes_aceptados_at?->format('d/m/Y H:i'),
+            ],
         ])->layout('components.app-layout', [
             'breadcrumbs' => [
                 ['title' => 'Dashboard', 'href' => route('dashboard')],
@@ -301,37 +335,117 @@ class RepartidorRevisiones extends Component
     }
 
     /**
-     * @return array<int, array<string, string|null>>
+     * Normaliza TODOS los documentos del legajo (incluidos los opcionales no enviados)
+     * y tolera registros antiguos con claves alternativas o valores URL legacy.
+     *
+     * @return array<int, array<string, mixed>>
      */
     private function documentos(Repartidor $repartidor): array
     {
-        return collect($repartidor->documentos ?? [])
-            ->map(function (mixed $documento, string|int $key) use ($repartidor): ?array {
-                $tipo = is_array($documento) ? (string) ($documento['tipo'] ?? $key) : (string) $key;
-                $path = is_array($documento) ? (string) ($documento['path'] ?? '') : '';
+        $guardados = is_array($repartidor->documentos) ? $repartidor->documentos : [];
+        $resultado = [];
+        $clavesVistas = [];
 
-                if ($path === '' && is_string($documento) && filter_var($documento, FILTER_VALIDATE_URL)) {
-                    return [
-                        'tipo' => $tipo,
-                        'label' => self::DOCUMENT_LABELS[$tipo] ?? Str::headline($tipo),
-                        'nombre' => basename((string) parse_url($documento, PHP_URL_PATH)) ?: 'Documento',
-                        'url' => $documento,
-                    ];
-                }
+        foreach (self::DOCUMENT_LABELS as $canonico => $label) {
+            [$clave, $valor] = $this->resolverDocumento($guardados, $canonico);
+            $clavesVistas[] = $clave;
 
-                if ($path === '') {
-                    return null;
-                }
+            $resultado[] = [
+                'tipo' => $clave,
+                'label' => $label,
+                'enviado' => $valor !== null,
+                'requerido' => in_array($canonico, self::DOCUMENT_REQUIRED, true),
+                'nombre' => $this->nombreDocumento($valor),
+                'url' => $this->urlDocumento($valor, $repartidor, $clave),
+                'subido_at' => is_array($valor) ? ($valor['subido_at'] ?? null) : null,
+            ];
+        }
 
-                return [
-                    'tipo' => $tipo,
-                    'label' => self::DOCUMENT_LABELS[$tipo] ?? Str::headline($tipo),
-                    'nombre' => (string) (is_array($documento) ? ($documento['nombre'] ?? 'Documento') : 'Documento'),
-                    'url' => route('admin.repartidores.documento', ['id' => $repartidor->id, 'tipo' => $tipo]),
-                ];
-            })
-            ->filter()
-            ->values()
-            ->all();
+        // Documentos con claves desconocidas: se muestran igual para no perder información.
+        foreach ($guardados as $clave => $valor) {
+            $clave = (string) $clave;
+            if (in_array($clave, $clavesVistas, true)) {
+                continue;
+            }
+
+            $resultado[] = [
+                'tipo' => $clave,
+                'label' => Str::headline($clave),
+                'enviado' => true,
+                'requerido' => false,
+                'nombre' => $this->nombreDocumento($valor),
+                'url' => $this->urlDocumento($valor, $repartidor, $clave),
+                'subido_at' => is_array($valor) ? ($valor['subido_at'] ?? null) : null,
+            ];
+        }
+
+        return $resultado;
+    }
+
+    /**
+     * @param  array<string, mixed>  $guardados
+     * @return array{0: string, 1: mixed}
+     */
+    private function resolverDocumento(array $guardados, string $canonico): array
+    {
+        if (array_key_exists($canonico, $guardados)) {
+            return [$canonico, $guardados[$canonico]];
+        }
+
+        foreach (self::DOCUMENT_ALIASES as $alias => $destino) {
+            if ($destino === $canonico && array_key_exists($alias, $guardados)) {
+                return [$alias, $guardados[$alias]];
+            }
+        }
+
+        return [$canonico, null];
+    }
+
+    private function nombreDocumento(mixed $valor): ?string
+    {
+        if (is_array($valor)) {
+            return (string) ($valor['nombre'] ?? 'Documento');
+        }
+
+        if ($this->esUrlSegura($valor)) {
+            return basename((string) parse_url((string) $valor, PHP_URL_PATH)) ?: 'Documento';
+        }
+
+        return null;
+    }
+
+    private function urlDocumento(mixed $valor, Repartidor $repartidor, string $clave): ?string
+    {
+        if (is_array($valor)) {
+            $path = (string) ($valor['path'] ?? '');
+            $disk = (string) ($valor['disk'] ?? 'public');
+            $legacyUrl = $valor['url'] ?? null;
+
+            // Igual que RepartidorSolicitudesController::detalle(): solo se ofrece
+            // "Abrir" si el archivo existe realmente en el disco declarado.
+            if ($path !== '' && in_array($disk, ['local', 'public'], true)
+                && Storage::disk($disk)->exists($path)) {
+                return route('admin.repartidores.documento', ['id' => $repartidor->id, 'tipo' => $clave]);
+            }
+
+            if ($this->esUrlSegura($legacyUrl)) {
+                return (string) $legacyUrl;
+            }
+
+            return null;
+        }
+
+        if ($this->esUrlSegura($valor)) {
+            return (string) $valor;
+        }
+
+        return null;
+    }
+
+    private function esUrlSegura(mixed $valor): bool
+    {
+        return is_string($valor)
+            && filter_var($valor, FILTER_VALIDATE_URL)
+            && in_array(parse_url($valor, PHP_URL_SCHEME), ['http', 'https'], true);
     }
 }

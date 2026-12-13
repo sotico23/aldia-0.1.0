@@ -193,3 +193,144 @@ test('un administrador sin rol master puede ver pero no decidir', function () {
 
     expect($repartidor->fresh()->approval_status)->toBe(Repartidor::APPROVAL_PENDING);
 });
+
+test('el detalle lista todos los documentos y marca como no enviados los opcionales', function () {
+    Storage::fake('public');
+    Storage::fake('local');
+    Storage::disk('public')->put('driver-documents/1/cedula.png', 'contenido');
+    Storage::disk('public')->put('driver-documents/1/reverso.png', 'contenido');
+    Storage::disk('public')->put('driver-documents/1/licencia.pdf', 'contenido');
+
+    $repartidor = revisionRepartidor([
+        'documentos' => [
+            'cedula_frontal' => ['tipo' => 'cedula_frontal', 'nombre' => 'cedula.png', 'path' => 'driver-documents/1/cedula.png', 'disk' => 'public', 'subido_at' => now()->toISOString()],
+            'cedula_reverso' => ['tipo' => 'cedula_reverso', 'nombre' => 'reverso.png', 'path' => 'driver-documents/1/reverso.png', 'disk' => 'public'],
+            'licencia' => ['tipo' => 'licencia', 'nombre' => 'licencia.pdf', 'path' => 'driver-documents/1/licencia.pdf', 'disk' => 'public'],
+        ],
+    ]);
+
+    Livewire::actingAs($this->master)
+        ->test(RepartidorRevisiones::class)
+        ->call('verDetalle', $repartidor->id)
+        ->assertSee('Cédula de identidad · frontal')
+        ->assertSee('Cédula de identidad · reverso')
+        ->assertSee('Licencia de conducir')
+        ->assertSee('Certificado de antecedentes penales')
+        ->assertSee('Foto del vehículo')
+        ->assertSee('Permiso de circulación')
+        ->assertSee('No enviado')
+        ->assertSee('Abrir');
+});
+
+test('el detalle tolera claves historicas y documentos con valor URL', function () {
+    Storage::fake('public');
+    Storage::fake('local');
+
+    $repartidor = revisionRepartidor([
+        'documentos' => [
+            'cedula' => 'https://ejemplo.test/cedula-antigua.png',
+            'certificado_antecedentes' => ['tipo' => 'antecedentes_penales', 'nombre' => 'antecedentes.pdf', 'path' => 'driver-documents/1/antecedentes.pdf', 'disk' => 'local'],
+        ],
+    ]);
+
+    Livewire::actingAs($this->master)
+        ->test(RepartidorRevisiones::class)
+        ->call('verDetalle', $repartidor->id)
+        ->assertSee('Cédula de identidad · frontal')
+        ->assertSee('Certificado de antecedentes penales')
+        ->assertSee('cedula-antigua.png');
+});
+
+test('el detalle muestra antecedentes penales y foto del vehiculo con enlace real', function () {
+    Storage::fake('public');
+    Storage::fake('local');
+    Storage::disk('local')->put('driver-documents/1/antecedentes.pdf', 'contenido');
+    Storage::disk('public')->put('driver-documents/1/vehiculo.jpg', 'contenido');
+
+    $repartidor = revisionRepartidor([
+        'vehiculo_tipo' => 'moto',
+        'radio_km' => 12,
+        'documentos' => [
+            'antecedentes_penales' => ['tipo' => 'antecedentes_penales', 'nombre' => 'antecedentes.pdf', 'path' => 'driver-documents/1/antecedentes.pdf', 'disk' => 'local'],
+            'foto_vehiculo' => ['tipo' => 'foto_vehiculo', 'nombre' => 'vehiculo.jpg', 'path' => 'driver-documents/1/vehiculo.jpg', 'disk' => 'public'],
+        ],
+    ]);
+
+    Livewire::actingAs($this->master)
+        ->test(RepartidorRevisiones::class)
+        ->call('verDetalle', $repartidor->id)
+        ->assertSee('Certificado de antecedentes penales')
+        ->assertSee('antecedentes.pdf')
+        ->assertSee('Foto del vehículo')
+        ->assertSee('vehiculo.jpg')
+        ->assertSee(route('admin.repartidores.documento', ['id' => $repartidor->id, 'tipo' => 'antecedentes_penales']), false)
+        ->assertSee(route('admin.repartidores.documento', ['id' => $repartidor->id, 'tipo' => 'foto_vehiculo']), false)
+        ->assertSee('Tipo: moto')
+        ->assertSee('12.00 km');
+});
+
+test('un documento registrado sin archivo existente no ofrece enlace falso', function () {
+    Storage::fake('public');
+
+    $repartidor = revisionRepartidor([
+        'documentos' => [
+            'licencia' => ['tipo' => 'licencia', 'nombre' => 'licencia.pdf', 'path' => 'driver-documents/1/licencia.pdf', 'disk' => 'public'],
+        ],
+    ]);
+
+    Livewire::actingAs($this->master)
+        ->test(RepartidorRevisiones::class)
+        ->call('verDetalle', $repartidor->id)
+        ->assertSee('Licencia de conducir')
+        ->assertSee('Archivo no disponible');
+});
+
+test('el detalle marca independiente y consentimiento no registrado sin inventar datos', function () {
+    $driver = User::factory()->create(['creator_id' => null, 'is_active' => true]);
+    $repartidor = Repartidor::create([
+        'owner_id' => $driver->id,
+        'user_id' => $driver->id,
+        'estado' => 'offline',
+        'driver_type' => Repartidor::TYPE_FREELANCER,
+        'approval_status' => Repartidor::APPROVAL_PENDING,
+        'vehiculo_tipo' => null,
+        'antecedentes_aceptados_at' => null,
+    ]);
+
+    Livewire::actingAs($this->master)
+        ->test(RepartidorRevisiones::class)
+        ->call('verDetalle', $repartidor->id)
+        ->assertSee('Independiente / Sin código')
+        ->assertSee('No registrado')
+        ->assertSee('Pendientes')
+        ->assertSee('Tipo: —')
+        ->assertSee('Patente: —')
+        ->assertSee('Radio: 10.00 km');
+});
+
+test('el detalle muestra empresa y consentimiento registrados', function () {
+    $empresa = User::factory()->create(['creator_id' => null, 'is_active' => true, 'name' => 'Empresa RedCliente']);
+    $driverUser = User::factory()->create([
+        'creator_id' => $empresa->id,
+        'owner_id' => $empresa->id,
+        'is_active' => true,
+    ]);
+    $repartidor = Repartidor::create([
+        'owner_id' => $empresa->id,
+        'user_id' => $driverUser->id,
+        'estado' => 'offline',
+        'driver_type' => Repartidor::TYPE_FREELANCER,
+        'approval_status' => Repartidor::APPROVAL_PENDING,
+        'vehiculo_tipo' => 'moto',
+        'radio_km' => 18,
+        'antecedentes_aceptados_at' => now(),
+    ]);
+
+    Livewire::actingAs($this->master)
+        ->test(RepartidorRevisiones::class)
+        ->call('verDetalle', $repartidor->id)
+        ->assertSee('Empresa RedCliente')
+        ->assertSee('Aceptado')
+        ->assertSee('Tipo: moto')
+        ->assertSee('18.00 km');
+});

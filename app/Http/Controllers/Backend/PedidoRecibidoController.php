@@ -59,10 +59,21 @@ class PedidoRecibidoController extends Controller
             $query->whereDate('created_at', '<=', $request->input('fechaHasta'));
         }
 
-        $pedidos = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
+        $pedidosEnProceso = (clone $query)
+            ->whereIn('estado', ['pendiente', 'confirmado', 'preparando'])
+            ->orderBy('created_at', 'desc')
+            ->paginate(15, ['*'], 'page_proceso')
+            ->withQueryString();
+
+        $pedidosFinalizados = (clone $query)
+            ->whereIn('estado', ['enviado', 'entregado', 'cancelado'])
+            ->orderBy('created_at', 'desc')
+            ->paginate(15, ['*'], 'page_finalizados')
+            ->withQueryString();
 
         return Inertia::render('Backend/PedidosRecibidos/Index', [
-            'pedidos' => $pedidos,
+            'pedidosEnProceso' => $pedidosEnProceso,
+            'pedidosFinalizados' => $pedidosFinalizados,
             'filtros' => $request->only(['search', 'estado', 'fechaDesde', 'fechaHasta']),
         ]);
     }

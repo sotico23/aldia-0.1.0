@@ -268,6 +268,12 @@ Route::prefix('v1/driver')->group(function () {
         ->middleware('throttle:10,1')
         ->name('api.v1.driver.register');
 
+    // Registro del legajo tras login social (Google/Facebook). Requiere token,
+    // pero NO otorga acceso a repartir: el perfil nace en pending_approval.
+    Route::post('register-social', [DriverRegistrationController::class, 'registerWithSocial'])
+        ->middleware(['auth:sanctum', 'active', 'throttle:10,1'])
+        ->name('api.v1.driver.register-social');
+
     // Consulta de estado de aprobación (con auth, para freelancers en espera)
     Route::get('status', [DriverRegistrationController::class, 'status'])
         ->middleware(['auth:sanctum', 'active'])

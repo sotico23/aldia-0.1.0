@@ -303,7 +303,7 @@
                     </div>
                 @endif
 
-                <div class="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                <div class="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
                     <div class="min-w-0 rounded-lg border border-slate-200 p-3">
                         <p class="font-semibold text-slate-900">Datos personales</p>
                         <p class="mt-1 break-words text-slate-600">Correo: {{ $detalle->user?->email ?? '—' }}</p>
@@ -311,28 +311,66 @@
                         <p class="text-slate-600">Teléfono: {{ $detalle->user?->telefono ?? '—' }}</p>
                     </div>
                     <div class="min-w-0 rounded-lg border border-slate-200 p-3">
+                        <p class="font-semibold text-slate-900">Empresa y consentimiento</p>
+                        <p class="mt-1 break-words text-slate-600">
+                            Código de empresa:
+                            @if($empresa)
+                                <span class="font-semibold text-slate-900">{{ $empresa->name }}</span>
+                                <span class="text-slate-500">(ID {{ $empresa->id }})</span>
+                            @else
+                                <span class="text-slate-500">Independiente / Sin código</span>
+                            @endif
+                        </p>
+                        <p class="mt-1 break-words text-slate-600">
+                            Consentimiento de verificación de antecedentes y tratamiento de datos:
+                            @if($consentimiento['aceptado'])
+                                <span class="font-semibold text-emerald-700">Aceptado</span>
+                                @if($consentimiento['fecha'])
+                                    <span class="text-slate-500">({{ $consentimiento['fecha'] }})</span>
+                                @endif
+                            @else
+                                <span class="font-semibold text-amber-700">No registrado</span>
+                            @endif
+                        </p>
+                    </div>
+                    <div class="min-w-0 rounded-lg border border-slate-200 p-3">
                         <p class="font-semibold text-slate-900">Vehículo y cobertura</p>
-                        <p class="mt-1 text-slate-600">Tipo: {{ $detalle->vehiculo_tipo ?? '—' }}</p>
-                        <p class="text-slate-600">Patente: {{ $detalle->vehiculo?->placa ?? '—' }}</p>
-                        <p class="text-slate-600">Radio: {{ $detalle->radio_km ?? '—' }} km</p>
+                        <p class="mt-1 text-slate-600">Tipo: {{ $detalle->vehiculo_tipo ?: '—' }}</p>
+                        <p class="text-slate-600">Patente: {{ $detalle->vehiculo?->placa ?: '—' }}</p>
+                        <p class="text-slate-600">Radio: {{ $detalle->radio_km !== null ? $detalle->radio_km.' km' : '—' }}</p>
                         <p class="text-slate-600">Antecedentes: {{ $detalle->antecedentes_aceptados_at ? 'Aceptados' : 'Pendientes' }}</p>
                     </div>
                 </div>
 
                 <div class="mt-4">
-                    <p class="text-xs font-semibold text-slate-900">Documentos enviados</p>
-                    @if(count($documentos) > 0)
-                        <ul class="mt-2 space-y-1.5">
-                            @foreach($documentos as $documento)
-                                <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs">
-                                    <span class="min-w-0 break-words text-slate-700">{{ $documento['label'] }} · {{ $documento['nombre'] }}</span>
-                                    <a href="{{ $documento['url'] }}" target="_blank" rel="noopener noreferrer" class="shrink-0 font-semibold text-blue-700 hover:underline">Abrir</a>
-                                </li>
-                            @endforeach
-                        </ul>
-                    @else
-                        <p class="mt-2 text-xs text-slate-500">No hay documentos cargados.</p>
-                    @endif
+                    <p class="text-xs font-semibold text-slate-900">
+                        Documentos enviados
+                        <span class="font-normal text-slate-500">({{ collect($documentos)->where('enviado', true)->count() }}/{{ count($documentos) }})</span>
+                    </p>
+                    <ul class="mt-2 space-y-1.5">
+                        @foreach($documentos as $documento)
+                            <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs {{ $documento['enviado'] ? 'border-slate-200' : 'border-dashed border-slate-300 bg-slate-50' }}">
+                                <span class="min-w-0 break-words text-slate-700">
+                                    {{ $documento['label'] }}
+                                    @if($documento['requerido'])
+                                        <span class="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold uppercase text-amber-700">requerido</span>
+                                    @endif
+                                    @if($documento['enviado'] && $documento['nombre'])
+                                        <span class="block truncate text-[11px] text-slate-500">{{ $documento['nombre'] }}</span>
+                                    @endif
+                                </span>
+                                @if($documento['enviado'])
+                                    @if($documento['url'])
+                                        <a href="{{ $documento['url'] }}" target="_blank" rel="noopener noreferrer" class="shrink-0 font-semibold text-blue-700 hover:underline">Abrir</a>
+                                    @else
+                                        <span class="shrink-0 font-semibold text-amber-600">Archivo no disponible</span>
+                                    @endif
+                                @else
+                                    <span class="shrink-0 font-semibold {{ $documento['requerido'] ? 'text-rose-600' : 'text-slate-400' }}">No enviado</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
                 </div>
 
                 @role('Master')

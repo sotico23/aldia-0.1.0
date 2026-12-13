@@ -299,3 +299,121 @@ test('un usuario con permisos administrativos pero sin rol Master no puede aprob
 
     expect($driver->fresh()->approval_status)->toBe(Repartidor::APPROVAL_PENDING);
 });
+
+function socialDriverData(): array
+{
+    return ['telefono' => '+56999998888', 'vehiculo_tipo' => 'bicicleta'];
+}
+
+test('el registro social crea un freelancer pendiente con las mismas reglas que el registro normal', function () {
+    $user = User::withoutEvents(fn () => User::factory()->create([
+        'name' => 'OAuth User', 'email' => 'oauth@example.test', 'is_active' => true,
+    ]));
+    Sanctum::actingAs($user);
+
+    $response = $this->postJson(route('api.v1.driver.register-social'), [
+        ...socialDriverData(),
+        'rut' => '12.345.678-9',
+        'radio_km' => 18,
+        'antecedentes_aceptados' => true,
+    ])->assertCreated()
+        ->assertJsonPath('data.approval_status', Repartidor::APPROVAL_PENDING)
+        ->assertJsonPath('data.driver_type', Repartidor::TYPE_FREELANCER)
+        ->assertJsonPath('data.owner_id', $user->id)
+        ->assertJsonPath('data.user_id', $user->id);
+
+    $driver = Repartidor::where('user_id', $user->id)->firstOrFail();
+    expect($driver->vehiculo_tipo)->toBe('bicicleta')
+        ->and((float) $driver->radio_km)->toBe(18.0)
+        ->and($driver->antecedentes_aceptados_at)->not->toBeNull()
+        ->and($user->fresh()->hasRole(Repartidor::defaultRole()))->toBeTrue()
+        ->and($response->json('data.roles'))->toContain(Repartidor::defaultRole());
+});
+
+test('el registro social es idempotente para cuentas OAuth creadas antes de este endpoint', function () {
+    $user = User::withoutEvents(fn () => User::factory()->create([
+        'email' => 'oauth-antiguo@example.test', 'is_active' => true,
+    ]));
+    $existing = Repartidor::create([
+        'owner_id' => $user->id, 'user_id' => $user->id, 'estado' => 'offline',
+        'driver_type' => Repartidor::TYPE_FREELANCER,
+        'approval_status' => Repartidor::APPROVAL_PENDING,
+        'vehiculo_tipo' => 'moto',
+    ]);
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.driver.register-social'), socialDriverData())
+        ->assertCreated()->assertJsonPath('data.repartidor_id', $existing->id);
+    $this->postJson(route('api.v1.driver.register-social'), socialDriverData())
+        ->assertCreated()->assertJsonPath('data.repartidor_id', $existing->id);
+
+    expect(Repartidor::withoutGlobalScope(\App\Scopes\OwnerScope::class)
+        ->where('user_id', $user->id)->count())->toBe(1);
+});
+
+test('el registro social no degrada un perfil ya aprobado', function () {
+    $user = User::withoutEvents(fn () => User::factory()->create([
+        'email' => 'oauth-aprobado@example.test', 'is_active' => true,
+    ]));
+    $driver = Repartidor::create([
+        'owner_id' => $user->id, 'user_id' => $user->id, 'estado' => 'disponible',
+        'driver_type' => Repartidor::TYPE_FREELANCER,
+        'approval_status' => Repartidor::APPROVAL_APPROVED,
+        'vehiculo_tipo' => 'auto',
+    ]);
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.driver.register-social'), socialDriverData())
+        ->assertCreated()->assertJsonPath('data.approval_status', Repartidor::APPROVAL_APPROVED);
+
+    expect($driver->fresh()->approval_status)->toBe(Repartidor::APPROVAL_APPROVED)
+        ->and($driver->fresh()->vehiculo_tipo)->toBe('auto');
+});
+
+test('el codigo de empresa del registro social se vincula y se consume una sola vez', function () {
+    $company = User::findOrFail(10);
+    $company->forceFill(['is_active' => true, 'owner_id' => 10])->save();
+    $token = str_repeat('b', 64);
+    DB::table('driver_invitations')->insert([
+        'token_hash' => hash('sha256', $token),
+        'owner_id' => 10,
+        'expires_at' => now()->addDay(),
+    ]);
+
+    $user = User::withoutEvents(fn () => User::factory()->create([
+        'email' => 'oauth-empresa@example.test', 'is_active' => true,
+    ]));
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.driver.register-social'), [
+        ...socialDriverData(), 'invitation_token' => $token,
+    ])->assertCreated()->assertJsonPath('data.owner_id', 10);
+
+    expect((int) $user->fresh()->creator_id)->toBe(10)
+        ->and((int) Repartidor::where('user_id', $user->id)->firstOrFail()->owner_id)->toBe(10);
+
+    $otro = User::withoutEvents(fn () => User::factory()->create([
+        'email' => 'oauth-empresa-2@example.test', 'is_active' => true,
+    ]));
+    Sanctum::actingAs($otro);
+    $this->postJson(route('api.v1.driver.register-social'), [
+        ...socialDriverData(), 'invitation_token' => $token,
+    ])->assertUnprocessable()->assertJsonValidationErrors('invitation_token');
+});
+
+test('el registro social valida los mismos campos y rechaza owner_id', function () {
+    $user = User::withoutEvents(fn () => User::factory()->create([
+        'email' => 'oauth-invalido@example.test', 'is_active' => true,
+    ]));
+    Sanctum::actingAs($user);
+
+    $this->postJson(route('api.v1.driver.register-social'), [
+        ...socialDriverData(), 'owner_id' => 10,
+    ])->assertUnprocessable()->assertJsonValidationErrors('owner_id');
+
+    $this->postJson(route('api.v1.driver.register-social'), [
+        ...socialDriverData(), 'vehiculo_tipo' => 'nave', 'radio_km' => 99,
+    ])->assertUnprocessable()->assertJsonValidationErrors(['vehiculo_tipo', 'radio_km']);
+
+    expect(Repartidor::count())->toBe(0);
+});
