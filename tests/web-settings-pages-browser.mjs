@@ -21,7 +21,13 @@ const { server, origin, writeRequests } = await startFixtureServer(backendFixtur
         headers: { 'Content-Type': request.headers['content-type'] },
     }).formData();
     for (const [field, attribute] of Object.entries(visibility)) {
-        settings[attribute] = pagesForm.get(field) === '1';
+        if (pagesForm.has(field)) settings[attribute] = pagesForm.get(field) === '1';
+    }
+    for (const [key, value] of pagesForm) {
+        const match = key.match(/^apk\[(east|repartidor)\]\[(photo_[1-5])_file\]$/);
+        if (match && typeof value !== 'string') {
+            settings[`apk_${match[1]}_${match[2]}`] = '/fixture-image.svg';
+        }
     }
     response.writeHead(303, { Location: '/configuracion-web' }).end();
     return true;
@@ -76,6 +82,29 @@ try {
     await selectSection('Páginas');
     await waitFor(`${fields} === 3`, 'Páginas recargadas');
     assert.deepEqual(await evaluate("[...document.querySelectorAll('#config-form [role=switch]')].slice(1, 8).map(button => button.getAttribute('aria-checked'))"), ['false', 'false', 'false', 'false', 'false', 'false', 'true']);
+    await evaluate("document.querySelectorAll('#config-form [role=switch]')[1].click()");
+    await evaluate("document.querySelector('button[name=page][value=quienes_somos]').click()");
+    await waitFor("document.body.innerText.includes('Página guardada.')", 'guardado de una sola página');
+    assert.equal(pagesForm.get('nav[quienes_somos_visible]'), '1');
+    assert.equal(pagesForm.has('nav[feedback_visible]'), false);
+    assert.equal(pagesForm.has('apk[download_visible]'), false);
+
+    assert.equal(await evaluate("document.querySelectorAll('#config-form input[type=file][multiple]').length"), 2);
+    await evaluate(`(() => {
+        const input = document.querySelector('#apk-photos-east');
+        const files = new DataTransfer();
+        files.items.add(new File(['test 1'], 'primera.png', { type: 'image/png' }));
+        files.items.add(new File(['test 2'], 'segunda.png', { type: 'image/png' }));
+        input.files = files.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await waitFor("document.body.innerText.includes('segunda.png')", 'dos fotos seleccionadas en el mismo campo');
+    await evaluate("document.querySelector('button[name=page][value=apk]').click()");
+    await waitFor("!!document.querySelector('img[alt=\"Foto guardada 2\"]')", 'fotos devueltas como guardadas');
+    assert.equal(pagesForm.has('nav[quienes_somos_visible]'), false);
+    assert.equal(pagesForm.get('apk[east][photo_1]'), '');
+    assert.equal(pagesForm.get('apk[east][photo_1_file]').name, 'primera.png');
+    assert.equal(pagesForm.get('apk[east][photo_2_file]').name, 'segunda.png');
     assert.equal(browser.exceptions.length, 0, browser.exceptions.join('\n'));
     console.log('PASS Páginas envía su propio formulario y mantiene la visibilidad al recargar');
 } finally {

@@ -422,6 +422,70 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const apkGroups = ['east', 'repartidor'] as const;
+const apkPhotoKeys = ['photo_1', 'photo_2', 'photo_3', 'photo_4', 'photo_5'] as const;
+type ApkGroup = (typeof apkGroups)[number];
+type ApkPhotoKey = (typeof apkPhotoKeys)[number];
+type ApkForm = NonNullable<FormFields['apk']>;
+const navigationPages = [
+    'app_brand',
+    'quienes_somos',
+    'feedback',
+    'fundacion',
+    'terminos',
+    'privacidad',
+    'contacto',
+] as const;
+
+function buildApkForm(settings: WebSetting): ApkForm {
+    return {
+        download_visible: settings.apk_download_visible || false,
+        east: {
+            title: settings.apk_east_title || 'Descargar App RedCliente',
+            subtitle: settings.apk_east_subtitle || 'Lleva tu negocio en el bolsillo con nuestra app para clientes.',
+            file: settings.apk_east_file || '',
+            file_file: null as File | null,
+            photos_count: settings.apk_east_photos_count ?? 3,
+            photo_1: { url: settings.apk_east_photo_1 || '', file: null as File | null },
+            photo_2: { url: settings.apk_east_photo_2 || '', file: null as File | null },
+            photo_3: { url: settings.apk_east_photo_3 || '', file: null as File | null },
+            photo_4: { url: settings.apk_east_photo_4 || '', file: null as File | null },
+            photo_5: { url: settings.apk_east_photo_5 || '', file: null as File | null },
+        },
+        repartidor: {
+            title: settings.apk_repartidor_title || 'Descargar App Repartidores',
+            subtitle: settings.apk_repartidor_subtitle || 'Gestiona tus repartos con nuestra app para repartidores.',
+            file: settings.apk_repartidor_file || '',
+            file_file: null as File | null,
+            photos_count: settings.apk_repartidor_photos_count ?? 3,
+            photo_1: { url: settings.apk_repartidor_photo_1 || '', file: null as File | null },
+            photo_2: { url: settings.apk_repartidor_photo_2 || '', file: null as File | null },
+            photo_3: { url: settings.apk_repartidor_photo_3 || '', file: null as File | null },
+            photo_4: { url: settings.apk_repartidor_photo_4 || '', file: null as File | null },
+            photo_5: { url: settings.apk_repartidor_photo_5 || '', file: null as File | null },
+        },
+    };
+}
+
+function serializeApks(apk: ApkForm) {
+    const serializeGroup = (group: ApkGroup) => {
+        const { title, subtitle, file, file_file } = apk[group];
+        const hasExtraPhotos = apkPhotoKeys.slice(3).some((key) => apk[group][key].url || apk[group][key].file);
+        return {
+            title, subtitle, file, file_file,
+            photos_count: hasExtraPhotos ? 5 : 3,
+            ...Object.fromEntries(apkPhotoKeys.flatMap((key) => [
+                [key, apk[group][key].url],
+                [`${key}_file`, apk[group][key].file],
+            ])),
+        };
+    };
+
+    return {
+        download_visible: apk.download_visible,
+        east: serializeGroup('east'),
+        repartidor: serializeGroup('repartidor'),
+    };
+}
 
 const iconos = [
     '📊',
@@ -692,33 +756,7 @@ export default function Index({
         telegram_login_bot_name: settings.telegram_login_bot_name || '',
         telegram_login_bot_token: settings.telegram_login_bot_token || '',
         telegram_login_redirect_uri: settings.telegram_login_redirect_uri || '',
-        apk: {
-            download_visible: settings.apk_download_visible || false,
-            east: {
-                title: settings.apk_east_title || 'Descargar App RedCliente',
-                subtitle: settings.apk_east_subtitle || 'Lleva tu negocio en el bolsillo con nuestra app para clientes.',
-                file: settings.apk_east_file || '',
-                file_file: null as File | null,
-                photos_count: settings.apk_east_photos_count ?? 3,
-                photo_1: { url: settings.apk_east_photo_1 || '', file: null as File | null },
-                photo_2: { url: settings.apk_east_photo_2 || '', file: null as File | null },
-                photo_3: { url: settings.apk_east_photo_3 || '', file: null as File | null },
-                photo_4: { url: settings.apk_east_photo_4 || '', file: null as File | null },
-                photo_5: { url: settings.apk_east_photo_5 || '', file: null as File | null },
-            },
-            repartidor: {
-                title: settings.apk_repartidor_title || 'Descargar App Repartidores',
-                subtitle: settings.apk_repartidor_subtitle || 'Gestiona tus repartos con nuestra app para repartidores.',
-                file: settings.apk_repartidor_file || '',
-                file_file: null as File | null,
-                photos_count: settings.apk_repartidor_photos_count ?? 3,
-                photo_1: { url: settings.apk_repartidor_photo_1 || '', file: null as File | null },
-                photo_2: { url: settings.apk_repartidor_photo_2 || '', file: null as File | null },
-                photo_3: { url: settings.apk_repartidor_photo_3 || '', file: null as File | null },
-                photo_4: { url: settings.apk_repartidor_photo_4 || '', file: null as File | null },
-                photo_5: { url: settings.apk_repartidor_photo_5 || '', file: null as File | null },
-            },
-        },
+        apk: buildApkForm(settings),
     });
 
     const [activeSection, setActiveSection] = useState('general');
@@ -905,8 +943,8 @@ export default function Index({
 
     const updateApkScalar = (
         group: 'east' | 'repartidor',
-        field: 'title' | 'subtitle' | 'file' | 'photos_count',
-        value: string | number,
+        field: 'title' | 'subtitle',
+        value: string,
     ) => {
         setData('apk', {
             ...data.apk!,
@@ -914,39 +952,26 @@ export default function Index({
         });
     };
 
-    const updateApkPhotoUrl = (
-        group: 'east' | 'repartidor',
-        index: number,
-        value: string,
-    ) => {
-        const photos = data.apk![group] as unknown as Record<string, { url: string; file: File | null }>;
-        setData('apk', {
-            ...data.apk!,
-            [group]: {
-                ...data.apk![group],
-                [`photo_${index}`]: {
-                    ...photos[`photo_${index}`],
-                    url: value,
-                },
-            },
+    const addApkPhotos = (group: ApkGroup, files: File[]) => {
+        const apk = data.apk!;
+        const current = apk[group];
+        const available = apkPhotoKeys.filter((key) => !current[key].url && !current[key].file);
+        if (files.length > available.length) {
+            toast.error('Puedes guardar hasta 5 fotos por APK. Quita una foto antes de agregar más.');
+            return;
+        }
+        const next = { ...current };
+        files.forEach((file, index) => {
+            next[available[index]] = { url: '', file };
         });
+        setData('apk', { ...apk, [group]: next });
     };
 
-    const updateApkPhotoFile = (
-        group: 'east' | 'repartidor',
-        index: number,
-        file: File | null,
-    ) => {
-        const photos = data.apk![group] as unknown as Record<string, { url: string; file: File | null }>;
+    const removeApkPhoto = (group: ApkGroup, key: ApkPhotoKey) => {
+        const apk = data.apk!;
         setData('apk', {
-            ...data.apk!,
-            [group]: {
-                ...data.apk![group],
-                [`photo_${index}`]: {
-                    ...photos[`photo_${index}`],
-                    file,
-                },
-            },
+            ...apk,
+            [group]: { ...apk[group], [key]: { url: '', file: null } },
         });
     };
 
@@ -959,11 +984,6 @@ export default function Index({
 
     const apkFileLabel = (group: 'east' | 'repartidor') =>
         group === 'east' ? 'APK clientes (east)' : 'APK repartidores';
-
-    const apkPhotoPlaceholder = (group: 'east' | 'repartidor') =>
-        group === 'east'
-            ? 'Captura de pantalla de la app para clientes'
-            : 'Captura de pantalla de la app para repartidores';
 
     const [permissionFilter, setPermissionFilter] = useState('');
 
@@ -1007,28 +1027,53 @@ export default function Index({
         setData('theme_preset', 'custom');
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         const pagesOnly = activeSection === 'pages';
-        transform((form) =>
-            pagesOnly
-                ? { nav: form.nav, ...(isMaster ? { apk: form.apk } : {}) }
-                : form,
-        );
-        post(
-            pagesOnly ? updatePages.url() : updateWebSettings.url(settings.id),
-            {
-                forceFormData: true,
-                preserveScroll: true,
-                onSuccess: () =>
-                    toast.success(
-                        pagesOnly
-                            ? 'Páginas guardadas.'
-                            : 'Configuración guardada.',
+        const submitter = (e.nativeEvent as SubmitEvent).submitter;
+        const selected = submitter instanceof HTMLButtonElement && submitter.name === 'page'
+            ? submitter.value
+            : null;
+        const page = navigationPages.find((key) => key === selected);
+        const savesApks = isMaster && (selected === null || selected === 'apk');
+
+        transform((form) => {
+            const apk = savesApks && form.apk ? serializeApks(form.apk) : undefined;
+            if (!pagesOnly) {
+                return { ...form, apk };
+            }
+            if (selected === 'apk') {
+                return { apk };
+            }
+            if (page) {
+                return {
+                    nav: Object.fromEntries(
+                        Object.entries(form.nav ?? {}).filter(([key]) => key.startsWith(`${page}_`)),
                     ),
+                };
+            }
+            return { nav: form.nav, apk };
+        });
+        post(pagesOnly ? updatePages.url() : updateWebSettings.url(settings.id), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: (response) => {
+                if (savesApks && response.props.settings) {
+                    setData('apk', buildApkForm(response.props.settings as WebSetting));
+                }
+                toast.success(selected ? 'Página guardada.' : pagesOnly ? 'Páginas guardadas.' : 'Configuración guardada.');
             },
-        );
+        });
     };
+
+    const savePageButton = (page: string, label: string) =>
+        hasPermission('admin.web-settings.edit') && (
+            <div className="mt-4 flex justify-end">
+                <Button type="submit" name="page" value={page} variant="outline" size="sm" disabled={processing}>
+                    Guardar {label}
+                </Button>
+            </div>
+        );
 
     const sections = [
         { id: 'general', label: 'Configuración', icon: '⚙️' },
@@ -2265,6 +2310,7 @@ export default function Index({
                                                     }
                                                 />
                                             </div>
+                                            {savePageButton('app_brand', 'marca')}
                                         </div>
 
                                         {/* Quiénes Somos */}
@@ -2390,6 +2436,7 @@ export default function Index({
                                                     />
                                                 </div>
                                             </div>
+                                            {savePageButton('quienes_somos', 'Quiénes Somos')}
                                         </div>
 
                                         {/* Feedback */}
@@ -2514,6 +2561,7 @@ export default function Index({
                                                     />
                                                 </div>
                                             </div>
+                                            {savePageButton('feedback', 'Feedback')}
                                         </div>
 
                                         {/* Nuestra Fundación */}
@@ -2639,6 +2687,7 @@ export default function Index({
                                                     />
                                                 </div>
                                             </div>
+                                            {savePageButton('fundacion', 'Nuestra Fundación')}
                                         </div>
                                         {/* Términos y Condiciones */}
                                         <div className="rounded-xl border p-4">
@@ -2731,6 +2780,7 @@ export default function Index({
                                                     />
                                                 </div>
                                             </div>
+                                            {savePageButton('terminos', 'Términos y Condiciones')}
                                         </div>
 
                                         {/* Política de Privacidad */}
@@ -2825,6 +2875,7 @@ export default function Index({
                                                     />
                                                 </div>
                                             </div>
+                                            {savePageButton('privacidad', 'Política de Privacidad')}
                                         </div>
 
                                         {/* Contacto */}
@@ -2918,6 +2969,7 @@ export default function Index({
                                                     />
                                                 </div>
                                             </div>
+                                            {savePageButton('contacto', 'Contacto')}
                                         </div>
                                     </CardContent>
                                 </Card>
@@ -2963,65 +3015,9 @@ export default function Index({
                                                         <CardContent
                                                             className="space-y-4"
                                                         >
-                                                            <div
-                                                                className="grid gap-4 sm:grid-cols-2"
-                                                            >
-                                                                <div
-                                                                    className="space-y-1"
-                                                                >
-                                                                    <Label
-                                                                        className="text-xs"
-                                                                    >
-                                                                        Título del enlace
-                                                                    </Label>
-                                                                    <Input
-                                                                        value={
-                                                                            data.apk[group].title
-                                                                        }
-                                                                        onChange={(e) =>
-                                                                            updateApkScalar(
-                                                                                group,
-                                                                                'title',
-                                                                                e.target.value,
-                                                                            )
-                                                                        }
-                                                                        placeholder={
-                                                                            group === 'east'
-                                                                                ? 'Descargar App RedCliente'
-                                                                                : 'Descargar App Repartidores'
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                                <div
-                                                                    className="space-y-1"
-                                                                >
-                                                                    <Label
-                                                                        className="text-xs"
-                                                                    >
-                                                                        Cantidad de fotos
-                                                                    </Label>
-                                                                    <select
-                                                                        value={String(
-                                                                            data.apk[group]
-                                                                                .photos_count,
-                                                                        )}
-                                                                        onChange={(e) =>
-                                                                            updateApkScalar(
-                                                                                group,
-                                                                                'photos_count',
-                                                                                Number(e.target.value),
-                                                                            )
-                                                                        }
-                                                                        className="input input-sm"
-                                                                    >
-                                                                        <option value="3">
-                                                                            3 fotos
-                                                                        </option>
-                                                                        <option value="5">
-                                                                            5 fotos
-                                                                        </option>
-                                                                    </select>
-                                                                </div>
+                                                            <div className="space-y-1">
+                                                                <Label className="text-xs">Título del enlace</Label>
+                                                                <Input value={data.apk[group].title} onChange={(e) => updateApkScalar(group, 'title', e.target.value)} />
                                                             </div>
                                                             <div className="space-y-1">
                                                                 <Label
@@ -3080,124 +3076,37 @@ export default function Index({
                                                                 )}
                                                             </div>
                                                             <div className="space-y-2">
-                                                                <Label
-                                                                    className="text-xs"
-                                                                >
-                                                                    Fotos de la app
-                                                                </Label>
-                                                                <div className="space-y-3">
-                                                                     {[1, 2, 3, 4, 5]
-                                                                         .slice(0, data.apk[group].photos_count)
-                                                                         .map((i) => {
-                                                                        const photo =
-                                                                            (data.apk[group] as unknown as Record<string, { url: string; file: File | null }>)[
-                                                                                `photo_${i}`
-                                                                            ];
-                                                                        const previewSrc = photo.file
-                                                                            ? URL.createObjectURL(
-                                                                                    photo.file,
-                                                                                )
-                                                                            : photo.url || undefined;
+                                                                <Label htmlFor={`apk-photos-${group}`}>Fotos de la app</Label>
+                                                                <Input
+                                                                    id={`apk-photos-${group}`}
+                                                                    type="file"
+                                                                    accept="image/jpeg,image/png,image/webp,image/gif"
+                                                                    multiple
+                                                                    onChange={(event) => {
+                                                                        addApkPhotos(group, Array.from(event.currentTarget.files ?? []));
+                                                                        event.currentTarget.value = '';
+                                                                    }}
+                                                                />
+                                                                <p className="text-xs text-muted-foreground">Hasta 5 fotos por APK. Puedes seleccionar varias a la vez.</p>
+                                                                <ul className="space-y-2">
+                                                                    {apkPhotoKeys.map((key, index) => {
+                                                                        const photo = data.apk![group][key];
+                                                                        if (!photo.file && !photo.url) return null;
                                                                         return (
-                                                                            <div
-                                                                                key={i}
-                                                                                className="rounded-xl border p-3 flex items-center gap-3"
-                                                                            >
-                                                                                <div
-                                                                                    className="flex shrink-0 items-center gap-2"
-                                                                                >
-                                                                                    <span
-                                                                                        className="text-xs font-medium text-muted-foreground"
-                                                                                    >
-                                                                                        Foto {i}
-                                                                                    </span>
-                                                                                </div>
-                                                                                <div
-                                                                                    className="flex-1 grid gap-2 sm:grid-cols-2"
-                                                                                >
-                                                                                    <div
-                                                                                        className="space-y-1"
-                                                                                    >
-                                                                                        <Label
-                                                                                            className="text-xs leading-none"
-                                                                                        >
-                                                                                            URL
-                                                                                        </Label>
-                                                                                        <Input
-                                                                                            value={
-                                                                                                photo.url
-                                                                                            }
-                                                                                            onChange={(e) =>
-                                                                                                updateApkPhotoUrl(
-                                                                                                    group,
-                                                                                                    i,
-                                                                                                    e.target.value,
-                                                                                                )
-                                                                                            }
-                                                                                            placeholder="https://ejemplo.com/foto.png"
-                                                                                        />
-                                                                                    </div>
-                                                                                    <div
-                                                                                        className="space-y-1"
-                                                                                    >
-                                                                                        <Label
-                                                                                            className="text-xs leading-none"
-                                                                                        >
-                                                                                            Subir
-                                                                                        </Label>
-                                                                                        <input
-                                                                                            type="file"
-                                                                                            accept="image/*"
-                                                                                            onChange={(e) =>
-                                                                                                updateApkPhotoFile(
-                                                                                                    group,
-                                                                                                    i,
-                                                                                                    e.target.files?.[0] ??
-                                                                                                        null,
-                                                                                                )
-                                                                                            }
-                                                                                            className="file-input file-input-bordered w-full"
-                                                                                        />
-                                                                                    </div>
-                                                                                </div>
-                                                                                {previewSrc && (
-                                                                                    <img
-                                                                                        src={previewSrc}
-                                                                                        alt=""
-                                                                                        className="h-16 w-20 rounded object-cover border"
-                                                                                        onError={(e) => {
-                                                                                            (e.target as HTMLImageElement).style.display =
-                                                                                                'none';
-                                                                                        }}
-                                                                                    />
-                                                                                )}
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() => {
-                                                                                        updateApkPhotoUrl(
-                                                                                            group,
-                                                                                            i,
-                                                                                            '',
-                                                                                        );
-                                                                                        updateApkPhotoFile(
-                                                                                            group,
-                                                                                            i,
-                                                                                            null,
-                                                                                        );
-                                                                                    }}
-                                                                                    className="text-xs text-destructive hover:text-destructive/80"
-                                                                                >
-                                                                                    Quitar
-                                                                                </button>
-                                                                            </div>
+                                                                            <li key={key} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
+                                                                                {photo.url && <img src={photo.url} alt={`Foto guardada ${index + 1}`} className="h-12 w-16 rounded object-cover" />}
+                                                                                <span className="min-w-0 break-all">{photo.file?.name ?? `Foto guardada ${index + 1}`}</span>
+                                                                                <Button type="button" variant="ghost" size="sm" onClick={() => removeApkPhoto(group, key)} aria-label={`Quitar foto ${index + 1}`}>Quitar</Button>
+                                                                            </li>
                                                                         );
                                                                     })}
-                                                                </div>
+                                                                </ul>
                                                             </div>
                                                         </CardContent>
                                                     </Card>
                                                 ),
                                             )}
+                                            {savePageButton('apk', 'Descarga de APKs')}
                                         </CardContent>
                                     </Card>
                                 )}

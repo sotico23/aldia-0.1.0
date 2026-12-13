@@ -393,7 +393,15 @@ class WebSettingController extends Controller implements HasMiddleware
 
     private function pageRules(): array
     {
+        $apkPhotoRules = [];
+        foreach (['east', 'repartidor'] as $group) {
+            for ($slot = 1; $slot <= 5; $slot++) {
+                $apkPhotoRules["apk.{$group}.photo_{$slot}_file"] = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'];
+            }
+        }
+
         return [
+            ...$apkPhotoRules,
             'nav' => 'nullable|array',
             'nav.app_brand_visible' => 'nullable|boolean',
             'nav.quienes_somos_visible' => 'nullable|boolean',

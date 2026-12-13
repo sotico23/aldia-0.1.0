@@ -4,6 +4,8 @@ use App\Models\User;
 use App\Models\WebSetting;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -139,6 +141,56 @@ test('la visibilidad guardada en Páginas persiste al recargar y llega al inicio
     $this->actingAs($this->usuario)->get('/')
         ->assertInertia(fn ($page) => $page->where('nav.apk_visible', false));
 })->with([true, false]);
+
+test('guardar una página individual conserva las demás y las fotos de los APK', function () {
+    $this->settings->update([
+        'nav_quienes_somos_visible' => true,
+        'nav_feedback_visible' => false,
+        'web_contacto_visible' => false,
+        'apk_download_visible' => true,
+        'apk_east_photo_1' => '/storage/apk-photos/actual.png',
+    ]);
+
+    $this->actingAs($this->master)->post(route('configuracion-web.pages.update'), [
+        'nav' => ['quienes_somos_visible' => '0'],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($this->settings->refresh())
+        ->nav_quienes_somos_visible->toBeFalse()
+        ->nav_feedback_visible->toBeFalse()
+        ->web_contacto_visible->toBeFalse()
+        ->apk_download_visible->toBeTrue()
+        ->apk_east_photo_1->toBe('/storage/apk-photos/actual.png');
+});
+
+test('dos fotos multipart se guardan juntas y un valor vacío quita una foto sin modificar el otro APK', function () {
+    Storage::fake('public');
+    $this->settings->update([
+        'apk_east_photo_1' => '/storage/apk-photos/anterior.png',
+        'apk_repartidor_photo_1' => '/storage/apk-photos/reparto.png',
+    ]);
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4WQAAAAASUVORK5CYII=');
+
+    $this->actingAs($this->master)->post(route('configuracion-web.pages.update'), [
+        'apk' => [
+            'east' => [
+                'photo_1' => '',
+                'photo_2' => '',
+                'photo_2_file' => UploadedFile::fake()->createWithContent('segunda.png', $png),
+                'photo_3' => '',
+                'photo_3_file' => UploadedFile::fake()->createWithContent('tercera.png', $png),
+            ],
+        ],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $this->settings->refresh();
+    expect($this->settings->apk_east_photo_1)->toBeNull();
+    expect($this->settings->apk_repartidor_photo_1)->toBe('/storage/apk-photos/reparto.png');
+    foreach ([$this->settings->apk_east_photo_2, $this->settings->apk_east_photo_3] as $url) {
+        expect($url)->toStartWith('/storage/apk-photos/');
+        Storage::disk('public')->assertExists(str_replace('/storage/', '', $url));
+    }
+});
 
 test('apk download page is only visible to masters', function () {
     $this->settings->update(['apk_download_visible' => true]);
