@@ -11,8 +11,16 @@ class ApiService {
 
   final String baseUrl = EnvConfig.instance.apiBaseUrl;
 
-  /// Obtiene la lista de órdenes disponibles en el pool para el repartidor autenticado.
-  Future<List<Order>> fetchOrders({String? token}) async {
+  /// Resultado combinado de pedidos: pool disponible + entregas activas del repartidor.
+  class DeliveryOrdersResult {
+    final List<Order> pool;
+    final List<Order> active;
+
+    DeliveryOrdersResult({required this.pool, required this.active});
+  }
+
+  /// Obtiene pedidos del pool disponibles y las entregas activas del repartidor.
+  Future<DeliveryOrdersResult> fetchOrders({String? token}) async {
     final headers = <String, String>{
       'Accept': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
@@ -25,8 +33,13 @@ class ApiService {
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final pool = data['pool'] as List<dynamic>? ?? [];
-      return pool.map((e) => Order.fromJson(e as Map<String, dynamic>)).toList();
+      final pool = (data['pool'] as List<dynamic>? ?? [])
+          .map((e) => Order.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final active = (data['pedidos_activos'] as List<dynamic>? ?? [])
+          .map((e) => Order.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return DeliveryOrdersResult(pool: pool, active: active);
     } else if (response.statusCode == 401) {
       throw Exception('No autorizado. Sesión expirada.');
     } else {

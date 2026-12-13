@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\Driver\DriverDocumentsController;
 use App\Http\Controllers\Api\Driver\DriverEarningsController;
 use App\Http\Controllers\Api\Driver\DriverMarketplaceController;
 use App\Http\Controllers\Api\Driver\DriverOnlineController;
+use App\Http\Controllers\Api\Driver\DriverPayoutController;
 use App\Http\Controllers\Api\Driver\DriverRegistrationController;
 use App\Http\Controllers\Api\InternalAutomationController;
 use App\Http\Controllers\Api\InternalAutomationSendController;
@@ -275,6 +276,11 @@ Route::prefix('v1/driver')->group(function () {
     // Legajo y ganancias: disponibles también para freelancers pendientes
     // (solo requieren token y usuario activo, no perfil aprobado).
     Route::middleware(['auth:sanctum', 'active', 'throttle:delivery'])->group(function () {
+        Route::get('payouts', [DriverPayoutController::class, 'index'])->name('api.v1.driver.payouts.index');
+        Route::post('payouts', [DriverPayoutController::class, 'store'])->name('api.v1.driver.payouts.store');
+        Route::post('payment-methods', [DriverPayoutController::class, 'storeMethod'])->name('api.v1.driver.methods.store');
+        Route::put('payment-methods/{method}', [DriverPayoutController::class, 'updateMethod'])->whereNumber('method')->name('api.v1.driver.methods.update');
+        Route::delete('payment-methods/{method}', [DriverPayoutController::class, 'destroyMethod'])->whereNumber('method')->name('api.v1.driver.methods.destroy');
         Route::get('earnings', [DriverEarningsController::class, 'index'])
             ->name('api.v1.driver.earnings');
         Route::get('documents', [DriverDocumentsController::class, 'index'])

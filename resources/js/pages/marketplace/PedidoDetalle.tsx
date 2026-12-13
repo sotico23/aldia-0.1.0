@@ -404,7 +404,7 @@ export default function PedidoDetalle({
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-8 @min-[64rem]:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 @min-[64rem]:gap-8 @min-[64rem]:grid-cols-3">
                     {/* Productos */}
                     <div className="min-w-0 space-y-6 @min-[64rem]:col-span-2">
                         <Card className="overflow-hidden border-emerald-100 shadow-sm">

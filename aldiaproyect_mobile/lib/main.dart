@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:aldiaproyect_mobile/models/order_model.dart';
 import 'package:aldiaproyect_mobile/services/realtime_service.dart';
-import 'package:aldiaproyect_mobile/widgets/order_card.dart';
+import 'package:aldiaproyect_mobile/services/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -35,7 +34,9 @@ class RepartidorHomePage extends StatefulWidget {
 
 class _RepartidorHomePageState extends State<RepartidorHomePage> {
   final RealtimeService _realtime = RealtimeService();
-  final List<Order> _orders = [];
+  final ApiService _api = ApiService();
+  final List<Order> _poolOrders = [];
+  final List<Order> _activeOrders = [];
   bool _isLoading = true;
   bool _isConnected = false;
 
@@ -74,7 +75,7 @@ class _RepartidorHomePageState extends State<RepartidorHomePage> {
     if (token == null) {
       if (!mounted) return;
       setState(() {
-        _orders.addAll([
+        _poolOrders.addAll([
           Order(
             id: 1,
             numeroPedido: 'PED-001',
@@ -113,32 +114,19 @@ class _RepartidorHomePageState extends State<RepartidorHomePage> {
     }
 
     try {
-      final orders = await _apiFetchOrders(token);
+      final result = await _api.fetchOrders(token: token);
       if (!mounted) return;
       setState(() {
-        _orders.clear();
-        _orders.addAll(orders);
+        _poolOrders
+          ..clear()
+          ..addAll(result.pool);
+        _activeOrders
+          ..clear()
+          ..addAll(result.active);
       });
     } catch (e) {
       debugPrint('Error cargando órdenes: $e');
     }
-  }
-
-  Future<List<Order>> _apiFetchOrders(String token) async {
-    final response = await http.get(
-      Uri.parse('https://redcliente.cl/api/v1/delivery/orders'),
-      headers: {
-        'Accept': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    ).timeout(const Duration(seconds: 15));
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final pool = data['pool'] as List<dynamic>? ?? [];
-      return pool.map((e) => Order.fromJson(e as Map<String, dynamic>)).toList();
-    }
-    return [];
   }
 
   @override
@@ -167,52 +155,83 @@ class _RepartidorHomePageState extends State<RepartidorHomePage> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : (_orders.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.inbox, size: 64, color: Colors.grey),
-                      SizedBox(height: 16),
-                      Text(
-                        'No hay pedidos disponibles',
-                        style: TextStyle(fontSize: 18, color: Colors.grey),
-                      ),
-                      Text(
-                        'Los pedidos aparecerán aquí en tiempo real.',
-                        style: TextStyle(fontSize: 14, color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _cargarOrdenes,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(8),
-                    itemCount: _orders.length,
-                    itemBuilder: (context, index) {
-                      return OrderCard(
-                        order: _orders[index],
-                        onAccepted: () {
-                          setState(() {
-                            _orders.removeAt(index);
-                          });
-                        },
-                        onRejected: () {
-                          setState(() {
-                            _orders.removeAt(index);
-                          });
-                        },
-                        onOrderUpdated: () {
-                          setState(() {});
-                        },
-                      );
-                    },
-                  ),
-                )),
+          : RefreshIndicator(
+              onRefresh: _cargarOrdenes,
+              child: ListView.builder(
+                padding: const EdgeInsets.all(8),
+                itemCount: _poolOrders.length + _activeOrders.length + 2,
+                itemBuilder: (context, index) {
+                  // Sección: pool de pedidos disponibles
+                  if (index == 0) {
+                    return _buildSectionHeader('Pedidos disponibles', Icons.inbox);
+                  }
+                  final poolIndex = index - 1;
+                  if (poolIndex < _poolOrders.length) {
+                    return OrderCard(
+                      order: _poolOrders[poolIndex],
+                      onAccepted: () {
+                        setState(() {
+                          _poolOrders.removeAt(poolIndex);
+                        });
+                        // Refrescar entregas activas para mostrar el pedido aceptado.
+                        _cargarOrdenes();
+                      },
+                      onRejected: () {
+                        setState(() {
+                          _poolOrders.removeAt(poolIndex);
+                        });
+                      },
+                      onOrderUpdated: () {
+                        setState(() {});
+                      },
+                    );
+                  }
+                  // Separador antes de entregas activas
+                  final activeHeaderIndex = _poolOrders.length + 1;
+                  if (index == activeHeaderIndex) {
+                    return _buildSectionHeader(
+                      'Mis entregas activas',
+                      Icons.local_shipping,
+                    );
+                  }
+                  final activeIndex = index - activeHeaderIndex - 1;
+                  if (activeIndex < _activeOrders.length) {
+                    return OrderCard(
+                      order: _activeOrders[activeIndex],
+                      onAccepted: () {},
+                      onRejected: () {},
+                      onOrderUpdated: () {
+                        setState(() {});
+                      },
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
       floatingActionButton: FloatingActionButton(
         onPressed: _cargarOrdenes,
         child: const Icon(Icons.refresh),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: Colors.grey[600]),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+            ),
+          ),
+        ],
       ),
     );
   }

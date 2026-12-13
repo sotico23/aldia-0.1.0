@@ -58,6 +58,7 @@ import AppLayout from '@/layouts/app-layout';
 import { store as storeEntrega } from '@/routes/entregas';
 import type { BreadcrumbItem } from '@/types';
 import DeliveryHistoryTab, { type DeliveryHistory } from './DeliveryHistoryTab';
+import DriverPayoutsTab from './DriverPayoutsTab';
 import DeliveryRatesTab, { type DeliveryRate } from './DeliveryRatesTab';
 
 interface EntregaItem {
@@ -224,7 +225,7 @@ export default function Index({
     const canDelete = hasPermission('flota.entregas.delete');
     usePoll(10000, { only: ['entregas', 'delivery_history', 'stats'] });
     const [activeTab, setActiveTab] = useState<
-        'deliveries' | 'rates' | 'history'
+        'deliveries' | 'rates' | 'history' | 'payouts'
     >(initial_tab);
 
     const ventaInicial = canCreate
@@ -301,7 +302,9 @@ export default function Index({
                 ...prev,
                 venta_id: ventaId,
                 cliente:
-                    venta.delivery_recipient_name || venta.cliente?.nombre || '',
+                    venta.delivery_recipient_name ||
+                    venta.cliente?.nombre ||
+                    '',
                 direccion: direccionDeVenta(venta),
                 fecha_entrega: venta.fecha
                     ? venta.fecha.split('T')[0]
@@ -562,6 +565,15 @@ export default function Index({
                                 {delivery_history.total}
                             </Badge>
                         </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'payouts'}
+                            onClick={() => setActiveTab('payouts')}
+                            className={`border-b-2 px-4 py-2 text-sm font-medium ${activeTab === 'payouts' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+                        >
+                            Solicitudes de pago
+                        </button>
                     </div>
 
                     {activeTab === 'rates' && (
@@ -575,6 +587,7 @@ export default function Index({
                     {activeTab === 'history' && (
                         <DeliveryHistoryTab history={delivery_history} />
                     )}
+                    {activeTab === 'payouts' && <DriverPayoutsTab />}
                     <div
                         className={`grid grid-cols-1 gap-4 md:grid-cols-3 ${
                             activeTab === 'deliveries' ? '' : 'hidden'

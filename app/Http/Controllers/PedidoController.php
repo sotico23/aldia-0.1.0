@@ -164,6 +164,10 @@ class PedidoController extends Controller
             return back()->withErrors(['stock' => $e->getMessage()])->withInput();
         }
 
+        // Liberar el carrito de la sesión ahora que el pedido fue creado.
+        // Evita que los productos comprados permanezcan en el carrito para una próxima compra.
+        session()->forget('carrito_tienda_'.$publicProfile->id);
+
         // Notificar al vendedor que tiene un nuevo pedido
         $vendedor = User::find($publicProfile->user_id);
         if ($vendedor) {

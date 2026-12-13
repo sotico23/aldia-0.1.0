@@ -172,6 +172,7 @@ class MasterConfigController extends Controller
 
         return response()->json([
             'app_name' => $config->app_name,
+            'apk_branding' => \App\Support\ApkBranding::all(),
             'app_icon_url' => $config->app_icon_url,
             'require_rut' => (bool) $config->require_rut,
             'require_vehicle' => (bool) $config->require_vehicle,

@@ -119,11 +119,21 @@ class _OrderCardState extends State<OrderCard> {
       _showToast('Pedido aceptado.');
       widget.onAccepted?.call();
 
-      // Refrescar desde la API para obtener estado actualizado.
-      final orders = await _api.fetchOrders(token: _authToken!);
-      final updated = orders.firstWhere(
+      // Refrescar desde la API solo si el widget sigue montado.
+      // onAccepted() puede haber eliminado esta tarjeta del árbol (dispose).
+      if (!mounted) return;
+
+      final result = await _api.fetchOrders(token: _authToken!);
+
+      if (!mounted) return;
+
+      // El pedido aceptado ya no está en el pool; buscarlo en entregas activas.
+      final updated = result.active.firstWhere(
         (o) => o.id == widget.order.id,
-        orElse: () => _order,
+        orElse: () => result.pool.firstWhere(
+          (o) => o.id == widget.order.id,
+          orElse: () => _order,
+        ),
       );
       setState(() => _order = updated);
     } catch (e) {

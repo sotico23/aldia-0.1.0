@@ -251,8 +251,8 @@ test('orders oculta el pool cuando el modo de asignacion es manual', function ()
 // POST /orders/{pedido}/accept
 // ============================================================================
 
-test('accept asigna el pedido al repartidor sin cambiar el estado', function () {
-    $pedido = ($this->crearPedidoPool)();
+test('accept asigna el pedido y lo muestra en activos sin cambiar su estado', function (string $estado) {
+    $pedido = ($this->crearPedidoPool)(['estado' => $estado]);
 
     ($this->actingAsRepartidor)();
 
@@ -265,12 +265,18 @@ test('accept asigna el pedido al repartidor sin cambiar el estado', function () 
 
     $pedido->refresh();
     expect((int) $pedido->repartidor_id)->toBe($this->repartidorUser->id);
-    expect($pedido->estado)->toBe('preparando');
+    expect($pedido->estado)->toBe($estado);
     expect($pedido->hora_aceptado)->not->toBeNull();
+
+    $this->getJson('/api/v1/delivery/orders')
+        ->assertSuccessful()
+        ->assertJsonCount(0, 'pool')
+        ->assertJsonPath('pedidos_activos.0.id', $pedido->id)
+        ->assertJsonPath('pedidos_activos.0.estado', $estado);
 
     Event::assertDispatched(DeliveryOrderPoolUpdated::class, fn ($event) => $event->motivo === 'aceptado');
     Notification::assertSentTo($this->owner, DeliveryPedidoAceptadoNotification::class);
-});
+})->with(['pendiente', 'preparando']);
 
 test('accept rechaza la doble aceptacion del mismo pedido', function () {
     $pedido = ($this->crearPedidoPool)();
@@ -482,4 +488,49 @@ test('los pedidos quedan aislados por tenant', function () {
     $this->postJson("/api/v1/delivery/orders/{$pedidoAjeno->id}/accept")
         ->assertStatus(403)
         ->assertJsonPath('message', 'Este pedido está reservado para la flota interna de la empresa.');
+});
+
+// ============================================================================
+// GET/POST /reports (reportes viales) — evita ReflectionException y cierre del APK
+// ============================================================================
+
+test('road reports index requiere autenticacion', function () {
+    $this->getJson('/api/v1/delivery/reports')->assertStatus(401);
+});
+
+test('road reports index devuelve lista vacia sin causar error de controlador', function () {
+    ($this->actingAsRepartidor)();
+
+    $this->getJson('/api/v1/delivery/reports')
+        ->assertStatus(200)
+        ->assertJsonStructure(['reports']);
+});
+
+test('road reports store crea un reporte vial y lo devuelve', function () {
+    ($this->actingAsRepartidor)();
+
+    $response = $this->postJson('/api/v1/delivery/reports', [
+        'type' => 'accidente',
+        'lat' => -33.4489,
+        'lng' => -70.6693,
+        'descripcion' => 'Choque múltiple en la calzada.',
+    ]);
+
+    $response->assertStatus(201)
+        ->assertJsonPath('report.type', 'accidente')
+        ->assertJsonPath('report.lat', -33.4489)
+        ->assertJsonPath('report.lng', -70.6693)
+        ->assertJsonPath('report.descripcion', 'Choque múltiple en la calzada.');
+
+    expect($response->json('report.id'))->not->toBeNull();
+});
+
+test('road reports store rechaza coordenadas invalidas', function () {
+    ($this->actingAsRepartidor)();
+
+    $this->postJson('/api/v1/delivery/reports', [
+        'type' => 'accidente',
+        'lat' => 999,
+        'lng' => -70.6693,
+    ])->assertStatus(422);
 });

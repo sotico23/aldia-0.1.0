@@ -3,6 +3,7 @@
 use App\Http\Controllers\Backend\CargaDiariaController;
 use App\Http\Controllers\Backend\ConductorController;
 use App\Http\Controllers\Backend\DeliveryRateController;
+use App\Http\Controllers\Backend\DriverPayoutController;
 use App\Http\Controllers\Backend\EntregaController;
 use App\Http\Controllers\Backend\GrupoTrabajoController;
 use App\Http\Controllers\Backend\GrupoTrabajoRendimientoController;
@@ -32,6 +33,8 @@ Route::middleware(['permission:flota.conductores.viewAny'])->group(function () {
 });
 
 Route::middleware(['permission:flota.entregas.viewAny'])->group(function () {
+    Route::get('entregas/solicitudes-de-pago', [DriverPayoutController::class, 'index'])->name('entregas.payouts.index');
+    Route::patch('entregas/solicitudes-de-pago/{payout}', [DriverPayoutController::class, 'update'])->whereNumber('payout')->name('entregas.payouts.update');
     Route::get('entregas/registro', [EntregaController::class, 'deliveryHistory'])->name('entregas.registro');
     Route::get('entregas/{entrega}/evidencia', [EntregaController::class, 'evidencePhoto'])
         ->middleware('ownership:entrega')->name('entregas.evidencia');

@@ -13,7 +13,46 @@ type Provider = typeof providerNames[number];
 type Value = string | number | boolean | string[] | null;
 type Check = Record<Provider, { enabled: boolean; complete: boolean; callback_matches: boolean }>;
 
-export default function ShopAuth({ settings, providers, bootstrap }: {
+type ApkBranding = Record<'drivers' | 'eats' | 'erp', {
+    name: string;
+    icon_url: string | null;
+    footer: string | null;
+}>;
+
+function ApkIdentity({ app, value }: { app: keyof ApkBranding; value: ApkBranding[keyof ApkBranding] }) {
+    const form = useForm({ app, name: value.name, footer: value.footer ?? '', icon: null as File | null });
+    const title = { drivers: 'Repartidores', eats: 'Tienda / Eats', erp: 'ERP' }[app];
+
+    return (
+        <form className="space-y-3 rounded-xl border bg-card p-4" onSubmit={(event) => {
+            event.preventDefault();
+            form.post(path + '/identidad', { preserveScroll: true });
+        }}>
+            <h3 className="font-semibold">{title}</h3>
+            <label className="block space-y-1 text-sm">
+                <span>Nombre visible en Android</span>
+                <Input maxLength={32} required value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} />
+                {form.errors.name && <span className="text-destructive">{form.errors.name}</span>}
+            </label>
+            {value.icon_url && <img src={value.icon_url} width={64} height={64} alt={'Icono de ' + title} />}
+            <label className="block space-y-1 text-sm">
+                <span>Icono cuadrado PNG o JPG, desde 192 × 192 px</span>
+                <Input type="file" accept="image/png,image/jpeg" onChange={(event) => form.setData('icon', event.target.files?.[0] ?? null)} />
+                {form.errors.icon && <span className="text-destructive">{form.errors.icon}</span>}
+            </label>
+            {app === 'drivers' && <label className="block space-y-1 text-sm">
+                <span>Texto debajo de Cerrar sesión</span>
+                <Input maxLength={160} value={form.data.footer} onChange={(event) => form.setData('footer', event.target.value)} />
+                {form.errors.footer && <span className="text-destructive">{form.errors.footer}</span>}
+            </label>}
+            <Button disabled={form.processing}>Guardar identidad</Button>
+            {form.recentlySuccessful && <p role="status" className="text-sm">Identidad guardada.</p>}
+        </form>
+    );
+}
+
+export default function ShopAuth({ settings, providers, bootstrap, branding }: {
+    branding: ApkBranding;
     settings: Record<string, Value>;
     providers: Record<Provider, { hasSecret: boolean; callback: string }>;
     bootstrap: Record<string, unknown>;
@@ -108,6 +147,15 @@ export default function ShopAuth({ settings, providers, bootstrap }: {
                         </Button>
                     ))}
                 </div>
+                {tab === 'mobile' && <section className="space-y-3">
+                    <h2 className="text-lg font-semibold">Identidad de las APK</h2>
+                    <p className="text-sm">El nombre y el icono del iniciador se aplican al compilar y distribuir una actualización de la APK.</p>
+                    <div className="grid gap-4 md:grid-cols-3">
+                        {(['drivers', 'eats', 'erp'] as const).map((app) => (
+                            <ApkIdentity key={app} app={app} value={branding[app]} />
+                        ))}
+                    </div>
+                </section>}
                 <form onSubmit={save} className="space-y-4">
                     {tab === 'web' && <>
                         <div className="grid gap-4 md:grid-cols-2">

@@ -54,3 +54,24 @@ test('only Master can manage login settings and bootstrap never returns secrets'
         ->assertJsonMissingPath('google_client_id')
         ->assertDontSee('secret-for-test');
 });
+
+
+test('only Master can save and publish APK identity', function () {
+    \Illuminate\Support\Facades\Storage::fake('public');
+    $url = '/configuracion-web/login-y-apk/identidad';
+    $data = ['app' => 'drivers', 'name' => 'RedCliente Conductores', 'footer' => 'Operación Santiago'];
+
+    $this->postJson($url, $data)->assertUnauthorized();
+    $master = User::factory()->create();
+    $master->assignRole(Role::findOrCreate('Master', 'web'));
+    $this->actingAs($master)->postJson($url, [...$data, 'app' => 'invalid'])
+        ->assertUnprocessable()->assertJsonValidationErrors('app');
+    $this->post($url, [...$data, 'icon' => \Illuminate\Http\UploadedFile::fake()->image('icon.png', 256, 256)])
+        ->assertRedirect()->assertSessionHasNoErrors();
+    $this->getJson('/api/v1/app/config')->assertOk()
+        ->assertJsonPath('apk_branding.drivers.name', 'RedCliente Conductores')
+        ->assertJsonPath('apk_branding.drivers.footer', 'Operación Santiago')
+        ->assertJsonPath('apk_branding.eats.name', 'RedClienteShop');
+    expect(\Illuminate\Support\Facades\Storage::disk('public')->files('branding/apk/drivers'))
+        ->toHaveCount(1);
+});

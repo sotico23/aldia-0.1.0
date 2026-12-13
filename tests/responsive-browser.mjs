@@ -86,7 +86,7 @@ const publicProps = {
     image: '/fixture-image.svg',
 };
 
-export async function startFixtureServer(fixtures = backendFixtures) {
+export async function startFixtureServer(fixtures = backendFixtures, handleRequest) {
     const manifest = JSON.parse(
         await fs.readFile(path.join(buildDirectory, 'manifest.json'), 'utf8'),
     );
@@ -125,6 +125,7 @@ export async function startFixtureServer(fixtures = backendFixtures) {
     const server = http.createServer(async (request, response) => {
         try {
             const url = new URL(request.url, 'http://127.0.0.1');
+            if (await handleRequest?.(request, response, url)) return;
             if (request.method === 'GET') readRequests.push({ path: url.pathname, query: Object.fromEntries(url.searchParams) });
             if (request.method === 'GET' && url.pathname === '/admin/repartidores/solicitudes') {
                 response.writeHead(200, { 'Content-Type': 'application/json' });

@@ -145,7 +145,7 @@ class Repartidor extends Model
             ->withoutGlobalScope(OwnerScope::class)
             ->where('owner_id', $this->owner_id)
             ->where('repartidor_id', $this->user_id)
-            ->whereIn('estado', ['preparando', 'enviado'])
+            ->whereIn('estado', ['pendiente', 'preparando', 'enviado'])
             ->count();
     }
 

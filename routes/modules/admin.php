@@ -35,6 +35,7 @@ Route::middleware(['auth', RoleMiddleware::using('Master'), 'throttle:60,1'])
         Route::get('/', [ShopAuthSettingsController::class, 'index'])->name('index');
         Route::put('/', [ShopAuthSettingsController::class, 'update'])->name('update');
         Route::get('/validar', [ShopAuthSettingsController::class, 'check'])->name('check');
+        Route::post('/identidad', [ShopAuthSettingsController::class, 'updateBranding'])->name('branding');
     });
 
 Route::middleware(['permission:admin.reportes.viewAny'])->group(function () {

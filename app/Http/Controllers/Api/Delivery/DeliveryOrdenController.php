@@ -76,7 +76,7 @@ class DeliveryOrdenController extends Controller
 
         $pedidoActivo = Pedido::with(['conversacion', 'items.producto', 'pickupStore', 'ownerStore'])
             ->where('repartidor_id', $request->user()->id)
-            ->whereIn('estado', ['preparando', 'enviado'])
+            ->whereIn('estado', ['pendiente', 'preparando', 'enviado'])
             ->latest('created_at')
             ->first();
 
@@ -219,7 +219,7 @@ class DeliveryOrdenController extends Controller
             ->withoutGlobalScope(OwnerScope::class)
             ->with(['conversacion', 'items.producto', 'pickupStore', 'ownerStore'])
             ->where('repartidor_id', $request->user()->id)
-            ->whereIn('estado', ['preparando', 'enviado'])
+            ->whereIn('estado', ['pendiente', 'preparando', 'enviado'])
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(fn (Pedido $pedido) => $this->pedidoResource($pedido, $repartidor))
@@ -609,7 +609,7 @@ class DeliveryOrdenController extends Controller
         $activos = Pedido::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->where('repartidor_id', $repartidorUserId)
-            ->whereIn('estado', ['preparando', 'enviado'])
+            ->whereIn('estado', ['pendiente', 'preparando', 'enviado'])
             ->count();
 
         return $activos >= (int) $repartidor->capacidad_max;
