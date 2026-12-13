@@ -14,7 +14,7 @@ class Conductor extends Model
 
     protected $table = 'conductores';
 
-    protected $fillable = ['owner_id', 'empleado_id', 'nombre', 'rut', 'licencia', 'fecha_vencimiento_licencia', 'telefono', 'email', 'estado', 'notas', 'lat', 'lng', 'ultima_actualizacion'];
+    protected $fillable = ['owner_id', 'empleado_id', 'vehiculo_id', 'nombre', 'rut', 'licencia', 'fecha_vencimiento_licencia', 'telefono', 'email', 'estado', 'notas', 'lat', 'lng', 'ultima_actualizacion'];
 
     protected function casts(): array
     {
@@ -26,6 +26,11 @@ class Conductor extends Model
     public function empleado(): BelongsTo
     {
         return $this->belongsTo(Empleado::class);
+    }
+
+    public function vehiculo(): BelongsTo
+    {
+        return $this->belongsTo(Vehiculo::class);
     }
 
     public function cargasDiarias(): HasMany
