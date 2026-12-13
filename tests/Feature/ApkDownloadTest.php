@@ -2,9 +2,11 @@
 
 use App\Models\User;
 use App\Models\WebSetting;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -190,6 +192,36 @@ test('dos fotos multipart se guardan juntas y un valor vacío quita una foto sin
         expect($url)->toStartWith('/storage/apk-photos/');
         Storage::disk('public')->assertExists(str_replace('/storage/', '', $url));
     }
+});
+
+test('guardar con el esquema antiguo muestra las migraciones pendientes y no cambia la visibilidad', function () {
+    Schema::table('web_settings', fn ($table) => $table->dropColumn('apk_east_photo_5'));
+    $this->settings->update(['nav_quienes_somos_visible' => true]);
+
+    $this->actingAs($this->master)->post(route('configuracion-web.pages.update'), [
+        'nav' => ['quienes_somos_visible' => '0'],
+        'apk' => ['east' => ['photo_5' => '/storage/apk-photos/imagen.png']],
+    ])->assertRedirect()->assertSessionHasErrors(['pages']);
+
+    expect($this->settings->refresh()->nav_quienes_somos_visible)->toBeTrue();
+});
+
+test('si falla una subida múltiple conserva la foto anterior y limpia la subida parcial', function () {
+    $this->settings->update(['apk_east_photo_1' => '/storage/apk-photos/anterior.png']);
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4WQAAAAASUVORK5CYII=');
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    Storage::shouldReceive('disk')->with('public')->andReturn($disk);
+    $disk->shouldReceive('putFileAs')->twice()->andReturn('apk-photos/nueva.png', false);
+    $disk->shouldReceive('delete')->once()->with(['apk-photos/nueva.png'])->andReturnTrue();
+
+    $this->actingAs($this->master)->post(route('configuracion-web.pages.update'), [
+        'apk' => ['east' => [
+            'photo_1_file' => UploadedFile::fake()->createWithContent('primera.png', $png),
+            'photo_2_file' => UploadedFile::fake()->createWithContent('segunda.png', $png),
+        ]],
+    ])->assertRedirect()->assertSessionHasErrors(['apk.east.photo_2_file']);
+
+    expect($this->settings->refresh()->apk_east_photo_1)->toBe('/storage/apk-photos/anterior.png');
 });
 
 test('apk download page is only visible to masters', function () {

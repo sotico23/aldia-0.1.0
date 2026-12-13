@@ -8,10 +8,12 @@ use App\Models\MailTemplate;
 use App\Models\SubscriptionCoupon;
 use App\Models\User;
 use App\Models\WebSetting;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
@@ -20,9 +22,12 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use League\Flysystem\UnableToWriteFile;
 use Spatie\Permission\Models\Permission;
+use Throwable;
 
 class WebSettingController extends Controller implements HasMiddleware
 {
@@ -370,7 +375,7 @@ class WebSettingController extends Controller implements HasMiddleware
             $validated['nav_extra'] = $navExtra;
         }
 
-        $validated = array_replace($validated, $this->pageAttributes($request, $configuracion_web));
+        $validated = array_replace($validated, $this->pageAttributes($request));
 
         $configuracion_web->update($validated);
         WebSetting::clearCache();
@@ -386,7 +391,32 @@ class WebSettingController extends Controller implements HasMiddleware
 
         $request->validate($this->pageRules());
         $settings = WebSetting::getSettings();
-        $settings->update($this->pageAttributes($request, $settings, legacy: false));
+        $uploads = [];
+        try {
+            $attributes = $this->pageAttributes($request, legacy: false, uploads: $uploads);
+            DB::transaction(fn () => $settings->update($attributes));
+        } catch (Throwable $error) {
+            if ($uploads !== []) {
+                try {
+                    Storage::disk('public')->delete($uploads);
+                } catch (Throwable $cleanupError) {
+                    report($cleanupError);
+                }
+            }
+
+            if ($error instanceof QueryException && (
+                ($error->errorInfo[0] ?? null) === '42S22'
+                || str_contains($error->getPrevious()?->getMessage() ?? '', 'no such column')
+            )) {
+                report($error);
+
+                throw ValidationException::withMessages([
+                    'pages' => 'La base de datos todavía no tiene todos los campos de Páginas. Aplica las migraciones pendientes del servidor y vuelve a guardar.',
+                ]);
+            }
+
+            throw $error;
+        }
 
         return redirect()->route('configuracion-web.index')->with('success', 'Páginas guardadas.');
     }
@@ -460,7 +490,7 @@ class WebSettingController extends Controller implements HasMiddleware
         ];
     }
 
-    private function pageAttributes(Request $request, WebSetting $configuracion_web, bool $legacy = true): array
+    private function pageAttributes(Request $request, bool $legacy = true, array &$uploads = []): array
     {
         $validated = [];
         $nav = $request->input('nav') ?? [];
@@ -523,11 +553,7 @@ class WebSettingController extends Controller implements HasMiddleware
             }
 
             if ($file) {
-                if ($configuracion_web->$dbColumn && str_starts_with($configuracion_web->$dbColumn, '/storage/branding/')) {
-                    Storage::disk('public')->delete(str_replace('/storage/', '', $configuracion_web->$dbColumn));
-                }
-                $path = $file->store('branding', 'public');
-                $validated[$dbColumn] = '/storage/'.$path;
+                $validated[$dbColumn] = $this->storePageUpload($file, 'branding', 'nav.'.$fileInput, $uploads);
             }
         }
 
@@ -547,11 +573,7 @@ class WebSettingController extends Controller implements HasMiddleware
             }
 
             if ($file) {
-                if ($configuracion_web->$dbColumn && str_starts_with($configuracion_web->$dbColumn, '/storage/')) {
-                    Storage::disk('public')->delete(str_replace('/storage/', '', $configuracion_web->$dbColumn));
-                }
-                $path = $file->store('apks', 'public');
-                $validated[$dbColumn] = '/storage/'.$path;
+                $validated[$dbColumn] = $this->storePageUpload($file, 'apks', $fileInput, $uploads);
             }
 
             // Slots de fotos: cada uno acepta archivo (photo_N_file) o URL (photo_N)
@@ -564,11 +586,7 @@ class WebSettingController extends Controller implements HasMiddleware
                 }
 
                 if ($photoFile) {
-                    if ($configuracion_web->$photoDbColumn && str_starts_with($configuracion_web->$photoDbColumn, '/storage/')) {
-                        Storage::disk('public')->delete(str_replace('/storage/', '', $configuracion_web->$photoDbColumn));
-                    }
-                    $path = $photoFile->store('apk-photos', 'public');
-                    $validated[$photoDbColumn] = '/storage/'.$path;
+                    $validated[$photoDbColumn] = $this->storePageUpload($photoFile, 'apk-photos', $photoFileInput, $uploads);
                 } elseif ($request->has("apk.{$group}.photo_{$i}_url")) {
                     $validated[$photoDbColumn] = $request->input("apk.{$group}.photo_{$i}_url") ?: null;
                 }
@@ -576,6 +594,26 @@ class WebSettingController extends Controller implements HasMiddleware
         }
 
         return $validated;
+    }
+
+    private function storePageUpload(UploadedFile $file, string $directory, string $field, array &$uploads): string
+    {
+        try {
+            $path = $file->store($directory, 'public');
+        } catch (UnableToWriteFile $error) {
+            report($error);
+            $path = false;
+        }
+
+        if ($path === false) {
+            throw ValidationException::withMessages([
+                $field => 'El servidor no pudo escribir el archivo. Revisa el espacio y los permisos del almacenamiento público.',
+            ]);
+        }
+
+        $uploads[] = $path;
+
+        return '/storage/'.$path;
     }
 
     public function disconnectTelegramLogin(): JsonResponse
