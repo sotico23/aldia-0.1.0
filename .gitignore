@@ -37,3 +37,4 @@ yarn-error.log
 /storage/app/sii/
 
 *.py
+.env.save
