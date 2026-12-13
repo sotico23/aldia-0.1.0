@@ -22,22 +22,27 @@ class DriverPayoutService
             ->where('user_id', $user->id)->firstOrFail();
     }
 
-    public function eligibleFrom(): string
+    public function eligibleFrom(): ?string
     {
-        return Setting::query()->where('key', 'driver_payout_eligible_from')->firstOrFail()->value;
+        return Setting::query()->where('key', 'driver_payout_eligible_from')->first()?->value ?: null;
     }
 
     /** @return Collection<int, Pedido> */
     private function availableOrders(int $userId, ?int $ownerId = null): Collection
     {
+        $eligibleFrom = $this->eligibleFrom();
+        if ($eligibleFrom === null) {
+            return Pedido::query()->getModel()->newCollection();
+        }
+
         $orders = Pedido::withoutGlobalScope(OwnerScope::class)
             ->with(['pickupStore:id,title,user_id', 'ownerStore:id,title,user_id'])
             ->where('repartidor_id', $userId)
             ->where('estado', 'entregado')
-            ->where('hora_entregado', '>=', $this->eligibleFrom())
+            ->where('hora_entregado', '>=', $eligibleFrom)
             ->where('ganancia_repartidor', '>=', 0.5)
             ->when($ownerId !== null, fn (Builder $query) => $query->where('owner_id', $ownerId))
-            ->orderBy('hora_entregado')->orderBy('id')
+            ->orderBy('id')
             ->get();
 
         $allocated = DB::table('driver_payout_items as item')

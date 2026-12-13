@@ -29,10 +29,24 @@ class DriverPayoutController extends Controller
         return response()->json([
             'eligible_from' => $this->payouts->eligibleFrom(),
             'balances' => $this->payouts->balances($user->id),
-            'methods' => DriverPaymentMethod::query()->where('user_id', $user->id)->orderBy('label')
-                ->get()->map(fn (DriverPaymentMethod $method): array => $method->only(['id', 'type', 'label', 'details'])),
+            'methods' => $this->methods($user->id),
             'payouts' => $payouts,
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function indexMethods(Request $request): JsonResponse
+    {
+        $this->payouts->driver($request->user());
+
+        return response()->json(['methods' => $this->methods($request->user()->id)])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function methods(int $userId): array
+    {
+        return DriverPaymentMethod::query()->where('user_id', $userId)->orderBy('label')
+            ->get()->map(fn (DriverPaymentMethod $method): array => $method->only(['id', 'type', 'label', 'details']))
+            ->all();
     }
 
     public function store(Request $request): JsonResponse

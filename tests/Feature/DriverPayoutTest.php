@@ -146,6 +146,22 @@ test('solo Master ve y resuelve solicitudes freelancer y conserva comercio, pedi
     expect(DriverPayout::findOrFail($id)->resolved_by)->toBe($master->id);
 });
 
+test('los métodos se pueden guardar y consultar aunque falte la fecha de activación', function () {
+    DB::table('settings')->where('key', 'driver_payout_eligible_from')->delete();
+    ($this->order)($this->merchant);
+    Sanctum::actingAs($this->courier);
+
+    $method = ($this->cash)();
+    $this->getJson('/api/v1/driver/payment-methods')->assertOk()->assertJsonPath('methods.0.id', $method);
+    $this->getJson('/api/v1/driver/payouts')->assertOk()
+        ->assertJsonPath('eligible_from', null)
+        ->assertJsonCount(0, 'balances')
+        ->assertJsonPath('methods.0.id', $method);
+    $this->postJson('/api/v1/driver/payouts', [
+        'owner_id' => $this->merchant->id, 'method_id' => $method, 'request_key' => (string) Str::uuid(),
+    ])->assertUnprocessable()->assertJsonValidationErrors('amount');
+});
+
 test('un repartidor no puede editar ni utilizar el método de otro', function () {
     Sanctum::actingAs($this->courier);
     $method = ($this->cash)();
@@ -153,6 +169,7 @@ test('un repartidor no puede editar ni utilizar el método de otro', function ()
     $other = User::factory()->create();
     Repartidor::factory()->create(['user_id' => $other->id, 'owner_id' => $this->merchant->id]);
     Sanctum::actingAs($other);
+    $this->getJson('/api/v1/driver/payment-methods')->assertOk()->assertJsonCount(0, 'methods');
     $this->getJson('/api/v1/driver/payouts')->assertOk()->assertJsonCount(0, 'methods');
     $this->putJson("/api/v1/driver/payment-methods/{$method}", ['type' => 'cash', 'label' => 'Ajeno'])
         ->assertNotFound();

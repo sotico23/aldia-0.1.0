@@ -278,6 +278,7 @@ Route::prefix('v1/driver')->group(function () {
     Route::middleware(['auth:sanctum', 'active', 'throttle:delivery'])->group(function () {
         Route::get('payouts', [DriverPayoutController::class, 'index'])->name('api.v1.driver.payouts.index');
         Route::post('payouts', [DriverPayoutController::class, 'store'])->name('api.v1.driver.payouts.store');
+        Route::get('payment-methods', [DriverPayoutController::class, 'indexMethods'])->name('api.v1.driver.methods.index');
         Route::post('payment-methods', [DriverPayoutController::class, 'storeMethod'])->name('api.v1.driver.methods.store');
         Route::put('payment-methods/{method}', [DriverPayoutController::class, 'updateMethod'])->whereNumber('method')->name('api.v1.driver.methods.update');
         Route::delete('payment-methods/{method}', [DriverPayoutController::class, 'destroyMethod'])->whereNumber('method')->name('api.v1.driver.methods.destroy');
