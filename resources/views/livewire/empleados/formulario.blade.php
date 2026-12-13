@@ -107,6 +107,38 @@
                     @endif
                 </fieldset>
 
+                @if($form['es_repartidor'] ?? false)
+                    <fieldset class="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                        <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-emerald-700">Vehículo del repartidor</legend>
+                        <label class="flex gap-2 text-sm text-emerald-900">
+                            <input type="checkbox" wire:model.live="form.usa_vehiculo_personal">
+                            Usará vehículo personal
+                        </label>
+                        <label class="space-y-1 text-sm text-emerald-900">Vehículo de flota
+                            <select class="{{ $input }}" wire:model="form.vehiculo_id" @disabled($form['usa_vehiculo_personal'] ?? false)>
+                                <option value="">Sin vehículo de flota</option>
+                                @foreach($vehiculos as $vehiculo)
+                                    <option value="{{ $vehiculo->id }}">
+                                        {{ $vehiculo->placa }}{{ $vehiculo->marca ? ' - '.$vehiculo->marca : '' }}{{ $vehiculo->modelo ? ' '.$vehiculo->modelo : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <p class="text-xs text-emerald-700">
+                            @if($form['usa_vehiculo_personal'] ?? false)
+                                No se asignará un vehículo de la flota al repartidor.
+                            @elseif($vehiculos->isEmpty())
+                                No hay vehículos disponibles en la flota.
+                            @else
+                                Selecciona un vehículo disponible o marca que usará vehículo personal.
+                            @endif
+                        </p>
+                        @error('form.vehiculo_id')
+                            <p class="text-xs text-destructive" role="alert">{{ $message }}</p>
+                        @enderror
+                    </fieldset>
+                @endif
+
                 <label class="block space-y-1 text-sm rounded-xl border border-slate-200 bg-white p-4 shadow-sm">Notas<textarea class="{{ $input }}" rows="2" wire:model="form.notas"></textarea></label>
 
                 @if($errors->any())

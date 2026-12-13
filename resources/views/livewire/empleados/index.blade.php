@@ -54,6 +54,7 @@
                 <thead class="bg-muted/50"><tr>
                     <th scope="col" class="p-3">Empleado</th>
                     <th scope="col" class="p-3">Cargo</th>
+                    <th scope="col" class="p-3">Vehículo</th>
                     <th scope="col" class="p-3">Almacén</th>
                     <th scope="col" class="p-3">Estado</th>
                     <th scope="col" class="p-3">Acciones</th>
@@ -73,6 +74,16 @@
                             </div>
                         </td>
                         <td class="p-3">{{ $empleado->cargo ?: '—' }}</td>
+                        <td class="p-3">
+                            @php($repartidor = $empleado->user?->repartidor)
+                            @if($repartidor?->usa_vehiculo_personal)
+                                <span class="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">Vehículo personal</span>
+                            @elseif($repartidor?->vehiculo)
+                                <span class="font-mono text-xs">{{ $repartidor->vehiculo->placa }}</span>
+                            @else
+                                <span class="text-muted-foreground">—</span>
+                            @endif
+                        </td>
                         <td class="p-3">{{ $empleado->almacen?->nombre ?: '—' }}</td>
                         <td class="p-3 capitalize">{{ $empleado->estado }}</td>
                         <td class="p-3">
@@ -88,7 +99,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="p-6 text-center text-muted-foreground">No hay empleados que coincidan con los filtros.</td></tr>
+                    <tr><td colspan="6" class="p-6 text-center text-muted-foreground">No hay empleados que coincidan con los filtros.</td></tr>
                 @endforelse
                 </tbody>
             </table>

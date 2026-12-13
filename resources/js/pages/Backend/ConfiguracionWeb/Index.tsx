@@ -1,4 +1,4 @@
-﻿import { Deferred, Head, Link, useForm } from '@inertiajs/react';
+import { Deferred, Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
 import {
     LayoutGrid,
@@ -97,7 +97,7 @@ const themeColorFields: {
     {
         key: 'accent_color',
         label: 'Color de acento',
-        description: 'Resaltados, grÃ¡ficos e indicadores',
+        description: 'Resaltados, gráficos e indicadores',
     },
 ];
 
@@ -284,45 +284,45 @@ interface FormFields {
 const defaultHero = {
     titulo: 'Gestiona tu negocio como un experto',
     subtitulo:
-        'La plataforma todo-en-uno que necesitas para hacer crecer tu empresa. Desde inventario hasta facturaciÃ³n, todo en un solo lugar.',
+        'La plataforma todo-en-uno que necesitas para hacer crecer tu empresa. Desde inventario hasta facturación, todo en un solo lugar.',
     boton_principal: 'Comenzar gratis',
     boton_secundario: 'Ver demo',
-    badge: 'Â¡Nuevo! IA integrada para predicciÃ³n de inventario',
+    badge: '¡Nuevo! IA integrada para predicción de inventario',
 };
 
 const defaultCaracteristicas: Caracteristica[] = [
     {
-        icono: 'ðŸ“Š',
+        icono: '📊',
         titulo: 'Dashboard Inteligente',
         descripcion:
-            'Visualiza tus mÃ©tricas en tiempo real con grÃ¡ficos interactivos',
+            'Visualiza tus métricas en tiempo real con gráficos interactivos',
     },
     {
-        icono: 'ðŸ‘¥',
-        titulo: 'GestiÃ³n de Clientes',
+        icono: '👥',
+        titulo: 'Gestión de Clientes',
         descripcion:
             'CRM completo para gestionar prospectos, oportunidades y clientes',
     },
     {
-        icono: 'ðŸ“¦',
+        icono: '📦',
         titulo: 'Control de Inventario',
         descripcion:
-            'Gestiona tu stock con alertas automÃ¡ticas y mÃºltiples almacenes',
+            'Gestiona tu stock con alertas automáticas y múltiples almacenes',
     },
     {
-        icono: 'ðŸ’°',
-        titulo: 'FacturaciÃ³n ElectrÃ³nica',
-        descripcion: 'Emite facturas, cotizaciones y gestiona tu tesorerÃ­a',
+        icono: '💰',
+        titulo: 'Facturación Electrónica',
+        descripcion: 'Emite facturas, cotizaciones y gestiona tu tesorería',
     },
     {
-        icono: 'ðŸ“ˆ',
+        icono: '📈',
         titulo: 'Reportes Avanzados',
-        descripcion: 'Toma decisiones basadas en datos con anÃ¡lisis detallados',
+        descripcion: 'Toma decisiones basadas en datos con análisis detallados',
     },
     {
-        icono: 'ðŸ”—',
+        icono: '🔗',
         titulo: 'Integraciones',
-        descripcion: 'Conecta con pasarelas de pago, envÃ­os y mÃ¡s',
+        descripcion: 'Conecta con pasarelas de pago, envíos y más',
     },
 ];
 
@@ -335,7 +335,7 @@ const defaultPlanes: Plan[] = [
         popular: false,
         caracteristicas: [
             'Hasta 10 clientes',
-            'GestiÃ³n bÃ¡sica de inventario',
+            'Gestión básica de inventario',
             '1 usuario administrador',
             'Reportes simples',
             'Soporte por email',
@@ -349,9 +349,9 @@ const defaultPlanes: Plan[] = [
         popular: false,
         caracteristicas: [
             'Hasta 100 clientes',
-            'GestiÃ³n completa de inventario',
+            'Gestión completa de inventario',
             '3 usuarios',
-            'FacturaciÃ³n electrÃ³nica',
+            'Facturación electrónica',
             'Reportes avanzados',
             'Soporte prioritario',
         ],
@@ -360,15 +360,15 @@ const defaultPlanes: Plan[] = [
         nombre: 'Premium',
         precio: '$99',
         periodo: '/mes',
-        descripcion: 'Para pequeÃ±as empresas',
+        descripcion: 'Para pequeñas empresas',
         popular: true,
         caracteristicas: [
             'Clientes ilimitados',
-            'GestiÃ³n de proveedores',
+            'Gestión de proveedores',
             '10 usuarios',
-            'FacturaciÃ³n electrÃ³nica completa',
+            'Facturación electrónica completa',
             'Reportes detallados',
-            'MÃºltiples almacenes',
+            'Múltiples almacenes',
             'Integraciones',
             'Soporte por chat',
         ],
@@ -382,12 +382,12 @@ const defaultPlanes: Plan[] = [
         caracteristicas: [
             'Todo del plan Premium',
             'Usuarios ilimitados',
-            'MÃºltiples sucursales',
-            'GestiÃ³n de empleados',
+            'Múltiples sucursales',
+            'Gestión de empleados',
             'Control de acceso avanzado',
-            'AuditorÃ­a completa',
-            'PersonalizaciÃ³n completa',
-            'Soporte telefÃ³nico',
+            'Auditoría completa',
+            'Personalización completa',
+            'Soporte telefónico',
         ],
     },
     {
@@ -399,9 +399,9 @@ const defaultPlanes: Plan[] = [
         caracteristicas: [
             'Todo del plan Enterprise',
             'Servidor dedicado',
-            'éƒ¨ç½² local',
-            'PersonalizaciÃ³n de marca',
-            'CapacitaciÃ³n dedicada',
+            '部署 local',
+            'Personalización de marca',
+            'Capacitación dedicada',
             'Gerente de cuenta',
             'SLA garantizado',
             'Soporte 24/7',
@@ -410,35 +410,35 @@ const defaultPlanes: Plan[] = [
 ];
 
 const defaultCta = {
-    titulo: 'Â¿Listo para transformar tu negocio?',
-    descripcion: 'Ãšnete a miles de empresas que ya estÃ¡n creciendo con GrowERP',
+    titulo: '¿Listo para transformar tu negocio?',
+    descripcion: 'Únete a miles de empresas que ya están creciendo con GrowERP',
     boton: 'Crear cuenta gratis',
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/dashboard' },
-    { title: 'ConfiguraciÃ³n Web', href: '/configuracion-web' },
+    { title: 'Configuración Web', href: '/configuracion-web' },
 ];
 
 const apkGroups = ['east', 'repartidor'] as const;
 
 const iconos = [
-    'ðŸ“Š',
-    'ðŸ‘¥',
-    'ðŸ“¦',
-    'ðŸ’°',
-    'ðŸ“ˆ',
-    'ðŸ”—',
-    'ðŸ­',
-    'ðŸšš',
-    'ðŸ›’',
-    'âš™ï¸',
-    'ðŸ“‹',
-    'ðŸ’¼',
-    'ðŸŽ¯',
-    'âœ…',
-    'â­',
-    'ðŸš€',
+    '📊',
+    '👥',
+    '📦',
+    '💰',
+    '📈',
+    '🔗',
+    '🏭',
+    '🚚',
+    '🛒',
+    '⚙️',
+    '📋',
+    '💼',
+    '🎯',
+    '✅',
+    '⭐',
+    '🚀',
 ];
 
 function ImageUploadField({
@@ -550,8 +550,8 @@ function ImageUploadField({
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
                                 {accept.includes('ico')
-                                    ? 'PNG, ICO, SVG Â· mÃ¡x 512 KB'
-                                    : 'PNG, JPG, SVG, WebP Â· mÃ¡x 2 MB'}
+                                    ? 'PNG, ICO, SVG · máx 512 KB'
+                                    : 'PNG, JPG, SVG, WebP · máx 2 MB'}
                             </p>
                         </div>
                         <input
@@ -798,7 +798,7 @@ export default function Index({
     const disconnectTelegramLogin = async () => {
         if (
             !window.confirm(
-                'Â¿EstÃ¡s seguro de que deseas desvincular el bot de Telegram Login? Se eliminarÃ¡n las credenciales guardadas y se desactivarÃ¡ el inicio de sesiÃ³n con Telegram.',
+                '¿Estás seguro de que deseas desvincular el bot de Telegram Login? Se eliminarán las credenciales guardadas y se desactivará el inicio de sesión con Telegram.',
             )
         ) {
             return;
@@ -833,9 +833,9 @@ export default function Index({
         setData('caracteristicas', [
             ...data.caracteristicas!,
             {
-                icono: 'ðŸ“Š',
-                titulo: 'Nueva caracterÃ­stica',
-                descripcion: 'DescripciÃ³n',
+                icono: '📊',
+                titulo: 'Nueva característica',
+                descripcion: 'Descripción',
             },
         ]);
     };
@@ -858,7 +858,7 @@ export default function Index({
 
     const addPlanCaracteristica = (planIndex: number) => {
         const newPlanes = [...data.planes!];
-        newPlanes[planIndex].caracteristicas.push('Nueva caracterÃ­stica');
+        newPlanes[planIndex].caracteristicas.push('Nueva característica');
         setData('planes', newPlanes);
     };
 
@@ -890,9 +890,9 @@ export default function Index({
                 periodo: '/mes',
                 duracion_valor: 1,
                 duracion_unidad: 'months',
-                descripcion: 'DescripciÃ³n del plan',
+                descripcion: 'Descripción del plan',
                 popular: false,
-                caracteristicas: ['CaracterÃ­stica 1'],
+                caracteristicas: ['Característica 1'],
                 permisos: [],
             },
         ]);
@@ -1012,28 +1012,28 @@ export default function Index({
     };
 
     const sections = [
-        { id: 'general', label: 'ConfiguraciÃ³n', icon: 'âš™ï¸' },
-        { id: 'hero', label: 'Hero', icon: 'ðŸŽ¯' },
-        { id: 'caracteristicas', label: 'CaracterÃ­sticas', icon: 'âœ¨' },
-        { id: 'planes', label: 'Planes', icon: 'ðŸ’°' },
-        { id: 'global-payments', label: 'Pagos Globales', icon: 'ðŸ’³' },
-        { id: 'gateways', label: 'Gateways', icon: 'ðŸ¦' },
-        { id: 'marketplace', label: 'Marketplace', icon: 'ðŸ’°' },
-        { id: 'wallets', label: 'Billeteras', icon: 'ðŸ‘›' },
-        { id: 'webhooks', label: 'Webhooks', icon: 'ðŸ””' },
-        { id: 'cta', label: 'CTA Final', icon: 'ðŸ“¢' },
-        { id: 'pages', label: 'PÃ¡ginas', icon: 'ðŸ“„' },
-        { id: 'email-marketing', label: 'Email Marketing', icon: 'ðŸ“§' },
-        { id: 'social', label: 'Redes Sociales', icon: 'ðŸ”—' },
-        { id: 'financial-automations', label: 'Auto. Financieras', icon: 'âš¡' },
-        { id: 'countries', label: 'PaÃ­ses', icon: 'ðŸŒŽ' },
-        { id: 'logs', label: 'Logs', icon: 'ðŸ“‹' },
+        { id: 'general', label: 'Configuración', icon: '⚙️' },
+        { id: 'hero', label: 'Hero', icon: '🎯' },
+        { id: 'caracteristicas', label: 'Características', icon: '✨' },
+        { id: 'planes', label: 'Planes', icon: '💰' },
+        { id: 'global-payments', label: 'Pagos Globales', icon: '💳' },
+        { id: 'gateways', label: 'Gateways', icon: '🏦' },
+        { id: 'marketplace', label: 'Marketplace', icon: '💰' },
+        { id: 'wallets', label: 'Billeteras', icon: '👛' },
+        { id: 'webhooks', label: 'Webhooks', icon: '🔔' },
+        { id: 'cta', label: 'CTA Final', icon: '📢' },
+        { id: 'pages', label: 'Páginas', icon: '📄' },
+        { id: 'email-marketing', label: 'Email Marketing', icon: '📧' },
+        { id: 'social', label: 'Redes Sociales', icon: '🔗' },
+        { id: 'financial-automations', label: 'Auto. Financieras', icon: '⚡' },
+        { id: 'countries', label: 'Países', icon: '🌎' },
+        { id: 'logs', label: 'Logs', icon: '📋' },
         {
             id: 'solicitudes-repartidores',
             label: 'Solicitudes Repartidores',
-            icon: 'ðŸšš',
+            icon: '🚚',
         },
-        ...(isN8nAllowed ? [{ id: 'n8n', label: 'n8n', icon: 'âš¡' }] : []),
+        ...(isN8nAllowed ? [{ id: 'n8n', label: 'n8n', icon: '⚡' }] : []),
     ];
 
     if (!canAccess) {
@@ -1041,7 +1041,7 @@ export default function Index({
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="flex items-center justify-center py-12">
                     <p className="text-muted-foreground">
-                        No tienes permiso para acceder a esta pÃ¡gina.
+                        No tienes permiso para acceder a esta página.
                     </p>
                 </div>
             </AppLayout>
@@ -1050,16 +1050,16 @@ export default function Index({
 
     return (
         <>
-            <Head title="ConfiguraciÃ³n Web" />
+            <Head title="Configuración Web" />
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 p-3 sm:gap-6 sm:p-6">
                     <div className="flex min-w-0 flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
                         <div>
                             <h1 className="text-2xl font-bold tracking-tight">
-                                ConfiguraciÃ³n de PÃ¡gina de Inicio
+                                Configuración de Página de Inicio
                             </h1>
                             <p className="text-muted-foreground">
-                                Personaliza el contenido de la pÃ¡gina de inicio
+                                Personaliza el contenido de la página de inicio
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -1110,7 +1110,9 @@ export default function Index({
                         ))}
                         {hasPermission('admin.web-settings.edit') && (
                             <Button asChild variant="outline" size="sm">
-                                <a href={soundSettings.url()}>Sonidos</a>
+                                <a href={soundSettings.url()}>
+                                    <span className="mr-1">🔊</span> Sonidos
+                                </a>
                             </Button>
                         )}
                     </div>
@@ -1120,12 +1122,12 @@ export default function Index({
                             <div className="grid gap-6 md:grid-cols-2">
                                 <Card>
                                     <CardHeader>
-                                        <CardTitle>ConfiguraciÃ³n SEO</CardTitle>
+                                        <CardTitle>Configuración SEO</CardTitle>
                                         <CardDescription>
                                             Datos para SEO y Configuracion web
                                         </CardDescription>
                                         <CardDescription>
-                                            Nombre y descripciÃ³n
+                                            Nombre y descripción
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent className="space-y-4">
@@ -1143,7 +1145,7 @@ export default function Index({
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label>TÃ­tulo (Meta) *</Label>
+                                            <Label>Título (Meta) *</Label>
                                             <Input
                                                 value={data.app_title}
                                                 onChange={(e) =>
@@ -1156,7 +1158,7 @@ export default function Index({
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label>DescripciÃ³n (Meta)</Label>
+                                            <Label>Descripción (Meta)</Label>
                                             <Input
                                                 value={data.app_description}
                                                 onChange={(e) =>
@@ -1177,7 +1179,7 @@ export default function Index({
                                                         e.target.value,
                                                     )
                                                 }
-                                                placeholder="erp, gestiÃ³n, empresa"
+                                                placeholder="erp, gestión, empresa"
                                             />
                                         </div>
                                     </CardContent>
@@ -1213,7 +1215,7 @@ export default function Index({
                                                 setData('app_favicon_file', f)
                                             }
                                             accept="image/x-icon,image/png"
-                                            hint="Se muestra en la pestaÃ±a del navegador"
+                                            hint="Se muestra en la pestaña del navegador"
                                         />
                                     </CardContent>
                                 </Card>
@@ -1226,7 +1228,7 @@ export default function Index({
                                         <CardDescription>
                                             Define los colores primario,
                                             secundario y de acento que se
-                                            aplican en la web pÃºblica y en todo
+                                            aplican en la web pública y en todo
                                             el sistema.
                                         </CardDescription>
                                     </CardHeader>
@@ -1373,17 +1375,17 @@ export default function Index({
                         {activeSection === 'hero' && (
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>SecciÃ³n Hero</CardTitle>
+                                    <CardTitle>Sección Hero</CardTitle>
                                     <CardDescription>
-                                        La secciÃ³n principal de la pÃ¡gina de
+                                        La sección principal de la página de
                                         inicio
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
                                     <div className="space-y-2">
                                         <Label>
-                                            Badge (texto pequeÃ±o arriba del
-                                            tÃ­tulo)
+                                            Badge (texto pequeño arriba del
+                                            título)
                                         </Label>
                                         <Input
                                             value={data.hero?.badge}
@@ -1393,11 +1395,11 @@ export default function Index({
                                                     badge: e.target.value,
                                                 })
                                             }
-                                            placeholder="Â¡Nuevo! IA integrada..."
+                                            placeholder="¡Nuevo! IA integrada..."
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>TÃ­tulo Principal *</Label>
+                                        <Label>Título Principal *</Label>
                                         <Input
                                             value={data.hero?.titulo}
                                             onChange={(e) =>
@@ -1410,7 +1412,7 @@ export default function Index({
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>SubtÃ­tulo</Label>
+                                        <Label>Subtítulo</Label>
                                         <Input
                                             value={data.hero?.subtitulo}
                                             onChange={(e) =>
@@ -1424,7 +1426,7 @@ export default function Index({
                                     </div>
                                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
                                         <div className="space-y-2">
-                                            <Label>BotÃ³n Principal</Label>
+                                            <Label>Botón Principal</Label>
                                             <Input
                                                 value={
                                                     data.hero?.boton_principal
@@ -1440,7 +1442,7 @@ export default function Index({
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label>BotÃ³n Secundario</Label>
+                                            <Label>Botón Secundario</Label>
                                             <Input
                                                 value={
                                                     data.hero?.boton_secundario
@@ -1464,10 +1466,10 @@ export default function Index({
                             <Card>
                                 <CardHeader className="flex flex-row items-center justify-between">
                                     <div>
-                                        <CardTitle>CaracterÃ­sticas</CardTitle>
+                                        <CardTitle>Características</CardTitle>
                                         <CardDescription>
-                                            Las caracterÃ­sticas que se muestran
-                                            en la pÃ¡gina
+                                            Las características que se muestran
+                                            en la página
                                         </CardDescription>
                                     </div>
                                     <Button
@@ -1514,7 +1516,7 @@ export default function Index({
                                                 </div>
                                                 <div className="flex-1 space-y-2">
                                                     <Label className="text-xs">
-                                                        TÃ­tulo
+                                                        Título
                                                     </Label>
                                                     <Input
                                                         value={caract.titulo}
@@ -1529,7 +1531,7 @@ export default function Index({
                                                 </div>
                                                 <div className="flex-1 space-y-2">
                                                     <Label className="text-xs">
-                                                        DescripciÃ³n
+                                                        Descripción
                                                     </Label>
                                                     <Input
                                                         value={
@@ -1684,7 +1686,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-2">
                                                     <Label className="text-xs">
-                                                        PerÃ­odo
+                                                        Período
                                                     </Label>
                                                     <Input
                                                         value={plan.periodo}
@@ -1713,7 +1715,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-2">
                                                     <Label className="text-xs">
-                                                        DescripciÃ³n
+                                                        Descripción
                                                     </Label>
                                                     <Input
                                                         value={plan.descripcion}
@@ -1737,14 +1739,14 @@ export default function Index({
                                                                 newPlanes,
                                                             );
                                                         }}
-                                                        placeholder="Para pequeÃ±as empresas"
+                                                        placeholder="Para pequeñas empresas"
                                                     />
                                                 </div>
                                             </div>
                                             <div className="grid grid-cols-1 gap-4 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
                                                 <div className="space-y-2">
                                                     <Label className="text-xs">
-                                                        Tiempo de suscripciÃ³n
+                                                        Tiempo de suscripción
                                                         (cantidad)
                                                     </Label>
                                                     <Input
@@ -1819,13 +1821,13 @@ export default function Index({
                                                         className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
                                                     >
                                                         <option value="days">
-                                                            DÃ­as
+                                                            Días
                                                         </option>
                                                         <option value="months">
                                                             Meses
                                                         </option>
                                                         <option value="years">
-                                                            AÃ±os
+                                                            Años
                                                         </option>
                                                     </select>
                                                 </div>
@@ -1833,7 +1835,7 @@ export default function Index({
                                             <div>
                                                 <div className="mb-2 flex items-center justify-between">
                                                     <Label className="text-xs">
-                                                        CaracterÃ­sticas
+                                                        Características
                                                     </Label>
                                                     <Button
                                                         type="button"
@@ -1876,7 +1878,7 @@ export default function Index({
                                                                                 .value,
                                                                         )
                                                                     }
-                                                                    placeholder="CaracterÃ­stica"
+                                                                    placeholder="Característica"
                                                                 />
                                                                 <Button
                                                                     type="button"
@@ -2140,14 +2142,14 @@ export default function Index({
                         {activeSection === 'cta' && (
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>SecciÃ³n CTA Final</CardTitle>
+                                    <CardTitle>Sección CTA Final</CardTitle>
                                     <CardDescription>
-                                        El llamado a la acciÃ³n antes del footer
+                                        El llamado a la acción antes del footer
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
                                     <div className="space-y-2">
-                                        <Label>TÃ­tulo</Label>
+                                        <Label>Título</Label>
                                         <Input
                                             value={data.cta?.titulo}
                                             onChange={(e) =>
@@ -2156,11 +2158,11 @@ export default function Index({
                                                     titulo: e.target.value,
                                                 })
                                             }
-                                            placeholder="Â¿Listo para transformar tu negocio?"
+                                            placeholder="¿Listo para transformar tu negocio?"
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>DescripciÃ³n</Label>
+                                        <Label>Descripción</Label>
                                         <Input
                                             value={data.cta?.descripcion}
                                             onChange={(e) =>
@@ -2169,11 +2171,11 @@ export default function Index({
                                                     descripcion: e.target.value,
                                                 })
                                             }
-                                            placeholder="Ãšnete a miles de empresas..."
+                                            placeholder="Únete a miles de empresas..."
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>Texto del BotÃ³n</Label>
+                                        <Label>Texto del Botón</Label>
                                         <Input
                                             value={data.cta?.boton}
                                             onChange={(e) =>
@@ -2194,12 +2196,12 @@ export default function Index({
                                 <Card>
                                     <CardHeader>
                                         <CardTitle className="flex items-center gap-2">
-                                            <span>ðŸ“„</span> PÃ¡ginas de
-                                            NavegaciÃ³n
+                                            <span>📄</span> Páginas de
+                                            Navegación
                                         </CardTitle>
                                         <CardDescription>
                                             Controla la visibilidad y edita el
-                                            contenido de cada pÃ¡gina
+                                            contenido de cada página
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent className="space-y-8">
@@ -2209,12 +2211,12 @@ export default function Index({
                                                 <div>
                                                     <h4 className="font-semibold">
                                                         Nombre / Logo de la
-                                                        aplicaciÃ³n
+                                                        aplicación
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         Muestra u oculta el logo
                                                         y nombre en el header
-                                                        del sitio pÃºblico
+                                                        del sitio público
                                                     </p>
                                                 </div>
                                                 <Switch
@@ -2234,12 +2236,12 @@ export default function Index({
                                             </div>
                                         </div>
 
-                                        {/* QuiÃ©nes Somos */}
+                                        {/* Quiénes Somos */}
                                         <div className="rounded-xl border p-4">
                                             <div className="mb-4 flex items-center justify-between">
                                                 <div>
                                                     <h4 className="font-semibold">
-                                                        QuiÃ©nes Somos
+                                                        Quiénes Somos
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         /{'quienes-somos'}
@@ -2280,12 +2282,12 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="QuiÃ©nes Somos"
+                                                            placeholder="Quiénes Somos"
                                                         />
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            SubtÃ­tulo
+                                                            Subtítulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2310,7 +2312,7 @@ export default function Index({
                                                         Imagen de portada
                                                     </Label>
                                                     <ImageUploadField
-                                                        label="Imagen - QuiÃ©nes Somos"
+                                                        label="Imagen - Quiénes Somos"
                                                         currentUrl={
                                                             settings.nav_quienes_somos_image ||
                                                             null
@@ -2338,7 +2340,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la pÃ¡gina
+                                                        Contenido de la página
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2353,7 +2355,7 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la pÃ¡gina QuiÃ©nes Somos..."
+                                                        placeholder="Escribe el contenido de la página Quiénes Somos..."
                                                     />
                                                 </div>
                                             </div>
@@ -2409,7 +2411,7 @@ export default function Index({
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            SubtÃ­tulo
+                                                            Subtítulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2425,7 +2427,7 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Tu opiniÃ³n importa"
+                                                            placeholder="Tu opinión importa"
                                                         />
                                                     </div>
                                                 </div>
@@ -2462,7 +2464,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la pÃ¡gina
+                                                        Contenido de la página
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2477,18 +2479,18 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la pÃ¡gina Feedback..."
+                                                        placeholder="Escribe el contenido de la página Feedback..."
                                                     />
                                                 </div>
                                             </div>
                                         </div>
 
-                                        {/* Nuestra FundaciÃ³n */}
+                                        {/* Nuestra Fundación */}
                                         <div className="rounded-xl border p-4">
                                             <div className="mb-4 flex items-center justify-between">
                                                 <div>
                                                     <h4 className="font-semibold">
-                                                        Nuestra FundaciÃ³n
+                                                        Nuestra Fundación
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         /{'fundacion'}
@@ -2529,12 +2531,12 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Nuestra FundaciÃ³n"
+                                                            placeholder="Nuestra Fundación"
                                                         />
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            SubtÃ­tulo
+                                                            Subtítulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2559,7 +2561,7 @@ export default function Index({
                                                         Imagen de portada
                                                     </Label>
                                                     <ImageUploadField
-                                                        label="Imagen - FundaciÃ³n"
+                                                        label="Imagen - Fundación"
                                                         currentUrl={
                                                             settings.nav_fundacion_image ||
                                                             null
@@ -2587,7 +2589,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la pÃ¡gina
+                                                        Contenido de la página
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2602,17 +2604,17 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la pÃ¡gina FundaciÃ³n..."
+                                                        placeholder="Escribe el contenido de la página Fundación..."
                                                     />
                                                 </div>
                                             </div>
                                         </div>
-                                        {/* TÃ©rminos y Condiciones */}
+                                        {/* Términos y Condiciones */}
                                         <div className="rounded-xl border p-4">
                                             <div className="mb-4 flex items-center justify-between">
                                                 <div>
                                                     <h4 className="font-semibold">
-                                                        TÃ©rminos y Condiciones
+                                                        Términos y Condiciones
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         /{'terminos'}
@@ -2652,12 +2654,12 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="TÃ©rminos y Condiciones"
+                                                            placeholder="Términos y Condiciones"
                                                         />
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            SubtÃ­tulo
+                                                            Subtítulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2673,13 +2675,13 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="Conoce nuestros tÃ©rminos y condiciones..."
+                                                            placeholder="Conoce nuestros términos y condiciones..."
                                                         />
                                                     </div>
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la pÃ¡gina
+                                                        Contenido de la página
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2694,18 +2696,18 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de TÃ©rminos y Condiciones..."
+                                                        placeholder="Escribe el contenido de Términos y Condiciones..."
                                                     />
                                                 </div>
                                             </div>
                                         </div>
 
-                                        {/* PolÃ­tica de Privacidad */}
+                                        {/* Política de Privacidad */}
                                         <div className="rounded-xl border p-4">
                                             <div className="mb-4 flex items-center justify-between">
                                                 <div>
                                                     <h4 className="font-semibold">
-                                                        PolÃ­tica de Privacidad
+                                                        Política de Privacidad
                                                     </h4>
                                                     <p className="text-sm text-muted-foreground">
                                                         /{'privacidad'}
@@ -2746,12 +2748,12 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="PolÃ­tica de Privacidad"
+                                                            placeholder="Política de Privacidad"
                                                         />
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            SubtÃ­tulo
+                                                            Subtítulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2773,7 +2775,7 @@ export default function Index({
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la pÃ¡gina
+                                                        Contenido de la página
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2788,7 +2790,7 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la PolÃ­tica de Privacidad..."
+                                                        placeholder="Escribe el contenido de la Política de Privacidad..."
                                                     />
                                                 </div>
                                             </div>
@@ -2844,7 +2846,7 @@ export default function Index({
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label className="text-xs">
-                                                            SubtÃ­tulo
+                                                            Subtítulo
                                                         </Label>
                                                         <Input
                                                             value={
@@ -2860,13 +2862,13 @@ export default function Index({
                                                                             .value,
                                                                 })
                                                             }
-                                                            placeholder="EscrÃ­benos, estamos para ayudarte..."
+                                                            placeholder="Escríbenos, estamos para ayudarte..."
                                                         />
                                                     </div>
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <Label className="text-xs">
-                                                        Contenido de la pÃ¡gina
+                                                        Contenido de la página
                                                     </Label>
                                                     <RichEditor
                                                         value={
@@ -2881,7 +2883,7 @@ export default function Index({
                                                                     html,
                                                             })
                                                         }
-                                                        placeholder="Escribe el contenido de la pÃ¡gina de Contacto..."
+                                                        placeholder="Escribe el contenido de la página de Contacto..."
                                                     />
                                                 </div>
                                             </div>
@@ -2892,18 +2894,18 @@ export default function Index({
                                     <Card>
                                         <CardHeader>
                                             <CardTitle className="flex items-center gap-2">
-                                                <span>ðŸ“±</span> Descarga de APKs
+                                                <span>📱</span> Descarga de APKs
                                             </CardTitle>
                                             <CardDescription>
                                                 Configura los APKs disponibles para descarga (clientes
-                                                "east" y repartidores). Esta secciÃ³n solo es visible
+                                                "east" y repartidores). Esta sección solo es visible
                                                 para Masters.
                                             </CardDescription>
                                         </CardHeader>
                                         <CardContent className="space-y-6">
                                             <div className="space-y-2">
                                                 <Label>
-                                                    Habilitar pÃ¡gina de descarga de APKs
+                                                    Habilitar página de descarga de APKs
                                                 </Label>
                                                 <Switch
                                                     checked={data.apk.download_visible}
@@ -2939,7 +2941,7 @@ export default function Index({
                                                                     <Label
                                                                         className="text-xs"
                                                                     >
-                                                                        TÃ­tulo del enlace
+                                                                        Título del enlace
                                                                     </Label>
                                                                     <Input
                                                                         value={
@@ -2994,7 +2996,7 @@ export default function Index({
                                                                 <Label
                                                                     className="text-xs"
                                                                 >
-                                                                    SubtÃ­tulo / descripciÃ³n
+                                                                    Subtítulo / descripción
                                                                 </Label>
                                                                 <Input
                                                                     value={
@@ -3196,7 +3198,7 @@ export default function Index({
                                                 </CardTitle>
                                                 <CardDescription>
                                                     Se usa en el contacto de la
-                                                    pÃ¡gina de inicio y para
+                                                    página de inicio y para
                                                     compartir el resumen de
                                                     ventas del POS.
                                                 </CardDescription>
@@ -3299,11 +3301,11 @@ export default function Index({
                                     <Card>
                                         <CardHeader>
                                             <CardTitle className="flex items-center gap-2">
-                                                <span>âœˆï¸ Telegram Login</span>
+                                                <span>✈️ Telegram Login</span>
                                             </CardTitle>
                                             <CardDescription>
                                                 Credenciales del bot para el
-                                                inicio de sesiÃ³n con Telegram.
+                                                inicio de sesión con Telegram.
                                                 Crea el bot en @BotFather y
                                                 ejecuta{' '}
                                                 <code className="rounded bg-muted px-1">
@@ -3387,8 +3389,8 @@ export default function Index({
                                                         <RefreshCw className="h-4 w-4" />
                                                     )}
                                                     {testingTelegramLogin
-                                                        ? 'Probando conexiÃ³n...'
-                                                        : 'Probar ConexiÃ³n'}
+                                                        ? 'Probando conexión...'
+                                                        : 'Probar Conexión'}
                                                 </Button>
                                                 <Button
                                                     type="submit"
@@ -3437,12 +3439,12 @@ export default function Index({
                                 <Card className="md:col-span-2">
                                     <CardHeader>
                                         <CardTitle className="flex items-center gap-2">
-                                            <span>âš¡ n8n</span>
+                                            <span>⚡ n8n</span>
                                         </CardTitle>
                                         <CardDescription>
-                                            ConfiguraciÃ³n global de n8n para
-                                            automatizaciÃ³n de reportes. Esta
-                                            integraciÃ³n es utilizada por todos
+                                            Configuración global de n8n para
+                                            automatización de reportes. Esta
+                                            integración es utilizada por todos
                                             los negocios del sistema.
                                         </CardDescription>
                                     </CardHeader>
@@ -3502,7 +3504,7 @@ export default function Index({
                                             <p className="text-xs text-muted-foreground">
                                                 URL del webhook de n8n para el
                                                 proxy de Telegram. Se usa para
-                                                notificar la configuraciÃ³n de
+                                                notificar la configuración de
                                                 canales.
                                             </p>
                                         </div>
@@ -3523,14 +3525,14 @@ export default function Index({
                                                 placeholder={
                                                     n8nLoaded &&
                                                     !n8nConfig.api_key
-                                                        ? 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢ (ya configurada)'
+                                                        ? '•••••••••••••••• (ya configurada)'
                                                         : 'Ingresa la API Key'
                                                 }
                                             />
                                             <p className="text-xs text-muted-foreground">
                                                 La API Key se almacena
-                                                encriptada. Si se deja vacÃ­a, se
-                                                mantendrÃ¡ la existente.
+                                                encriptada. Si se deja vacía, se
+                                                mantendrá la existente.
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2">
@@ -3574,11 +3576,11 @@ export default function Index({
                                                             },
                                                         );
                                                         toast.success(
-                                                            'ConfiguraciÃ³n guardada correctamente',
+                                                            'Configuración guardada correctamente',
                                                         );
                                                     } catch {
                                                         toast.error(
-                                                            'Error al guardar la configuraciÃ³n',
+                                                            'Error al guardar la configuración',
                                                         );
                                                     } finally {
                                                         setSavingN8n(false);
@@ -3592,7 +3594,7 @@ export default function Index({
                                                 ) : null}
                                                 {savingN8n
                                                     ? 'Guardando...'
-                                                    : 'Guardar ConfiguraciÃ³n'}
+                                                    : 'Guardar Configuración'}
                                             </Button>
                                             <Button
                                                 type="button"
@@ -3608,7 +3610,7 @@ export default function Index({
                                                             toast.success(
                                                                 res.data
                                                                     .message ||
-                                                                    'ConexiÃ³n exitosa',
+                                                                    'Conexión exitosa',
                                                             );
                                                         } else {
                                                             toast.error(
@@ -3621,7 +3623,7 @@ export default function Index({
                                                         toast.error(
                                                             error.response?.data
                                                                 ?.message ||
-                                                                'Error al probar la conexiÃ³n',
+                                                                'Error al probar la conexión',
                                                         );
                                                     } finally {
                                                         setTestingN8n(false);
@@ -3636,8 +3638,8 @@ export default function Index({
                                                     <RefreshCw className="h-4 w-4" />
                                                 )}
                                                 {testingN8n
-                                                    ? 'Probando conexiÃ³n...'
-                                                    : 'Probar ConexiÃ³n n8n'}
+                                                    ? 'Probando conexión...'
+                                                    : 'Probar Conexión n8n'}
                                             </Button>
                                         </div>
                                     </CardContent>
@@ -3654,7 +3656,7 @@ export default function Index({
                                                 <div className="flex items-center gap-3">
                                                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                                                         <span className="text-lg">
-                                                            ðŸ“‹
+                                                            📋
                                                         </span>
                                                     </div>
                                                     <div>
@@ -3662,7 +3664,7 @@ export default function Index({
                                                             Registro de Logs
                                                         </CardTitle>
                                                         <CardDescription>
-                                                            Ãšltimos 100 eventos
+                                                            Últimos 100 eventos
                                                             del sistema
                                                         </CardDescription>
                                                     </div>
@@ -3848,7 +3850,7 @@ export default function Index({
                                                                         <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground/70">
                                                                             <span className="hidden sm:inline">
                                                                                 <span className="mr-1">
-                                                                                    ðŸ•’
+                                                                                    🕒
                                                                                 </span>
                                                                                 {
                                                                                     log.date
@@ -3878,12 +3880,12 @@ export default function Index({
                                             <div className="flex items-center gap-3">
                                                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/10 text-green-600">
                                                     <span className="text-lg">
-                                                        ðŸ‘¥
+                                                        👥
                                                     </span>
                                                 </div>
                                                 <div>
                                                     <CardTitle className="text-base">
-                                                        En LÃ­nea
+                                                        En Línea
                                                     </CardTitle>
                                                     <CardDescription>
                                                         {onlineUsers.length}{' '}
@@ -3909,7 +3911,7 @@ export default function Index({
                                                         <Users className="h-5 w-5 text-muted-foreground" />
                                                     </div>
                                                     <p className="text-sm text-muted-foreground">
-                                                        Sin usuarios en lÃ­nea
+                                                        Sin usuarios en línea
                                                     </p>
                                                 </div>
                                             ) : (

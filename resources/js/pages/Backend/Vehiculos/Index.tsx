@@ -65,6 +65,7 @@ interface Vehiculo {
     kilometraje: number;
     capacidad_carga: number | null;
     notas: string | null;
+    asignado_a?: string | null;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -561,6 +562,11 @@ export default function Index({
                                                                         /{' '}
                                                                         {v.modelo ||
                                                                             '-'}
+                                                                    </div>
+                                                                    <div className="text-[10px] text-primary/80">
+                                                                        {v.asignado_a
+                                                                            ? `Asignado a ${v.asignado_a}`
+                                                                            : 'Sin conductor asignado'}
                                                                     </div>
                                                                 </td>
                                                                 <td className="py-2">

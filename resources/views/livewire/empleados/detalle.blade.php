@@ -98,6 +98,16 @@
                     <p><strong>Acceso:</strong> {{ $empleado->user ? 'Habilitado' : 'Deshabilitado' }}</p>
                     <p><strong>Rol:</strong> {{ $roles }}</p>
                     <p><strong>Repartidor:</strong> {{ $empleado->user?->hasRole(\App\Models\Repartidor::defaultRole()) ? 'Sí' : 'No' }}</p>
+                    @php($repartidorDetalle = $empleado->user?->repartidor)
+                    <p><strong>Vehículo:</strong>
+                        @if($repartidorDetalle?->usa_vehiculo_personal)
+                            Personal
+                        @elseif($repartidorDetalle?->vehiculo)
+                            {{ $repartidorDetalle->vehiculo->placa }}
+                        @else
+                            Sin asignar
+                        @endif
+                    </p>
                 </div>
             </div>
 

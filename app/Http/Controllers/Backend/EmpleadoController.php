@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Backend;
 
 use App\Actions\Delivery\CreateCompanyDriver;
+use App\Actions\Delivery\SyncRepartidorVehiculo;
 use App\Exports\EmpleadosExport;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Traits\HasBulkOperations;
@@ -13,6 +14,7 @@ use App\Models\Almacen;
 use App\Models\Empleado;
 use App\Models\Repartidor;
 use App\Models\User;
+use App\Models\Vehiculo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -84,15 +86,21 @@ class EmpleadoController extends Controller implements HasMiddleware
         $crearUsuario = (bool) ($validated['crear_usuario'] ?? false) || $esRepartidor;
         $password = $validated['password'] ?? null;
         $rolId = $validated['rol_id'] ?? null;
+        $vehiculoId = isset($validated['vehiculo_id']) && $validated['vehiculo_id'] !== null
+            ? (int) $validated['vehiculo_id']
+            : null;
+        $usaVehiculoPersonal = (bool) ($validated['usa_vehiculo_personal'] ?? false);
 
         unset(
             $validated['crear_usuario'],
             $validated['password'],
             $validated['rol_id'],
             $validated['es_repartidor'],
+            $validated['vehiculo_id'],
+            $validated['usa_vehiculo_personal'],
         );
 
-        DB::transaction(function () use ($validated, $crearUsuario, $esRepartidor, $password, $rolId, $createDriver, $actor) {
+        DB::transaction(function () use ($validated, $crearUsuario, $esRepartidor, $password, $rolId, $vehiculoId, $usaVehiculoPersonal, $createDriver, $actor) {
             $validated['user_id'] = null;
             $validated['creator_id'] = $actor->id;
 
@@ -110,6 +118,13 @@ class EmpleadoController extends Controller implements HasMiddleware
                     ], $actor);
 
                     $validated['user_id'] = $result['user']->id;
+
+                    app(SyncRepartidorVehiculo::class)->handle(
+                        $result['repartidor'],
+                        $vehiculoId,
+                        $usaVehiculoPersonal,
+                        (int) $actor->getOwnerId()
+                    );
                 } else {
                     $passwordHash = $password
                         ? Hash::make($password)
@@ -153,6 +168,16 @@ class EmpleadoController extends Controller implements HasMiddleware
     {
         $ownerId = Auth::user()->getOwnerId();
 
+        $vehiculosDisponibles = Vehiculo::query()
+            ->where('owner_id', $ownerId)
+            ->where('estado', 'disponible')
+            ->pluck('id');
+
+        $vehiculoActual = $empleado->user?->repartidor?->vehiculo_id;
+        if ($vehiculoActual) {
+            $vehiculosDisponibles->push($vehiculoActual);
+        }
+
         $validated = $request->validate([
             'nombre' => 'nullable|string|max:255',
             'apellido' => 'nullable|string|max:255',
@@ -193,6 +218,12 @@ class EmpleadoController extends Controller implements HasMiddleware
             'notas' => 'nullable|string',
             'crear_usuario' => 'nullable|boolean',
             'es_repartidor' => 'nullable|boolean',
+            'usa_vehiculo_personal' => 'nullable|boolean',
+            'vehiculo_id' => [
+                'nullable',
+                'integer',
+                Rule::in($vehiculosDisponibles->all()),
+            ],
             'password' => 'nullable|string|min:6',
             'rol_id' => [
                 Rule::excludeIf(fn () => $request->boolean('es_repartidor')),
@@ -217,8 +248,18 @@ class EmpleadoController extends Controller implements HasMiddleware
         $actualizarUsuario = $request->filled('crear_usuario') || $esRepartidor;
 
         $rolId = $validated['rol_id'] ?? null;
+        $vehiculoId = isset($validated['vehiculo_id']) && $validated['vehiculo_id'] !== null
+            ? (int) $validated['vehiculo_id']
+            : null;
+        $usaVehiculoPersonal = (bool) ($validated['usa_vehiculo_personal'] ?? false);
 
-        unset($validated['crear_usuario'], $validated['rol_id'], $validated['es_repartidor']);
+        unset(
+            $validated['crear_usuario'],
+            $validated['rol_id'],
+            $validated['es_repartidor'],
+            $validated['vehiculo_id'],
+            $validated['usa_vehiculo_personal'],
+        );
 
         $updateData = [];
         foreach ($validated as $key => $value) {
@@ -233,7 +274,7 @@ class EmpleadoController extends Controller implements HasMiddleware
 
         $usuarioExistente = $empleado->user;
 
-        DB::transaction(function () use ($updateData, $empleado, $crearUsuario, $actualizarUsuario, $usuarioExistente, $request, $rolId, $esRepartidor, $createDriver, $ownerId) {
+        DB::transaction(function () use ($updateData, $empleado, $crearUsuario, $actualizarUsuario, $usuarioExistente, $request, $rolId, $esRepartidor, $vehiculoId, $usaVehiculoPersonal, $createDriver, $ownerId) {
             if ($actualizarUsuario) {
                 if ($crearUsuario && ! $usuarioExistente && $request->filled('email') && $request->filled('nombre') && $request->filled('apellido')) {
                     if ($esRepartidor) {
@@ -249,6 +290,13 @@ class EmpleadoController extends Controller implements HasMiddleware
                         ], $request->user());
 
                         $updateData['user_id'] = $result['user']->id;
+
+                        app(SyncRepartidorVehiculo::class)->handle(
+                            $result['repartidor'],
+                            $vehiculoId,
+                            $usaVehiculoPersonal,
+                            (int) $ownerId
+                        );
                     } else {
                         $passwordInput = $request->input('password');
                         $passwordHash = $passwordInput
@@ -291,11 +339,31 @@ class EmpleadoController extends Controller implements HasMiddleware
                         $usuarioExistente->syncRoles([$rolRepartidor->name]);
 
                         $this->ensureDriverProfile($usuarioExistente, (int) $ownerId);
+
+                        $repartidor = $usuarioExistente->repartidor()->first();
+                        if ($repartidor) {
+                            app(SyncRepartidorVehiculo::class)->handle(
+                                $repartidor,
+                                $vehiculoId,
+                                $usaVehiculoPersonal,
+                                (int) $ownerId
+                            );
+                        }
                     } elseif ($rolId) {
                         $role = Role::findById($rolId);
                         $usuarioExistente->syncRoles([$role->name]);
+
+                        $repartidor = $usuarioExistente->repartidor()->first();
+                        if ($repartidor) {
+                            app(SyncRepartidorVehiculo::class)->handle($repartidor, null, false, (int) $ownerId);
+                        }
                     }
                 } elseif (! $crearUsuario && $usuarioExistente) {
+                    $repartidor = $usuarioExistente->repartidor()->first();
+                    if ($repartidor) {
+                        app(SyncRepartidorVehiculo::class)->handle($repartidor, null, false, (int) $ownerId);
+                    }
+
                     $usuarioExistente->delete();
                     $updateData['user_id'] = null;
                 }

@@ -53,6 +53,7 @@ class VehiculoController extends Controller implements HasMiddleware
         }
 
         $vehiculos = $query
+            ->with(['conductor:id,nombre,vehiculo_id', 'repartidor:id,user_id,vehiculo_id', 'repartidor.user:id,name'])
             ->select('id', 'placa', 'imei', 'marca', 'modelo', 'tipo', 'año', 'color', 'lat', 'lng', 'velocidad', 'ultima_actualizacion', 'estado', 'kilometraje', 'notas', 'created_at', 'updated_at')
             ->orderBy('created_at', 'desc')
             ->paginate(15)
@@ -68,6 +69,9 @@ class VehiculoController extends Controller implements HasMiddleware
         $vehiculos->getCollection()->transform(function ($v) use ($fotosData) {
             $fotosJson = $fotosData[$v->id] ?? null;
             $v->fotos = $fotosJson ? json_decode($fotosJson, true) : [];
+            $v->asignado_a = $v->conductor?->nombre ?? $v->repartidor?->user?->name;
+            $v->unsetRelation('conductor');
+            $v->unsetRelation('repartidor');
 
             return $v;
         });

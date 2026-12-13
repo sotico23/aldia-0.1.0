@@ -10,6 +10,7 @@ use App\Imports\EmpleadosImport;
 use App\Models\Almacen;
 use App\Models\Empleado;
 use App\Models\Repartidor;
+use App\Models\Vehiculo;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -66,6 +67,15 @@ class Index extends Component
             $this->form['crear_usuario'] = true;
             $this->form['cargo'] = 'repartidor';
         }
+
+        if ($property === 'form.es_repartidor' && ! $this->form['es_repartidor']) {
+            $this->form['usa_vehiculo_personal'] = false;
+            $this->form['vehiculo_id'] = '';
+        }
+
+        if ($property === 'form.usa_vehiculo_personal' && $this->form['usa_vehiculo_personal']) {
+            $this->form['vehiculo_id'] = '';
+        }
     }
 
     public function ver(int $id): void
@@ -86,6 +96,7 @@ class Index extends Component
             'estado' => 'activo', 'nacionalidad' => 'Chilena', 'estado_civil' => 'Soltero(a)',
             'tipo_contrato' => 'Indefinido', 'sistema_salud' => 'Fonasa',
             'crear_usuario' => false, 'es_repartidor' => false, 'rol_id' => '', 'password' => '',
+            'vehiculo_id' => '', 'usa_vehiculo_personal' => false,
         ]);
         $this->formulario = true;
     }
@@ -93,7 +104,7 @@ class Index extends Component
     public function editar(int $id): void
     {
         Gate::authorize('rrhh.empleados.edit');
-        $empleado = $this->empleados()->with('user.roles')->findOrFail($id);
+        $empleado = $this->empleados()->with(['user.roles', 'user.repartidor'])->findOrFail($id);
         $this->cerrar();
         $this->empleadoId = $empleado->id;
         foreach (self::CAMPOS as $campo) {
@@ -106,6 +117,9 @@ class Index extends Component
         $this->form['es_repartidor'] = $empleado->user?->hasRole(Repartidor::defaultRole()) ?? false;
         $this->form['rol_id'] = $empleado->user?->roles->first()?->id ?? '';
         $this->form['password'] = '';
+        $repartidor = $empleado->user?->repartidor;
+        $this->form['vehiculo_id'] = $repartidor?->vehiculo_id ?? '';
+        $this->form['usa_vehiculo_personal'] = (bool) ($repartidor?->usa_vehiculo_personal ?? false);
         $this->formulario = true;
     }
 
@@ -170,12 +184,13 @@ class Index extends Component
     {
         $busqueda = '%'.SearchHelper::escapeLike(mb_substr(trim($this->busqueda), 0, 120)).'%';
         $ownerId = auth()->user()->getOwnerId();
+        $vehiculoFormId = (int) ($this->form['vehiculo_id'] ?? 0);
 
         return view('livewire.empleados.index', [
             'empleadoDetalle' => $this->detalle === null
                 ? null
-                : $this->empleados()->with(['almacen:id,nombre', 'user.roles'])->find($this->detalle),
-            'empleados' => $this->empleados()->with('almacen:id,nombre')
+                : $this->empleados()->with(['almacen:id,nombre', 'user.roles', 'user.repartidor.vehiculo'])->find($this->detalle),
+            'empleados' => $this->empleados()->with(['almacen:id,nombre', 'user.repartidor.vehiculo'])
                 ->when(trim($this->busqueda) !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                     ->where('nombre', 'like', $busqueda)->orWhere('apellido', 'like', $busqueda)
                     ->orWhere('email', 'like', $busqueda)->orWhere('rut', 'like', $busqueda)))
@@ -185,6 +200,15 @@ class Index extends Component
             'almacenes' => Almacen::where('owner_id', $ownerId)
                 ->where(fn (Builder $query) => $query->where('activo', true)->orWhere('id', (int) ($this->form['almacen_id'] ?? 0)))
                 ->orderBy('nombre')->get(['id', 'nombre']),
+            'vehiculos' => Vehiculo::where('owner_id', $ownerId)
+                ->where(function (Builder $query) use ($vehiculoFormId) {
+                    $query->where('estado', 'disponible');
+
+                    if ($vehiculoFormId > 0) {
+                        $query->orWhere('id', $vehiculoFormId);
+                    }
+                })
+                ->orderBy('placa')->get(['id', 'placa', 'marca', 'modelo']),
             'roles' => $this->formulario && ($this->form['crear_usuario'] ?? false)
                 ? Role::where('owner_id', $ownerId)->orderBy('name')->get(['id', 'name']) : collect(),
         ])->layout('components.app-layout', [

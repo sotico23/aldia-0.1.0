@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Traits\BelongsToOwner;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Vehiculo extends Model
 {
@@ -31,5 +32,15 @@ class Vehiculo extends Model
             'ultima_actualizacion' => 'datetime',
             'fotos' => 'array',
         ];
+    }
+
+    public function conductor(): HasOne
+    {
+        return $this->hasOne(Conductor::class);
+    }
+
+    public function repartidor(): HasOne
+    {
+        return $this->hasOne(Repartidor::class);
     }
 }

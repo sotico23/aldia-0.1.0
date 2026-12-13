@@ -18,6 +18,7 @@ import {
     Upload,
     FileSpreadsheet,
     FileJson,
+    Truck,
 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { FormInput } from '@/components/form-input';
@@ -130,6 +131,7 @@ interface Empleado {
 interface Conductor {
     id: number;
     empleado_id: number | null;
+    vehiculo_id: number | null;
     nombre: string;
     rut: string | null;
     licencia: string | null;
@@ -140,10 +142,28 @@ interface Conductor {
     lat: number | null;
     lng: number | null;
     ultima_actualizacion: string | null;
+    vehiculo?: {
+        id: number;
+        placa: string;
+        marca: string | null;
+        modelo: string | null;
+        tipo: string | null;
+        estado: string;
+    } | null;
     estadisticas_ventas?: {
         diario: { productos: number; kilos: number; litros: number };
         mensual: { productos: number; kilos: number; litros: number };
     };
+}
+
+interface Vehiculo {
+    id: number;
+    placa: string;
+    marca: string | null;
+    modelo: string | null;
+    tipo: string | null;
+    estado: string;
+    asignado_a: string | null;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -154,10 +174,12 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function Index({
     conductores,
     empleados = [],
+    vehiculos = [],
     filters = {},
 }: {
     conductores: { data: Conductor[]; links: any[]; meta?: any; total: number };
     empleados: Empleado[];
+    vehiculos?: Vehiculo[];
     filters?: { search?: string; estado?: string };
 }) {
     const { currency } = useCountry();
@@ -182,6 +204,7 @@ export default function Index({
         clearErrors,
     } = useForm({
         empleado_id: null as number | null,
+        vehiculo_id: null as number | null,
         nombre: '',
         rut: '',
         licencia: '',
@@ -299,6 +322,7 @@ export default function Index({
         clearErrors();
         setData({
             empleado_id: c.empleado_id || null,
+            vehiculo_id: c.vehiculo_id || null,
             nombre: c.nombre,
             rut: c.rut || '',
             licencia: c.licencia || '',
@@ -315,6 +339,7 @@ export default function Index({
         clearErrors();
         setData({
             empleado_id: null,
+            vehiculo_id: null,
             nombre: '',
             rut: '',
             licencia: '',
@@ -554,6 +579,12 @@ export default function Index({
                                                                 {c.licencia ||
                                                                     '-'}
                                                             </div>
+                                                            <div className="text-[10px] text-primary/80">
+                                                                <Truck className="mr-1 inline h-3 w-3" />
+                                                                {c.vehiculo
+                                                                    ? `${c.vehiculo.placa}${c.vehiculo.marca ? ` - ${c.vehiculo.marca}` : ''}`
+                                                                    : 'Sin vehículo asignado'}
+                                                            </div>
                                                         </td>
                                                         <td className="py-2">
                                                             <div className="text-[10px]">
@@ -676,6 +707,12 @@ export default function Index({
                                                                 L:{' '}
                                                                 {c.licencia ||
                                                                     '-'}
+                                                            </p>
+                                                            <p className="text-[10px] text-primary/80">
+                                                                <Truck className="mr-1 inline h-3 w-3" />
+                                                                {c.vehiculo
+                                                                    ? `${c.vehiculo.placa}${c.vehiculo.marca ? ` - ${c.vehiculo.marca}` : ''}`
+                                                                    : 'Sin vehículo asignado'}
                                                             </p>
                                                         </div>
                                                     </div>
@@ -801,6 +838,77 @@ export default function Index({
                                     </SelectContent>
                                 </Select>
                             </div>
+                            <div className="space-y-2">
+                                <Label className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                                    Vehículo asignado (Opcional)
+                                </Label>
+                                <Select
+                                    value={
+                                        data.vehiculo_id?.toString() || 'none'
+                                    }
+                                    onValueChange={(val) =>
+                                        setData(
+                                            'vehiculo_id',
+                                            val === 'none'
+                                                ? null
+                                                : parseInt(val),
+                                        )
+                                    }
+                                >
+                                    <SelectTrigger className="h-11 border-none bg-muted/30 focus-visible:ring-primary/30">
+                                        <SelectValue placeholder="Seleccionar un vehículo..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">
+                                            Sin vehículo asignado
+                                        </SelectItem>
+                                        {vehiculos.map((v) => {
+                                            const disponible =
+                                                v.estado === 'disponible';
+                                            const esActual =
+                                                data.vehiculo_id === v.id;
+
+                                            return (
+                                                <SelectItem
+                                                    key={v.id}
+                                                    value={v.id.toString()}
+                                                    disabled={
+                                                        !disponible && !esActual
+                                                    }
+                                                >
+                                                    {v.placa}
+                                                    {v.marca
+                                                        ? ` - ${v.marca}`
+                                                        : ''}
+                                                    {v.modelo
+                                                        ? ` ${v.modelo}`
+                                                        : ''}
+                                                    {!disponible
+                                                        ? ` (${
+                                                              v.asignado_a
+                                                                  ? `asignado a ${v.asignado_a}`
+                                                                  : v.estado
+                                                          })`
+                                                        : ''}
+                                                </SelectItem>
+                                            );
+                                        })}
+                                    </SelectContent>
+                                </Select>
+                                {vehiculos.length === 0 && (
+                                    <p className="text-xs text-muted-foreground">
+                                        No hay vehículos registrados en la
+                                        flota.
+                                    </p>
+                                )}
+                                {errors.vehiculo_id && (
+                                    <p className="text-xs text-destructive">
+                                        {errors.vehiculo_id}
+                                    </p>
+                                )}
+                            </div>
+
+
 
                             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                                 <FormInput
@@ -954,6 +1062,13 @@ export default function Index({
                                                 L:{' '}
                                                 {conductorSeleccionado.licencia ||
                                                     '---'}
+                                            </div>
+                                            <div className="flex items-center gap-1.5 border-l pl-4 text-xs font-bold tracking-widest text-muted-foreground uppercase">
+                                                <Truck className="h-3.5 w-3.5" />
+                                                {conductorSeleccionado.vehiculo
+                                                    ? conductorSeleccionado
+                                                          .vehiculo.placa
+                                                    : 'SIN VEHÍCULO'}
                                             </div>
                                         </div>
                                     </div>
