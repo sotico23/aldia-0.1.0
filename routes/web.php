@@ -200,6 +200,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('ventas/{venta}/download', [VentaController::class, 'downloadPdf'])->name('ventas.download');
         Route::get('ventas/{venta}/download-informal', [VentaController::class, 'downloadPdfInformal'])->name('ventas.download-informal');
         Route::get('ventas/{venta}/ticket', [VentaController::class, 'printTicket'])->name('ventas.ticket');
+        Route::match(['get', 'post'], 'ventas/{venta}/ticket-escpos', [VentaController::class, 'ticketEscPos'])->name('ventas.ticket-escpos');
     });
 
     Route::middleware(['permission:comercial.productos.viewAny'])->group(function () {

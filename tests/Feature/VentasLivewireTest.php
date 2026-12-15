@@ -408,5 +408,8 @@ test('el listado ofrece pdf formal sii, informal y ticket térmico para cada ven
         ->assertSee(route('ventas.download', $venta), false)
         ->assertSee(route('ventas.download-informal', $venta), false)
         ->assertSee(route('ventas.ticket', $venta), false)
+        ->assertSee(route('ventas.ticket-escpos', $venta), false)
+        ->assertSee('data-ticket-termico', false)
+        ->assertSee('data-ticket-printer="CY-BX58D-9B09"', false)
         ->assertSee('Ticket térmico');
 });

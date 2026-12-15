@@ -12,7 +12,7 @@
         <title>{{ $title ?? $settings->app_name ?? config('app.name') }}</title>
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700" rel="stylesheet">
-        @vite(['resources/css/app.css'])
+        @vite(['resources/css/app.css', 'resources/js/ticket-termico.ts'])
         @auth
             <meta data-notification-user="{{ auth()->id() }}"
                 data-notification-pool-owner="{{ auth()->user()->can('delivery.repartidores.viewAny') ? auth()->user()->getOwnerId() : '' }}"

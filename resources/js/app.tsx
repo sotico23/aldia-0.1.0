@@ -7,6 +7,7 @@ import '../css/app.css';
 import { WhatsAppFloatingButton } from './components/whatsapp-floating-button';
 import { clientConfig } from './lib/client-config';
 import { applyWebThemeFromPageProps } from './lib/web-theme';
+import './ticket-termico';
 
 // El botón de WhatsApp se monta una sola vez por página resuelta, dentro del
 // contexto de Inertia, para que permanezca visible en todas las vistas.

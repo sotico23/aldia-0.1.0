@@ -10,7 +10,16 @@
     @endif
     <a class="{{ $button }}" href="{{ route('ventas.download', $venta) }}">PDF formal SII</a>
     <a class="{{ $button }}" href="{{ route('ventas.download-informal', $venta) }}">PDF informal</a>
-    @if(\Illuminate\Support\Facades\Route::has('ventas.ticket'))
+    @if(\Illuminate\Support\Facades\Route::has('ventas.ticket-escpos'))
+        <button
+            type="button"
+            class="{{ $button }}"
+            data-ticket-termico
+            data-ticket-escpos-url="{{ route('ventas.ticket-escpos', $venta) }}"
+            data-ticket-fallback-url="{{ route('ventas.ticket', $venta) }}"
+            data-ticket-printer="CY-BX58D-9B09"
+        >Ticket térmico</button>
+    @elseif(\Illuminate\Support\Facades\Route::has('ventas.ticket'))
         <a class="{{ $button }}" href="{{ route('ventas.ticket', $venta) }}" target="_blank" rel="noopener">Ticket térmico</a>
     @endif
     @if(! $venta->entrega_exists && in_array($venta->estado, \App\Models\Venta::ESTADOS_PARA_ENTREGA, true))

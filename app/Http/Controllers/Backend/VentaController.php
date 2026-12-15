@@ -23,9 +23,11 @@ use App\Models\Venta;
 use App\Models\WebSetting;
 use App\Services\Inventory\SalesInventoryService;
 use App\Services\Sii\CafManager;
+use App\Services\TicketEscPosFormatter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -560,7 +562,7 @@ class VentaController extends Controller implements HasMiddleware
         return $pdf->download('venta_'.$venta->numero.'_simple.pdf');
     }
 
-    /** Vista imprimible en papel térmico de 80 mm (impresora del navegador). */
+    /** Vista imprimible de respaldo en papel térmico de 58 mm (impresora del navegador). */
     public function printTicket(Venta $venta): View
     {
         $venta->load(['cliente', 'detalleVentas.producto', 'almacen']);
@@ -570,6 +572,23 @@ class VentaController extends Controller implements HasMiddleware
             'emisor' => auth()->user(),
             'documento' => $venta->folio ?: $venta->numero,
         ]);
+    }
+
+    /** Payload ESC/POS de 58 mm (32 columnas) para impresión directa Bluetooth/RawBT. */
+    public function ticketEscPos(Venta $venta, TicketEscPosFormatter $formatter): JsonResponse
+    {
+        $venta->load(['cliente', 'detalleVentas.producto', 'almacen']);
+        $emisor = auth()->user();
+
+        return response()->json([
+            'columns' => TicketEscPosFormatter::COLUMNS,
+            'paper_width_mm' => TicketEscPosFormatter::PAPER_WIDTH_MM,
+            'printer_name' => TicketEscPosFormatter::PRINTER_NAME,
+            'encoding' => 'cp1252',
+            'payload' => base64_encode($formatter->bytes($venta, $emisor)),
+            'plain_text' => $formatter->plainText($venta, $emisor),
+            'fallback_url' => route('ventas.ticket', ['venta' => $venta, 'autoprint' => 1]),
+        ], 200, [], JSON_UNESCAPED_UNICODE);
     }
 
     private function resolveLogoPath(): string

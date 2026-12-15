@@ -2,105 +2,139 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Ticket {{ $documento }}</title>
     <style nonce="{{ $cspNonce ?? '' }}">
         @page {
-            size: auto;
+            size: 58mm auto;
             margin: 0;
         }
 
         * { box-sizing: border-box; }
 
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            background: #f1f5f9;
+        }
+
         body {
             font-family: 'Courier New', Courier, monospace;
-            font-size: 11px;
-            line-height: 1.3;
+            font-size: 10px;
+            line-height: 1.25;
             color: #000;
-            margin: 0;
-            padding: 4mm;
+            width: 100%;
+            min-height: 100dvh;
+            padding: 12px 12px calc(124px + env(safe-area-inset-bottom));
         }
 
         .center { text-align: center; }
         .right { text-align: right; }
         .strong { font-weight: bold; }
         .upper { text-transform: uppercase; }
-        .small { font-size: 10px; }
+        .small { font-size: 9px; }
         .muted { color: #444; }
-        hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+        hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
 
-        .ticket { overflow-wrap: anywhere; }
-        .ticket p { margin: 0 0 3px; }
+        .ticket {
+            overflow-wrap: anywhere;
+            width: 58mm;
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 2mm;
+            background: #fff;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+        }
+        .ticket p { margin: 0 0 2px; }
         .summary,
         .items {
             width: 100%;
             border-collapse: collapse;
+            table-layout: fixed;
         }
 
         .items th {
             border-bottom: 1px solid #000;
             text-align: left;
-            font-size: 10px;
+            font-size: 9px;
         }
 
         .summary td { padding: 1px 0; }
         .items th,
         .items td {
-            padding: 3px 0 3px 5px;
+            padding: 2px 0 2px 3px;
             vertical-align: top;
         }
 
-        .items .qty { padding-left: 0; width: 28px; }
+        .items .qty { padding-left: 0; width: 26px; }
+        .items .desc { word-break: break-word; }
         .items .right,
         .summary .right { text-align: right; white-space: nowrap; }
         .items tr { break-inside: avoid; }
 
-        .total { font-size: 13px; }
+        .total { font-size: 12px; }
 
-        @media screen {
-            body {
-                background: #f1f5f9;
-                padding: 16px;
-                width: auto;
-            }
+        .controls {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 10;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+            border-top: 1px solid #cbd5e1;
+            background: #fff;
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+        }
 
-            .ticket {
-                background: #fff;
-                max-width: 80mm;
-                margin: 0 auto;
-                padding: 4mm;
-                box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
-            }
+        .controls button {
+            font: inherit;
+            padding: 9px 14px;
+            border: 1px solid #94a3b8;
+            border-radius: 6px;
+            background: #fff;
+            cursor: pointer;
+        }
 
-            .controls {
-                max-width: 80mm;
-                margin: 0 auto 12px;
-                font-family: Arial, sans-serif;
-                font-size: 12px;
-            }
+        .controls button#btn-imprimir {
+            border-color: #059669;
+            background: #059669;
+            color: #fff;
+            font-weight: 600;
+        }
 
-            .controls button {
-                font: inherit;
-                padding: 8px 12px;
-                margin-right: 6px;
-                cursor: pointer;
-            }
+        .controls p {
+            flex-basis: 100%;
+            margin: 0;
+            text-align: center;
         }
 
         @media print {
-            body { padding: 2mm; }
-            .ticket { max-width: 76mm; }
+            html,
+            body {
+                width: 58mm;
+                background: #fff;
+                padding: 0 1mm calc(2mm + env(safe-area-inset-bottom));
+            }
+
+            .ticket {
+                width: 58mm;
+                max-width: 58mm;
+                padding: 0;
+                box-shadow: none;
+            }
+
             .no-print { display: none !important; }
         }
     </style>
 </head>
 <body>
-    <div class="controls no-print">
-        <button type="button" id="btn-imprimir">Imprimir ticket</button>
-        <button type="button" id="btn-cerrar">Cerrar</button>
-        <p class="small muted">En el diálogo de impresión, selecciona la impresora térmica y el ancho de papel de tu rollo.</p>
-    </div>
-
     <div class="ticket">
         <p class="center strong upper">{{ $emisor?->business_name ?: $emisor?->name ?: 'Al Día' }}</p>
         @if($emisor?->rut)
@@ -170,9 +204,7 @@
         <table class="summary">
             <tbody>
                 <tr><td>Subtotal</td><td class="right">${{ number_format($venta->subtotal, 0, ',', '.') }}</td></tr>
-                @if($venta->iva > 0)
-                    <tr><td>IVA</td><td class="right">${{ number_format($venta->iva, 0, ',', '.') }}</td></tr>
-                @endif
+                <tr><td>IVA</td><td class="right">${{ number_format($venta->iva, 0, ',', '.') }}</td></tr>
                 @if($venta->monto_descuento > 0)
                     <tr><td>Descuento</td><td class="right">-${{ number_format($venta->monto_descuento, 0, ',', '.') }}</td></tr>
                 @endif
@@ -186,15 +218,27 @@
         <p class="center small">Gracias por su compra</p>
     </div>
 
+    <div class="controls no-print">
+        <button type="button" id="btn-imprimir">Imprimir ticket</button>
+        <button type="button" id="btn-cerrar">Cerrar</button>
+        <p class="small muted">Vista compacta de 58 mm. Usa el diálogo del sistema solo si no hay impresora Bluetooth directa.</p>
+    </div>
+
     <script nonce="{{ $cspNonce ?? '' }}">
         document.getElementById('btn-imprimir').addEventListener('click', function () {
             window.print();
         });
         document.getElementById('btn-cerrar').addEventListener('click', function () {
-            window.close();
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                window.close();
+            }
         });
         if (new URLSearchParams(window.location.search).has('autoprint')) {
-            window.addEventListener('load', function () { window.print(); });
+            window.addEventListener('load', function () {
+                window.setTimeout(function () { window.print(); }, 150);
+            });
         }
     </script>
 </body>

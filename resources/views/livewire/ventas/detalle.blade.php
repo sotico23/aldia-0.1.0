@@ -149,7 +149,16 @@
             <div class="flex flex-wrap gap-2">
                 <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('ventas.download', $ventaDetalle) }}">PDF formal SII</a>
                 <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('ventas.download-informal', $ventaDetalle) }}">PDF informal</a>
-                @if(\Illuminate\Support\Facades\Route::has('ventas.ticket'))
+                @if(\Illuminate\Support\Facades\Route::has('ventas.ticket-escpos'))
+                    <button
+                        type="button"
+                        class="{{ $primary }} w-full justify-center sm:w-auto"
+                        data-ticket-termico
+                        data-ticket-escpos-url="{{ route('ventas.ticket-escpos', $ventaDetalle) }}"
+                        data-ticket-fallback-url="{{ route('ventas.ticket', $ventaDetalle) }}"
+                        data-ticket-printer="CY-BX58D-9B09"
+                    >Ticket térmico</button>
+                @elseif(\Illuminate\Support\Facades\Route::has('ventas.ticket'))
                     <a class="{{ $primary }} w-full justify-center sm:w-auto" href="{{ route('ventas.ticket', $ventaDetalle) }}" target="_blank" rel="noopener">Ticket térmico</a>
                 @endif
             </div>
