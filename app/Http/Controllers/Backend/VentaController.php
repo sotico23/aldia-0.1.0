@@ -575,8 +575,15 @@ class VentaController extends Controller implements HasMiddleware
     }
 
     /** Payload ESC/POS de 58 mm (32 columnas) para impresión directa Bluetooth/RawBT. */
-    public function ticketEscPos(Venta $venta, TicketEscPosFormatter $formatter): JsonResponse
+    public function ticketEscPos(Request $request, Venta $venta, TicketEscPosFormatter $formatter): JsonResponse
     {
+        $validated = $request->validate([
+            'encoding' => ['nullable', 'string', Rule::in(TicketEscPosFormatter::SUPPORTED_ENCODINGS)],
+        ]);
+        $encoding = $formatter->normalizeEncoding(
+            (string) ($validated['encoding'] ?? TicketEscPosFormatter::DEFAULT_ENCODING),
+        );
+
         $venta->load(['cliente', 'detalleVentas.producto', 'almacen']);
         $emisor = auth()->user();
 
@@ -584,8 +591,10 @@ class VentaController extends Controller implements HasMiddleware
             'columns' => TicketEscPosFormatter::COLUMNS,
             'paper_width_mm' => TicketEscPosFormatter::PAPER_WIDTH_MM,
             'printer_name' => TicketEscPosFormatter::PRINTER_NAME,
-            'encoding' => 'cp1252',
-            'payload' => base64_encode($formatter->bytes($venta, $emisor)),
+            'encoding' => $encoding,
+            'codepage' => $formatter->codepage($encoding),
+            'kanji_mode_disabled' => true,
+            'payload' => base64_encode($formatter->bytes($venta, $emisor, $encoding)),
             'plain_text' => $formatter->plainText($venta, $emisor),
             'fallback_url' => route('ventas.ticket', ['venta' => $venta, 'autoprint' => 1]),
         ], 200, [], JSON_UNESCAPED_UNICODE);

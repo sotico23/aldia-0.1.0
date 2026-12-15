@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\Venta;
+use Illuminate\Support\Str;
 
 class TicketEscPosFormatter
 {
@@ -13,7 +14,24 @@ class TicketEscPosFormatter
 
     public const PRINTER_NAME = 'CY-BX58D-9B09';
 
+    public const ENCODING_CP850 = 'cp850';
+
+    public const ENCODING_CP1252 = 'cp1252';
+
+    public const ENCODING_ASCII = 'ascii';
+
+    public const DEFAULT_ENCODING = self::ENCODING_CP850;
+
+    /** @var array<int, string> */
+    public const SUPPORTED_ENCODINGS = [
+        self::ENCODING_CP850,
+        self::ENCODING_CP1252,
+        self::ENCODING_ASCII,
+    ];
+
     private const ESC = "\x1B";
+
+    private const FS = "\x1C";
 
     private const GS = "\x1D";
 
@@ -111,10 +129,19 @@ class TicketEscPosFormatter
 
     /**
      * Devuelve los bytes ESC/POS listos para enviar por Bluetooth o RawBT.
+     *
+     * La cabecera inicializa la impresora, desactiva el modo kanji/doble byte
+     * (FS .) y selecciona la codepage: CP850 (ESC t 2) por defecto, CP1252
+     * (ESC t 16) como alternativa o ASCII transliterado si la impresora ignora
+     * ESC t.
      */
-    public function bytes(Venta $venta, ?User $emisor = null): string
-    {
-        $output = self::ESC.'@'.self::ESC.'t'.chr(16);
+    public function bytes(
+        Venta $venta,
+        ?User $emisor = null,
+        string $encoding = self::DEFAULT_ENCODING,
+    ): string {
+        $encoding = $this->normalizeEncoding($encoding);
+        $output = $this->initializationBytes($encoding);
 
         foreach ($this->operations($venta, $emisor) as $operation) {
             $bold = (bool) ($operation['bold'] ?? false);
@@ -122,7 +149,7 @@ class TicketEscPosFormatter
             $styleEnd = $bold ? self::ESC.'E'.chr(0) : '';
 
             if ($operation['type'] === 'divider') {
-                $output .= $this->encode(str_repeat('-', self::COLUMNS))."\n";
+                $output .= $this->encode(str_repeat('-', self::COLUMNS), $encoding)."\n";
 
                 continue;
             }
@@ -131,7 +158,7 @@ class TicketEscPosFormatter
                 $output .= self::ESC.'a'.chr(1).$styleStart;
 
                 foreach ($this->wrapText((string) $operation['text'], self::COLUMNS) as $line) {
-                    $output .= $this->encode($line)."\n";
+                    $output .= $this->encode($line, $encoding)."\n";
                 }
 
                 $output .= $styleEnd.self::ESC.'a'.chr(0);
@@ -143,7 +170,7 @@ class TicketEscPosFormatter
                 $output .= $styleStart;
 
                 foreach ($this->rowLines((string) $operation['left'], (string) $operation['right']) as $line) {
-                    $output .= $this->encode($line)."\n";
+                    $output .= $this->encode($line, $encoding)."\n";
                 }
 
                 $output .= $styleEnd;
@@ -154,13 +181,38 @@ class TicketEscPosFormatter
             $output .= $styleStart;
 
             foreach ($this->wrapText((string) $operation['text'], self::COLUMNS) as $line) {
-                $output .= $this->encode($line)."\n";
+                $output .= $this->encode($line, $encoding)."\n";
             }
 
             $output .= $styleEnd;
         }
 
         return $output."\n\n\n".self::GS.'V'.chr(0);
+    }
+
+    public function normalizeEncoding(string $encoding): string
+    {
+        $normalized = strtolower(trim($encoding));
+
+        return in_array($normalized, self::SUPPORTED_ENCODINGS, true)
+            ? $normalized
+            : self::DEFAULT_ENCODING;
+    }
+
+    public function codepage(string $encoding): int
+    {
+        return $this->normalizeEncoding($encoding) === self::ENCODING_CP1252
+            ? 16
+            : 2;
+    }
+
+    public function initializationBytes(string $encoding = self::DEFAULT_ENCODING): string
+    {
+        $encoding = $this->normalizeEncoding($encoding);
+
+        return self::ESC.'@'
+            .self::FS.'.'
+            .self::ESC.'t'.chr($this->codepage($encoding));
     }
 
     /**
@@ -201,9 +253,17 @@ class TicketEscPosFormatter
         return implode("\n", $lines)."\n";
     }
 
-    private function encode(string $text): string
+    private function encode(string $text, string $encoding): string
     {
-        return (string) mb_convert_encoding($text, 'Windows-1252', 'UTF-8');
+        if ($encoding === self::ENCODING_ASCII) {
+            $transliterated = Str::ascii(str_replace(['°', 'º'], 'o', $text));
+
+            return preg_replace('/[^\x20-\x7E\n\r\t]/', '?', $transliterated) ?? '';
+        }
+
+        $target = $encoding === self::ENCODING_CP1252 ? 'Windows-1252' : 'CP850';
+
+        return (string) mb_convert_encoding($text, $target, 'UTF-8');
     }
 
     private function formatMonto(mixed $monto): string
