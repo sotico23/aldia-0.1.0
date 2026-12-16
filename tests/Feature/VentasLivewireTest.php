@@ -12,6 +12,7 @@ use App\Models\Venta;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Number;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -80,10 +81,18 @@ test('crea, modifica y elimina una venta desde las acciones Livewire', function 
         ->call('nueva')
         ->set('form.numero_factura', 'LIVEWIRE-NUEVA')
         ->set('form.tipo_documento', 'cotizacion')
+        ->set('form.currency', 'CLP')
         ->set('form.cliente_id', (string) $cliente->id)
         ->set('form.almacen_ids', [(string) $almacen->id])
-        ->set('form.productos.0.producto_id', (string) $producto->id)
+        ->call('seleccionarProducto', 0, (string) $producto->id)
         ->assertSet('form.productos.0.precio_unitario', $producto->precio_venta)
+        ->assertCount('form.productos', 1)
+        ->assertSee('Total de la venta')
+        ->assertSee(Number::currency(1500 + round(1500 * config('taxes.iva_rate')), in: 'CLP', locale: 'es_CL'))
+        ->set('form.productos.0.cantidad', '2')
+        ->set('form.incluye_iva', false)
+        ->set('form.valor_descuento', '200')
+        ->assertSee(Number::currency(2800, in: 'CLP', locale: 'es_CL'))
         ->call('guardar')
         ->assertHasNoErrors()
         ->assertSet('mensaje', 'Venta creada.')
@@ -92,6 +101,7 @@ test('crea, modifica y elimina una venta desde las acciones Livewire', function 
         ->assertSee('LIVEWIRE-NUEVA');
 
     $venta = Venta::where('numero', 'LIVEWIRE-NUEVA')->sole();
+    expect((int) $venta->total)->toBe(2800);
 
     $pagina->call('ver', $venta->id)
         ->assertSee($producto->nombre)

@@ -4,6 +4,7 @@ use App\Events\DeliveryOrderPoolUpdated;
 use App\Events\DeliveryPositionUpdated;
 use App\Models\DeliveryConfig;
 use App\Models\DeliveryPosition;
+use App\Models\Entrega;
 use App\Models\Pedido;
 use App\Models\PedidoStatusLog;
 use App\Models\Repartidor;
@@ -245,6 +246,30 @@ test('orders oculta el pool cuando el modo de asignacion es manual', function ()
     $this->getJson('/api/v1/delivery/orders')
         ->assertStatus(200)
         ->assertJsonCount(0, 'pool');
+});
+
+test('orders muestra una entrega publicada expresamente en la bolsa en modo manual', function () {
+    DeliveryConfig::factory()->create([
+        'owner_id' => $this->owner->id,
+        'modo' => 'manual',
+    ]);
+    ($this->crearPedidoPool)();
+    $published = ($this->crearPedidoPool)();
+    Entrega::factory()->create([
+        'owner_id' => $this->owner->id,
+        'pedido_id' => $published->id,
+        'estado' => 'pendiente',
+        'estado_asignacion' => 'libre',
+        'conductor_id' => null,
+        'repartidor_id' => null,
+    ]);
+
+    ($this->actingAsRepartidor)();
+
+    $this->getJson('/api/v1/delivery/orders')
+        ->assertOk()
+        ->assertJsonCount(1, 'pool')
+        ->assertJsonPath('pool.0.id', $published->id);
 });
 
 // ============================================================================

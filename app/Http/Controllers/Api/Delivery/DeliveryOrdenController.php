@@ -162,13 +162,10 @@ class DeliveryOrdenController extends Controller
         $repartidor = $this->repartidor($request);
 
         $config = DeliveryConfig::where('owner_id', $repartidor->owner_id)->first();
-        $poolVisible = ! $config || $config->modo !== 'manual';
-
         $pool = [];
 
         // Solo mostrar pool si está online, disponible y aprobado
-        if ($poolVisible
-            && $repartidor->is_online
+        if ($repartidor->is_online
             && $repartidor->isDisponible()
             && $repartidor->isApproved()
         ) {
@@ -176,6 +173,16 @@ class DeliveryOrdenController extends Controller
                 ->withoutGlobalScope(OwnerScope::class)
                 ->disponibleEnPool()
                 ->with(['items.producto', 'entrega', 'pickupStore', 'ownerStore']);
+
+            if ($config?->modo === 'manual') {
+                $poolQuery->whereHas('entrega', fn ($entrega) => $entrega
+                    ->withoutGlobalScope(OwnerScope::class)
+                    ->whereColumn('entregas.owner_id', 'pedidos.owner_id')
+                    ->where('estado_asignacion', 'libre')
+                    ->where('estado', 'pendiente')
+                    ->whereNull('repartidor_id')
+                    ->whereNull('conductor_id'));
+            }
 
             if ($repartidor->isFreelancer()) {
                 // Freelancer: ve pedidos del marketplace global + pedidos de su propia empresa

@@ -8,6 +8,7 @@ use App\Http\Controllers\Backend\EntregaController;
 use App\Http\Controllers\Backend\VentaController;
 use App\Models\Almacen;
 use App\Models\Cliente;
+use App\Models\Cupon;
 use App\Models\Producto;
 use App\Models\Venta;
 use Carbon\CarbonImmutable;
@@ -77,14 +78,7 @@ class Index extends Component
 
         if (preg_match('/^form\.productos\.(\d+)\.producto_id$/', $property, $matches)) {
             $index = (int) $matches[1];
-            $producto = Producto::where('owner_id', auth()->user()->getOwnerId())
-                ->find($this->form['productos'][$index]['producto_id'] ?? null);
-            $decimales = $this->decimalesMoneda($this->form['currency'] ?? null);
-            $this->form['productos'][$index]['precio_unitario'] = $this->normalizarNumero($producto?->precio_venta ?? 0, $decimales);
-            $this->form['productos'][$index]['cantidad'] = $this->normalizarCantidad(
-                $this->form['productos'][$index]['cantidad'] ?? 1,
-                $producto,
-            );
+            $this->seleccionarProducto($index, (string) ($this->form['productos'][$index]['producto_id'] ?? ''));
         }
 
         if (preg_match('/^form\.productos\.(\d+)\.(cantidad|precio_unitario)$/', $property, $matches)) {
@@ -244,6 +238,25 @@ class Index extends Component
         unset($this->form['productos'][$index]);
     }
 
+    public function seleccionarProducto(int $index, string $productoId): void
+    {
+        if (! $this->formOpen || ! isset($this->form['productos'][$index])) {
+            return;
+        }
+
+        $producto = ctype_digit($productoId)
+            ? Producto::where('owner_id', auth()->user()->getOwnerId())->find((int) $productoId)
+            : null;
+        $decimales = $this->decimalesMoneda($this->form['currency'] ?? null);
+        $item = &$this->form['productos'][$index];
+        if ((string) ($item['producto_id'] ?? '') !== $productoId) {
+            $item['cantidad_retornada'] = null;
+        }
+        $item['producto_id'] = $producto ? (string) $producto->id : '';
+        $item['precio_unitario'] = $this->normalizarNumero($producto?->precio_venta ?? 0, $decimales);
+        $item['cantidad'] = $this->normalizarCantidad($item['cantidad'] ?? 1, $producto);
+    }
+
     public function guardar(VentaController $controller): void
     {
         $venta = $this->editando === null ? null : $this->ventas()->findOrFail($this->editando);
@@ -356,6 +369,11 @@ class Index extends Component
                 ->values(),
         ];
 
+        $productos = $this->formOpen ? Producto::where('owner_id', $owner)
+            ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', array_column($this->form['productos'] ?? [], 'producto_id')))
+            ->orderBy('nombre')
+            ->get(['id', 'nombre', 'codigo', 'envase_retornable', 'envase_producto_id', 'medida_pesable', 'unidad_medida']) : collect();
+
         return view('livewire.ventas.index', [
             'ventas' => $ventas,
             'grupos' => $grupos,
@@ -364,16 +382,56 @@ class Index extends Component
             'clientes' => $clientes->where(fn (Builder $query) => $query->where('activo', true)->orWhere('id', (int) ($this->form['cliente_id'] ?? 0)))->orderBy('nombre')->get(['id', 'nombre']),
             'almacenes' => $this->formOpen ? Almacen::where('owner_id', $owner)
                 ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', $this->form['almacen_ids'] ?? []))->orderBy('nombre')->get(['id', 'nombre']) : collect(),
-            'productos' => $this->formOpen ? Producto::where('owner_id', $owner)
-                ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', array_column($this->form['productos'] ?? [], 'producto_id')))
-                ->orderBy('nombre')
-                ->get(['id', 'nombre', 'codigo', 'envase_retornable', 'medida_pesable', 'unidad_medida']) : collect(),
+            'productos' => $productos,
+            'totalFormulario' => $this->formOpen ? $this->calcularTotalFormulario($productos) : 0,
             'ventaDetalle' => $this->detalle === null ? null : $base->with(['cliente', 'almacen', 'detalleVentas.producto', 'almacenes', 'egresosMarketplace.sourceWarehouse'])->find($this->detalle),
             'repartidores' => $this->ventaEntrega === null ? [] : app(EntregaController::class)->repartidoresDisponibles($owner),
             'moneda' => Currency::fromCountry(auth()->user()->country ?? 'CL')->value,
         ])->layout('components.app-layout', [
             'breadcrumbs' => [['title' => 'Ventas', 'href' => route('ventas.index')]],
         ]);
+    }
+
+    private function calcularTotalFormulario(Collection $productos): float
+    {
+        $catalogo = $productos->keyBy('id');
+        $items = array_values(array_filter($this->form['productos'] ?? [],
+            fn (array $item): bool => $catalogo->has((int) ($item['producto_id'] ?? 0))));
+        $envasesIds = collect($items)->map(function (array $item) use ($catalogo): ?int {
+            $producto = $catalogo->get((int) $item['producto_id']);
+
+            return $producto->envase_retornable ? $producto->envase_producto_id : null;
+        })->filter()->unique();
+        $envases = $envasesIds->isEmpty() ? collect() : Producto::where('owner_id', auth()->user()->getOwnerId())
+            ->whereIn('id', $envasesIds)->pluck('precio_venta', 'id');
+
+        $subtotal = 0.0;
+        foreach ($items as $item) {
+            $producto = $catalogo->get((int) $item['producto_id']);
+            $cantidad = (float) $item['cantidad'];
+            $subtotal += round($cantidad * (float) $item['precio_unitario']);
+            if ($producto->envase_retornable && ($this->editando !== null || $producto->envase_producto_id != $producto->id)) {
+                $pendientes = max(0, $cantidad - (float) ($item['cantidad_retornada'] ?? 0));
+                $subtotal += round($pendientes * (float) $envases->get($producto->envase_producto_id, 0));
+            }
+        }
+
+        $valorDescuento = max(0, (float) ($this->form['valor_descuento'] ?? 0));
+        $descuento = ($this->form['tipo_descuento'] ?? 'monto') === 'porcentaje'
+            ? round($subtotal * $valorDescuento / 100)
+            : round($valorDescuento);
+
+        $codigo = trim((string) ($this->form['cupon_codigo'] ?? ''));
+        if ($this->editando === null && $codigo !== '' && $items !== []) {
+            $cupon = Cupon::where('codigo', $codigo)->active()->with('productos:id,nombre,precio_venta')->first();
+            if ($cupon?->validar($subtotal, auth()->id())) {
+                $descuento += $cupon->calcularDescuentoProductos($items);
+            }
+        }
+
+        $base = max(0, $subtotal - round($descuento));
+
+        return $base + (($this->form['incluye_iva'] ?? true) ? round($base * config('taxes.iva_rate')) : 0);
     }
 
     private function abrirFormulario(?Venta $venta = null): void

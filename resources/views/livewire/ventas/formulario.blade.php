@@ -116,22 +116,22 @@
                             @endphp
                             <div class="grid items-end gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-2 lg:grid-cols-5" wire:key="form-producto-{{ $indice }}">
                                 <label class="grid min-w-0 gap-1 text-sm">Producto
-                                    <select class="{{ $control }} w-full" wire:model.live="form.productos.{{ $indice }}.producto_id" required>
+                                    <select class="{{ $control }} w-full" wire:change="seleccionarProducto({{ $indice }}, $event.target.value)" required>
                                         <option value="">Selecciona un producto</option>
                                         @foreach($productos as $producto)
-                                            <option value="{{ $producto->id }}">{{ $producto->nombre }} · {{ $producto->codigo }}</option>
+                                            <option value="{{ $producto->id }}" @selected((string) $item['producto_id'] === (string) $producto->id)>{{ $producto->nombre }} · {{ $producto->codigo }}</option>
                                         @endforeach
                                     </select>
                                 </label>
                                 <label class="grid grid-cols-1 gap-1 text-sm">Cantidad
-                                    <input class="{{ $control }} w-full" type="number" min="{{ $esPesable ? '0.001' : '1' }}" step="{{ $esPesable ? 'any' : '1' }}" wire:model.blur="form.productos.{{ $indice }}.cantidad" required>
+                                    <input class="{{ $control }} w-full" type="number" min="{{ $esPesable ? '0.001' : '1' }}" step="{{ $esPesable ? 'any' : '1' }}" wire:model.live.blur="form.productos.{{ $indice }}.cantidad" required>
                                 </label>
                                 <label class="grid grid-cols-1 gap-1 text-sm">Precio unitario
-                                    <input class="{{ $control }} w-full" type="number" min="0" step="{{ $stepPrecio }}" wire:model.blur="form.productos.{{ $indice }}.precio_unitario" required>
+                                    <input class="{{ $control }} w-full" type="number" min="0" step="{{ $stepPrecio }}" wire:model.live.blur="form.productos.{{ $indice }}.precio_unitario" required>
                                 </label>
                                 @if($productoElegido?->envase_retornable)
                                     <label class="grid grid-cols-1 gap-1 text-sm">Envases devueltos
-                                        <input class="{{ $control }} w-full" type="number" min="0" step="1" wire:model="form.productos.{{ $indice }}.cantidad_retornada">
+                                        <input class="{{ $control }} w-full" type="number" min="0" step="1" wire:model.live.blur="form.productos.{{ $indice }}.cantidad_retornada">
                                     </label>
                                 @endif
                                 <button type="button" class="{{ $button }} text-destructive" wire:click="quitarProducto({{ $indice }})">Quitar</button>
@@ -151,15 +151,15 @@
                             </select>
                         </label>
                         <label class="grid grid-cols-1 gap-1 text-sm">Descuento
-                            <input type="number" min="0" step="{{ $stepDescuento }}" class="{{ $control }}" wire:model="form.valor_descuento">
+                            <input type="number" min="0" step="{{ $stepDescuento }}" class="{{ $control }}" wire:model.live.blur="form.valor_descuento">
                         </label>
                         @unless($editando)
                             <label class="grid grid-cols-1 gap-1 text-sm">Cupón
-                                <input class="{{ $control }}" wire:model="form.cupon_codigo" maxlength="50">
+                                <input class="{{ $control }}" wire:model.live.blur="form.cupon_codigo" maxlength="50">
                             </label>
                         @endunless
                         <label class="flex items-center gap-2 text-sm">
-                            <input type="checkbox" wire:model="form.incluye_iva"> Incluir IVA
+                            <input type="checkbox" wire:model.live="form.incluye_iva"> Incluir IVA
                         </label>
                     </div>
                     <label class="mt-3 grid gap-1 text-sm">Notas
@@ -177,10 +177,10 @@
             </div>
 
             <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:px-6">
-                <p class="text-sm text-muted-foreground">Productos: <strong class="text-foreground">{{ $money(collect($form['productos'] ?? [])->sum(fn ($item) => (float) $item['cantidad'] * (float) $item['precio_unitario']), $form['currency']) }}</strong></p>
+                <p class="text-sm text-muted-foreground" aria-live="polite">Total de la venta <strong class="ml-1 text-base text-foreground">{{ $money($totalFormulario, $form['currency']) }}</strong></p>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" class="{{ $button }} w-full justify-center bg-white sm:w-auto" wire:click="cerrarFormulario">Cerrar</button>
-                    <button type="submit" class="{{ $primary }} w-full justify-center sm:w-auto" wire:loading.attr="disabled" wire:target="guardar">
+                    <button type="submit" class="{{ $primary }} w-full justify-center sm:w-auto" wire:loading.attr="disabled" wire:target="guardar, seleccionarProducto">
                         <span wire:loading.remove wire:target="guardar">Guardar venta</span>
                         <span wire:loading wire:target="guardar">Guardando…</span>
                     </button>
