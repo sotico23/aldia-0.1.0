@@ -31,6 +31,31 @@ test('ventas se abre como una página Livewire y acepta navegación desde Inerti
         ->assertHeader('X-Inertia-Location', route('ventas.index'));
 });
 
+test('recuerda la última vista de ventas para cada usuario', function () {
+    $permission = Permission::findOrCreate('ventas.ventas.viewAny');
+    $usuario = User::factory()->create();
+    $otroUsuario = User::factory()->create();
+    $usuario->givePermissionTo($permission);
+    $otroUsuario->givePermissionTo($permission);
+
+    $this->actingAs($usuario);
+    Livewire::test(Index::class)
+        ->assertSet('vista', 'tabla')
+        ->set('vista', 'tarjetas');
+
+    $this->actingAs($otroUsuario);
+    Livewire::test(Index::class)->assertSet('vista', 'tabla');
+
+    $this->actingAs($usuario);
+    Livewire::test(Index::class)
+        ->assertSet('vista', 'tarjetas')
+        ->set('vista', 'invalida')
+        ->assertSet('vista', 'tarjetas')
+        ->set('vista', 'tabla');
+
+    Livewire::test(Index::class)->assertSet('vista', 'tabla');
+});
+
 test('filtra y cambia el pago en el componente sin redirigir', function () {
     $owner = User::factory()->create();
     $owner->givePermissionTo(Permission::findOrCreate('ventas.ventas.viewAny'));

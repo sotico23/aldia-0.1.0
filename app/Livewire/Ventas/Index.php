@@ -70,6 +70,27 @@ class Index extends Component
         Gate::authorize('viewAny', Venta::class);
     }
 
+    public function mount(): void
+    {
+        $this->vista = session()->get($this->claveVista(), 'tabla');
+    }
+
+    public function updatedVista(string $vista): void
+    {
+        if (! in_array($vista, ['tabla', 'tarjetas'], true)) {
+            $this->vista = session()->get($this->claveVista(), 'tabla');
+
+            return;
+        }
+
+        session()->put($this->claveVista(), $vista);
+    }
+
+    private function claveVista(): string
+    {
+        return 'ventas.vista.'.auth()->id();
+    }
+
     public function updated(string $property): void
     {
         if (in_array($property, ['busqueda', 'estado', 'cliente', 'desde', 'hasta'], true)) {
