@@ -47,6 +47,34 @@
                 </div>
             </div>
 
+            @can('flota.entregas.viewAny')
+                @if($ventaDetalle->repartoRegistrado())
+                    @php
+                        $pedidoReparto = $ventaDetalle->pedidoOrigen();
+                        $entregaReparto = $ventaDetalle->entrega ?? $pedidoReparto?->entrega;
+                        $estadoReparto = match (true) {
+                            $pedidoReparto?->estado === 'entregado' || $entregaReparto?->estado === 'entregado' => 'Entregado',
+                            $pedidoReparto?->estado === 'cancelado' || $entregaReparto?->estado === 'cancelado' => 'Cancelado',
+                            $pedidoReparto?->estado === 'enviado' || $entregaReparto?->estado === 'en_ruta' => 'En camino',
+                            $pedidoReparto?->repartidor_id !== null || $pedidoReparto?->hora_aceptado !== null || $entregaReparto?->estado_asignacion === 'asignado' => 'Asignado',
+                            $pedidoReparto?->pool_bloqueado => 'Pool bloqueado',
+                            $pedidoReparto?->pool_visible_at?->isFuture() => 'Reingreso al pool programado',
+                            default => 'En el pool',
+                        };
+                    @endphp
+                    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <h3 class="font-bold text-slate-800">Estado del reparto</h3>
+                        <p class="mt-1 text-sm font-semibold">{{ $estadoReparto }}</p>
+                        @if($pedidoReparto)
+                            <p class="mt-1 text-sm text-muted-foreground">{{ $pedidoReparto->numero_pedido }}</p>
+                        @endif
+                        @if($nombreRepartidor = $pedidoReparto?->repartidor?->name ?? $entregaReparto?->repartidor?->user?->name)
+                            <p class="mt-1 text-sm text-muted-foreground">{{ $nombreRepartidor }}</p>
+                        @endif
+                    </div>
+                @endif
+            @endcan
+
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <div class="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-3">

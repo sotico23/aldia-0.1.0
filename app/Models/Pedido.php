@@ -204,6 +204,14 @@ class Pedido extends Model
     /**
      * Pedidos listos para entrar en el pool de reparto del tenant.
      */
+    public function repartoRegistrado(): bool
+    {
+        return $this->repartidor_id !== null || $this->hora_aceptado !== null
+            || in_array($this->estado, ['enviado', 'entregado'], true)
+            || (! $this->pool_bloqueado && ($this->estado === 'preparando'
+                || ($this->estado === 'pendiente' && $this->pool_entrada_at !== null)));
+    }
+
     public function scopeDisponibleEnPool($query): void
     {
         $query->whereIn('estado', ['preparando', 'pendiente'])

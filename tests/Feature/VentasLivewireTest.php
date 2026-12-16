@@ -271,6 +271,36 @@ test('publica una venta en la bolsa con un pago entero para el repartidor', func
     expect((float) $venta->entrega()->sole()->pedido->ganancia_repartidor)->toBe(1800.0);
 });
 
+test('una venta con el pedido en reparto ofrece consultar el estado y bloquea un segundo envío', function (string $estadoReparto) {
+    $owner = User::factory()->create();
+    foreach (['ventas.ventas.viewAny', 'flota.entregas.viewAny', 'flota.entregas.create'] as $permiso) {
+        $owner->givePermissionTo(Permission::findOrCreate($permiso));
+    }
+    $pedido = Pedido::factory()->create([
+        'owner_id' => $owner->getOwnerId(),
+        'user_id' => $owner->id,
+        'estado' => 'preparando',
+        'pool_entrada_at' => now(),
+        'repartidor_id' => $estadoReparto === 'Asignado' ? User::factory()->create()->id : null,
+    ]);
+    $venta = Venta::factory()->for($owner, 'user')->create([
+        'owner_id' => $owner->getOwnerId(),
+        'numero' => 'V-'.$pedido->numero_pedido,
+        'estado' => 'pagada',
+    ]);
+
+    $this->actingAs($owner);
+    Livewire::test(Index::class)
+        ->assertSee('Ver estado del reparto')
+        ->assertDontSee('Enviar a reparto')
+        ->call('ver', $venta->id)
+        ->assertSee('Estado del reparto')
+        ->assertSee($estadoReparto)
+        ->assertSee($pedido->numero_pedido)
+        ->call('prepararEntrega', $venta->id)
+        ->assertStatus(409);
+})->with(['En el pool', 'Asignado']);
+
 test('precarga destinatario y dirección del pedido de marketplace en el modal de reparto', function () {
     $owner = User::factory()->create();
     foreach (['ventas.ventas.viewAny', 'flota.entregas.viewAny', 'flota.entregas.create'] as $permiso) {

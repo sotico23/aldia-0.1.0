@@ -22,11 +22,13 @@
     @elseif(\Illuminate\Support\Facades\Route::has('ventas.ticket'))
         <a class="{{ $button }}" href="{{ route('ventas.ticket', $venta) }}" target="_blank" rel="noopener">Ticket térmico</a>
     @endif
-    @if(! $venta->entrega_exists && in_array($venta->estado, \App\Models\Venta::ESTADOS_PARA_ENTREGA, true))
-        @if(auth()->user()->can('flota.entregas.viewAny') && auth()->user()->can('flota.entregas.create'))
+    @can('flota.entregas.viewAny')
+        @if($venta->repartoRegistrado())
+            <button type="button" class="{{ $button }}" wire:click="ver({{ $venta->id }})">Ver estado del reparto</button>
+        @elseif(in_array($venta->estado, \App\Models\Venta::ESTADOS_PARA_ENTREGA, true) && auth()->user()->can('flota.entregas.create'))
             <button type="button" class="{{ $button }}" wire:click="prepararEntrega({{ $venta->id }})">Enviar a reparto</button>
         @endif
-    @endif
+    @endcan
     @can('update', $venta)
         <button type="button" class="{{ $button }}" wire:click="editar({{ $venta->id }})">Editar</button>
     @endcan

@@ -274,9 +274,9 @@ class EntregaController extends Controller implements HasMiddleware
 
                 $pedido = $venta->pedidoOrigen();
                 if ($pedido !== null && (int) $pedido->owner_id === $ownerId) {
-                    Pedido::query()->where('owner_id', $ownerId)->lockForUpdate()->findOrFail($pedido->id);
-                    if (Entrega::query()->where('owner_id', $ownerId)->where('pedido_id', $pedido->id)->exists()) {
-                        throw ValidationException::withMessages(['venta_id' => 'El pedido de esta venta ya tiene una entrega.']);
+                    $pedido = Pedido::query()->where('owner_id', $ownerId)->lockForUpdate()->findOrFail($pedido->id);
+                    if ($pedido->repartoRegistrado() || Entrega::query()->where('owner_id', $ownerId)->where('pedido_id', $pedido->id)->exists()) {
+                        throw ValidationException::withMessages(['venta_id' => 'El pedido de esta venta ya está en reparto.']);
                     }
                 }
             }

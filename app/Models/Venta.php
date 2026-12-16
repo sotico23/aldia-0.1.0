@@ -6,6 +6,7 @@ use App\Scopes\OwnerScope;
 use App\Traits\BelongsToOwner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -77,40 +78,57 @@ class Venta extends Model
      */
     public function pedidoOrigen(): ?Pedido
     {
-        if ($this->pedido_marketplace_id) {
-            return Pedido::withoutGlobalScope(OwnerScope::class)->find($this->pedido_marketplace_id);
+        if (! $this->relationLoaded('pedidoOrigenResuelto')) {
+            static::cargarPedidosOrigen([$this]);
         }
 
-        $numeroPedido = null;
+        return $this->getRelation('pedidoOrigenResuelto');
+    }
 
-        if (preg_match('/#(PED-[A-Za-z0-9-]+)/', (string) $this->notas, $matches)) {
-            $numeroPedido = $matches[1];
-        }
+    /** @param iterable<Venta> $ventas */
+    public static function cargarPedidosOrigen(iterable $ventas): void
+    {
+        foreach (collect($ventas)->groupBy('owner_id') as $ownerId => $grupo) {
+            (new Collection($grupo->all()))->loadMissing('entrega');
+            $numeros = $grupo->mapWithKeys(fn (self $venta): array => [$venta->id => $venta->numeroPedidoOrigen()]);
+            $ids = $grupo->map(fn (self $venta) => $venta->pedido_marketplace_id ?: $venta->entrega?->pedido_id)->filter()->unique();
+            $pedidos = Pedido::withoutGlobalScope(OwnerScope::class)->where('owner_id', $ownerId)
+                ->with('entrega')
+                ->where(fn (Builder $query) => $query->whereIn('id', $ids)->orWhereIn('numero_pedido', $numeros->filter()->unique()))
+                ->get();
+            $porId = $pedidos->keyBy('id');
+            $porNumero = $pedidos->keyBy('numero_pedido');
 
-        if (! $numeroPedido && filled($this->numero)) {
-            $numeroPedido = str_starts_with($this->numero, 'VMT-')
-                ? 'PED-'.substr($this->numero, 4)
-                : $this->numero;
-        }
-
-        $pedido = null;
-        if ($numeroPedido) {
-            $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
-                ->where('numero_pedido', $numeroPedido)
-                ->first();
-        }
-
-        if (! $pedido) {
-            $entrega = Entrega::withoutGlobalScope(OwnerScope::class)
-                ->where('venta_id', $this->id)
-                ->first();
-
-            if ($entrega?->pedido_id) {
-                $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->find($entrega->pedido_id);
+            foreach ($grupo as $venta) {
+                $pedido = $porId->get($venta->pedido_marketplace_id)
+                    ?? $porNumero->get($numeros->get($venta->id))
+                    ?? $porId->get($venta->entrega?->pedido_id);
+                $venta->setRelation('pedidoOrigenResuelto', $pedido);
             }
         }
+    }
 
-        return $pedido;
+    private function numeroPedidoOrigen(): ?string
+    {
+        if (preg_match('/#(PED-[A-Za-z0-9-]+)/', (string) $this->notas, $matches)) {
+            return $matches[1];
+        }
+
+        $numero = (string) $this->numero;
+
+        return match (true) {
+            str_starts_with($numero, 'VMT-') => 'PED-'.substr($numero, 4),
+            str_starts_with($numero, 'V-PED-') => substr($numero, 2),
+            str_starts_with($numero, 'PED-') => $numero,
+            default => null,
+        };
+    }
+
+    public function repartoRegistrado(): bool
+    {
+        $pedido = $this->pedidoOrigen();
+
+        return $this->entrega !== null || $pedido?->entrega !== null || ($pedido?->repartoRegistrado() ?? false);
     }
 
     /**

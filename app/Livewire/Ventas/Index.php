@@ -142,6 +142,7 @@ class Index extends Component
         $this->autorizarEntrega();
         $venta = $this->ventasParaEntrega()->with('cliente')->findOrFail($id);
         $pedidoOrigen = $venta->pedidoOrigen();
+        abort_if($venta->repartoRegistrado(), 409, 'El pedido ya está en reparto.');
         $entregaOrigen = $venta->entrega;
         $this->resetValidation();
         $this->ventaEntrega = $venta->id;
@@ -177,6 +178,7 @@ class Index extends Component
     {
         $this->autorizarEntrega();
         $venta = $this->ventasParaEntrega()->findOrFail($this->ventaEntrega);
+        abort_if($venta->repartoRegistrado(), 409, 'El pedido ya está en reparto.');
         $datos = $this->validate([
             'envio.cliente' => 'nullable|string|max:255',
             'envio.direccion' => 'required|string|max:1000',
@@ -356,10 +358,11 @@ class Index extends Component
         }
 
         $ventas = $filtros->with(['cliente:id,nombre,telefono', 'almacen:id,nombre'])
-            ->withExists('entrega')
+            ->with('entrega')
             ->orderBy($orden, $this->direccion === 'asc' ? 'asc' : 'desc')
             ->orderByDesc('id')
             ->paginate(15);
+        Venta::cargarPedidosOrigen($ventas->getCollection());
         $grupos = [
             'pagadas' => $ventas->getCollection()
                 ->filter(fn (Venta $venta): bool => $venta->estado === 'pagada')
