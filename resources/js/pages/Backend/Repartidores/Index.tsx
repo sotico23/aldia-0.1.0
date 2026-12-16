@@ -42,6 +42,7 @@ type Repartidor = {
     estado: string;
     radio_km: number;
     capacidad_max: number;
+    comision_pct: number;
     pedidos_activos: number;
     lat: number | null;
     lng: number | null;
@@ -90,6 +91,7 @@ const formVacio = {
     estado: 'disponible',
     radio_km: '10',
     capacidad_max: '5',
+    comision_pct: '80',
 };
 
 export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
@@ -116,6 +118,7 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
             estado: repartidor.estado,
             radio_km: repartidor.radio_km.toFixed(2),
             capacidad_max: String(repartidor.capacidad_max),
+            comision_pct: String(repartidor.comision_pct ?? 80),
         });
         setEditingId(repartidor.id);
         setModalOpen(true);
@@ -218,6 +221,7 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
                                     <TableHead>Estado</TableHead>
                                     <TableHead>Radio</TableHead>
                                     <TableHead>Capacidad</TableHead>
+                                    <TableHead>Comisión</TableHead>
                                     <TableHead>Última posición</TableHead>
                                     <TableHead>Actualización</TableHead>
                                     <TableHead className="text-right">
@@ -229,7 +233,7 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
                                 {repartidores.length === 0 && (
                                     <TableRow>
                                         <TableCell
-                                            colSpan={7}
+                                            colSpan={8}
                                             className="py-8 text-center text-muted-foreground"
                                         >
                                             Aún no hay repartidores. Crea el
@@ -283,6 +287,13 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
                                             <TableCell>
                                                 {repartidor.pedidos_activos}/
                                                 {repartidor.capacidad_max}
+                                            </TableCell>
+                                            <TableCell>
+                                                {Number(
+                                                    repartidor.comision_pct ??
+                                                        80,
+                                                )}
+                                                %
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {posicion}
@@ -570,6 +581,27 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
                                 {errors.capacidad_max && (
                                     <p className="text-sm text-red-600">
                                         {errors.capacidad_max}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="comision_pct">
+                                    Comisión del repartidor (%)
+                                </Label>
+                                <Input
+                                    id="comision_pct"
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    max="100"
+                                    value={data.comision_pct}
+                                    onChange={(e) =>
+                                        setData('comision_pct', e.target.value)
+                                    }
+                                />
+                                {errors.comision_pct && (
+                                    <p className="text-sm text-red-600">
+                                        {errors.comision_pct}
                                     </p>
                                 )}
                             </div>

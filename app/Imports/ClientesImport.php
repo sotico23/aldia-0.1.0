@@ -25,7 +25,6 @@ class ClientesImport implements ToCollection, WithHeadingRow
                     continue;
                 }
 
-                $nit = $row['nit'] ?? $row['rut'] ?? null;
                 $rut = $row['rut'] ?? null;
                 $email = $row['email'] ?? null;
 
@@ -62,9 +61,7 @@ class ClientesImport implements ToCollection, WithHeadingRow
                 if (! $cliente) {
                     // Fallbacks for duplicate prevention if ID is not matching or not provided
                     $query = Cliente::where('owner_id', $ownerId);
-                    if ($nit) {
-                        $query->where('nit', $nit);
-                    } elseif ($rut) {
+                    if ($rut) {
                         $query->where('rut', $rut);
                     } elseif ($email) {
                         $query->where('email', $email);
@@ -76,7 +73,6 @@ class ClientesImport implements ToCollection, WithHeadingRow
 
                 $data = [
                     'nombre' => $nombre ?? ($cliente ? $cliente->nombre : 'Sin Nombre'),
-                    'nit' => $nit ?: ($cliente ? $cliente->nit : null),
                     'rut' => $rut ?: ($cliente ? $cliente->rut : null),
                     'telefono' => $telefono,
                     'email' => $email,

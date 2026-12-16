@@ -57,7 +57,6 @@ interface Categoria {
 interface Cliente {
     id: number;
     nombre: string;
-    nit: string | null;
     rut: string | null;
     telefono: string | null;
     email: string | null;
@@ -147,7 +146,6 @@ export default function Index({
         errors,
     } = useForm({
         nombre: '',
-        nit: '',
         rut: '',
         telefono: '',
         email: '',
@@ -211,10 +209,9 @@ export default function Index({
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
-        // Format NIT and RUT fields before submission to ensure proper validation
+        // Format RUT field before submission to ensure proper validation
         const formattedData = {
             ...data,
-            nit: data.nit ? formatRut(data.nit) : data.nit,
             rut: data.rut ? formatRut(data.rut) : data.rut,
         };
 
@@ -264,7 +261,6 @@ export default function Index({
         setEditando(cliente);
         setData({
             nombre: cliente.nombre,
-            nit: cliente.nit || '',
             rut: cliente.rut || '',
             telefono: cliente.telefono || '',
             email: cliente.email || '',
@@ -527,9 +523,7 @@ export default function Index({
                                                                                             </div>
                                                                                             <div className="flex items-center gap-1.5 font-mono text-[10px] leading-none text-muted-foreground">
                                                                                                 <IdCard className="h-2.5 w-2.5" />
-                                                                                                {c.rut ||
-                                                                                                    c.nit ||
-                                                                                                    'Sin RUT'}
+                                                                                                {c.rut || 'Sin RUT'}
                                                                                             </div>
                                                                                         </div>
                                                                                     </div>
@@ -693,9 +687,7 @@ export default function Index({
                                                                                             }
                                                                                         </p>
                                                                                         <p className="font-mono text-[10px] text-muted-foreground">
-                                                                                            {c.rut ||
-                                                                                                c.nit ||
-                                                                                                'Sin RUT'}
+                                                                                            {c.rut || 'Sin RUT'}
                                                                                         </p>
                                                                                     </div>
                                                                                     {c.activo ? (
@@ -843,9 +835,7 @@ export default function Index({
                                                                                 }
                                                                             </h3>
                                                                             <p className="font-mono text-xs text-muted-foreground">
-                                                                                {c.rut ||
-                                                                                    c.nit ||
-                                                                                    'Sin RUT'}
+                                                                                {c.rut || 'Sin RUT'}
                                                                             </p>
                                                                         </div>
                                                                     </div>
@@ -987,27 +977,6 @@ export default function Index({
                                                 {errors.nombre}
                                             </p>
                                         )}
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
-                                            NIT
-                                        </Label>
-                                        <Input
-                                            value={data.nit}
-                                            onChange={(e) =>
-                                                setData('nit', e.target.value)
-                                            }
-                                            onBlur={(e) =>
-                                                setData(
-                                                    'nit',
-                                                    formatRut(e.target.value),
-                                                )
-                                            }
-                                            maxLength={12} // Limita la escritura al formato largo legal (XX.XXX.XXX-X)
-                                            placeholder="12.345.678-9"
-                                            className="h-11 border-none bg-muted/30 font-black"
-                                        />
                                     </div>
 
                                     <div className="space-y-2">
@@ -1403,9 +1372,7 @@ export default function Index({
                                                 RUT
                                             </span>
                                             <p className="font-mono text-sm font-black">
-                                                {viendo.rut ||
-                                                    viendo.nit ||
-                                                    '---'}
+                                                {viendo.rut || '---'}
                                             </p>
                                         </div>
                                         <div className="space-y-1 rounded-2xl bg-muted/30 p-3">

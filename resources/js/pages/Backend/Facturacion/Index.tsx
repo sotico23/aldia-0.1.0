@@ -85,7 +85,7 @@ interface Producto {
 interface Cliente {
     id: number;
     nombre: string;
-    nit?: string;
+    rut?: string;
 }
 
 interface Almacen {
@@ -1852,7 +1852,7 @@ function VerFacturaDialog({
                                         R.U.T.
                                     </td>
                                     <td className="w-2/6 border border-gray-300 p-2">
-                                        {factura.cliente?.nit || 'N/A'}
+                                        {factura.cliente?.rut || 'N/A'}
                                     </td>
                                 </tr>
                                 <tr>
@@ -2355,7 +2355,7 @@ function EditarFacturaDialog({
                                             key={c.id}
                                             value={c.id.toString()}
                                         >
-                                            {c.nombre} (RUT: {c.nit})
+                                            {c.nombre} (RUT: {c.rut})
                                         </SelectItem>
                                     ))}
                                 </SelectContent>

@@ -252,7 +252,7 @@ class FacturacionSiiService
             'comuna_emisor' => $config->comuna,
             'ciudad_emisor' => $config->ciudad,
             'actividad_economica' => $config->acteco,
-            'rut_receptor' => $factura->cliente->rut ?? $factura->cliente->nit,
+            'rut_receptor' => $factura->cliente->rut,
             'razon_social_receptor' => $factura->cliente->nombre,
             'giro_receptor' => $factura->cliente->giro,
             'direccion_receptor' => $factura->cliente->direccion,
@@ -280,13 +280,13 @@ class FacturacionSiiService
         }
         if (! $config->certificado_path || ! $config->resolucion_fecha || $config->resolucion_numero === null
             || ! $config->acteco || ! ChileanRut::validate((string) $config->rut)
-            || ! ChileanRut::validate((string) ($cliente->rut ?: $cliente->nit))) {
+            || ! ChileanRut::validate((string) $cliente->rut)) {
             $this->errorVenta('Completa los RUT, actividad económica, resolución y certificado digital.');
         }
 
         $datos = [
             'rut_emisor' => str_replace('.', '', ChileanRut::format($config->rut)),
-            'rut_receptor' => str_replace('.', '', ChileanRut::format($cliente->rut ?: $cliente->nit)),
+            'rut_receptor' => str_replace('.', '', ChileanRut::format((string) $cliente->rut)),
             'razon_social_emisor' => $this->texto($config->razon_social, 100),
             'giro_emisor' => $this->texto($config->giro, 80),
             'direccion_emisor' => $this->texto($config->direccion, 70),

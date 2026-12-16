@@ -54,6 +54,7 @@ class RepartidorController extends Controller implements HasMiddleware
                 'estado' => $repartidor->estado,
                 'radio_km' => (float) $repartidor->radio_km,
                 'capacidad_max' => (int) $repartidor->capacidad_max,
+                'comision_pct' => (float) $repartidor->comision_pct,
                 'pedidos_activos' => (int) ($activos[$repartidor->user_id] ?? 0),
                 'lat' => $repartidor->lat !== null ? (float) $repartidor->lat : null,
                 'lng' => $repartidor->lng !== null ? (float) $repartidor->lng : null,
@@ -133,6 +134,7 @@ class RepartidorController extends Controller implements HasMiddleware
             'estado' => ['required', 'in:disponible,ocupado,offline'],
             'radio_km' => ['required', 'numeric', 'min:0.1', 'max:500'],
             'capacidad_max' => ['required', 'integer', 'min:1', 'max:999'],
+            'comision_pct' => ['sometimes', 'numeric', 'min:0', 'max:100'],
         ]);
 
         $repartidor->update($validated);

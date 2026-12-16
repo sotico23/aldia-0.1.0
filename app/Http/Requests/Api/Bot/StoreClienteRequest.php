@@ -21,7 +21,6 @@ class StoreClienteRequest extends FormRequest
         return [
             'nombre' => ['required', 'string', 'max:255'],
             'rut' => ['nullable', 'string', 'max:20', 'regex:/^\d{1,2}\.\d{3}\.\d{3}-[\dkK]$/', $this->uniquePerTenant('clientes', 'rut', $ownerId)],
-            'nit' => ['nullable', 'string', 'max:30', $this->uniquePerTenant('clientes', 'nit', $ownerId)],
             'telefono' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('clientes', 'email')],
             'direccion' => ['nullable', 'string', 'max:255'],

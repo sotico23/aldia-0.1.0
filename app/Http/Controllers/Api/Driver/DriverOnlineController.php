@@ -100,8 +100,10 @@ class DriverOnlineController extends Controller
             ]);
         }
 
-        // Expirar ofertas vencidas automáticamente
-        DriverOrderOffer::where('repartidor_id', $repartidor->id)
+        // Expirar ofertas vencidas automáticamente. Las ofertas marketplace
+        // pertenecen al tenant del vendedor, no al del repartidor.
+        DriverOrderOffer::withoutGlobalScope(OwnerScope::class)
+            ->where('repartidor_id', $repartidor->id)
             ->where('status', DriverOrderOffer::STATUS_PENDING)
             ->where('expires_at', '<', now())
             ->update(['status' => DriverOrderOffer::STATUS_EXPIRED]);
@@ -127,7 +129,11 @@ class DriverOnlineController extends Controller
      */
     private function ofertasPendientes(Repartidor $repartidor)
     {
-        return DriverOrderOffer::with('pedido.items')
+        return DriverOrderOffer::withoutGlobalScope(OwnerScope::class)
+            ->with([
+                'pedido' => fn ($query) => $query->withoutGlobalScope(OwnerScope::class),
+                'pedido.items',
+            ])
             ->where('repartidor_id', $repartidor->id)
             ->where('status', DriverOrderOffer::STATUS_PENDING)
             ->where('expires_at', '>', now())
@@ -221,24 +227,30 @@ class DriverOnlineController extends Controller
      * El repartidor acepta o rechaza una oferta específica.
      * Body: { "action": "accept"|"reject", "reason": "..." }
      */
-    public function respond(Request $request, DriverOrderOffer $offer): JsonResponse
+    public function respond(Request $request, int $offer): JsonResponse
     {
         $validated = $request->validate([
             'action' => ['required', 'in:accept,reject'],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // El binding implícito aplicaría OwnerScope y ocultaría las ofertas
+        // marketplace de otras empresas. Se resuelve por id y se valida que
+        // pertenezcan al repartidor autenticado.
+        $oferta = DriverOrderOffer::withoutGlobalScope(OwnerScope::class)
+            ->findOrFail($offer);
+
         $repartidor = $this->getRepartidor($request);
 
         // Verificar que la oferta le pertenece
-        if (! $repartidor || (int) $offer->repartidor_id !== $repartidor->id) {
+        if (! $repartidor || (int) $oferta->repartidor_id !== $repartidor->id) {
             return response()->json([
                 'success' => false,
                 'message' => 'Esta oferta no es para ti.',
             ], 403);
         }
 
-        if (! $offer->isPending()) {
+        if (! $oferta->isPending()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Esta oferta ya no está disponible.',
@@ -246,7 +258,7 @@ class DriverOnlineController extends Controller
         }
 
         if ($validated['action'] === 'reject') {
-            $offer->update([
+            $oferta->update([
                 'status'       => DriverOrderOffer::STATUS_REJECTED,
                 'responded_at' => now(),
                 'reject_reason' => $validated['reason'] ?? null,
@@ -263,14 +275,14 @@ class DriverOnlineController extends Controller
         $pedido = Pedido::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->lockForUpdate()
-            ->find($offer->pedido_id);
+            ->find($oferta->pedido_id);
 
         if (! $pedido
             || ! in_array($pedido->estado, ['preparando', 'pendiente'], true)
             || $pedido->repartidor_id !== null
             || $pedido->pool_bloqueado
         ) {
-            $offer->update([
+            $oferta->update([
                 'status'       => DriverOrderOffer::STATUS_EXPIRED,
                 'responded_at' => now(),
             ]);
@@ -307,12 +319,13 @@ class DriverOnlineController extends Controller
         broadcast(new DeliveryOrderPoolUpdated($pedido, 'aceptado'));
 
         // Cancelar otras ofertas pendientes para este pedido
-        DriverOrderOffer::where('pedido_id', $offer->pedido_id)
-            ->where('id', '!=', $offer->id)
+        DriverOrderOffer::withoutGlobalScope(OwnerScope::class)
+            ->where('pedido_id', $oferta->pedido_id)
+            ->where('id', '!=', $oferta->id)
             ->where('status', DriverOrderOffer::STATUS_PENDING)
             ->update(['status' => DriverOrderOffer::STATUS_CANCELLED]);
 
-        $offer->update([
+        $oferta->update([
             'status'       => DriverOrderOffer::STATUS_ACCEPTED,
             'responded_at' => now(),
         ]);
@@ -330,8 +343,8 @@ class DriverOnlineController extends Controller
                 'destino_lat'      => $pedido->destino_lat,
                 'destino_lng'      => $pedido->destino_lng,
                 'total'            => (float) $pedido->total,
-                'distancia_km'     => $offer->distancia_km ?? $pedido->distancia_km,
-                'ganancia_estimada' => $offer->ganancia_estimada
+                'distancia_km'     => $oferta->distancia_km ?? $pedido->distancia_km,
+                'ganancia_estimada' => $oferta->ganancia_estimada
                     ?? $pedido->gananciaPara($repartidor),
             ],
         ]);
@@ -351,7 +364,8 @@ class DriverOnlineController extends Controller
 
     private function cancelarOfertasPendientes(Repartidor $repartidor): void
     {
-        DriverOrderOffer::where('repartidor_id', $repartidor->id)
+        DriverOrderOffer::withoutGlobalScope(OwnerScope::class)
+            ->where('repartidor_id', $repartidor->id)
             ->where('status', DriverOrderOffer::STATUS_PENDING)
             ->update([
                 'status'       => DriverOrderOffer::STATUS_CANCELLED,

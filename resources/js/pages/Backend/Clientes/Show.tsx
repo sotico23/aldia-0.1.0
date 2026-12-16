@@ -16,7 +16,6 @@ interface Categoria {
 interface Cliente {
     id: number;
     nombre: string;
-    nit: string | null;
     rut: string | null;
     telefono: string | null;
     email: string | null;
@@ -74,9 +73,7 @@ export default function Show({ cliente }: { cliente: Cliente }) {
                                         RUT
                                     </p>
                                     <p className="font-medium">
-                                        {cliente.rut ||
-                                            cliente.nit ||
-                                            'No especificado'}
+                                        {cliente.rut || 'No especificado'}
                                     </p>
                                 </div>
                                 <div className="space-y-1">

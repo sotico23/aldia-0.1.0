@@ -287,8 +287,11 @@ class DeliveryOrdenController extends Controller
                 'hora_aceptado' => now(),
             ]);
 
-            // Si existían ofertas para este pedido en el pool, resolverlas
-            DriverOrderOffer::where('pedido_id', $bloqueado->id)
+            // Si existían ofertas para este pedido en el pool, resolverlas.
+            // Las ofertas marketplace pertenecen al tenant del vendedor, por
+            // eso se ignora OwnerScope: se cancelan todas las pendientes.
+            DriverOrderOffer::withoutGlobalScope(OwnerScope::class)
+                ->where('pedido_id', $bloqueado->id)
                 ->where('status', DriverOrderOffer::STATUS_PENDING)
                 ->update([
                     'status' => DriverOrderOffer::STATUS_CANCELLED,

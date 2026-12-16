@@ -44,7 +44,6 @@ class ClienteService
     {
         return Cliente::where(fn ($q) => $q
             ->where('nombre', 'like', "%{$termino}%")
-            ->orWhere('nit', 'like', "%{$termino}%")
             ->orWhere('email', 'like', "%{$termino}%")
             ->orWhere('telefono', 'like', "%{$termino}%"))
             ->limit(20)
@@ -59,7 +58,6 @@ class ClienteService
             ->map(fn ($cliente) => [
                 'id' => $cliente->id,
                 'nombre' => $cliente->nombre,
-                'nit' => $cliente->nit,
                 'total_deuda' => $cliente->ventas->sum('total'),
                 'ventas_pendientes' => $cliente->ventas->count(),
             ])

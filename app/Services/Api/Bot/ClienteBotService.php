@@ -22,7 +22,6 @@ class ClienteBotService
             $term = '%'.$filters['search'].'%';
             $query->where(fn ($q) => $q
                 ->where('nombre', 'like', $term)
-                ->orWhere('nit', 'like', $term)
                 ->orWhere('rut', 'like', $term)
                 ->orWhere('email', 'like', $term)
                 ->orWhere('telefono', 'like', $term));
@@ -79,7 +78,6 @@ class ClienteBotService
             'id' => $cliente->id,
             'nombre' => $cliente->nombre,
             'rut' => $cliente->rut,
-            'nit' => $cliente->nit,
             'email' => $cliente->email,
             'telefono' => $cliente->telefono,
             'direccion' => $cliente->direccion,

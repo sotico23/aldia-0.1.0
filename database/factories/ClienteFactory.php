@@ -20,7 +20,6 @@ class ClienteFactory extends Factory
             'user_id' => null,
             'owner_id' => User::factory(),
             'nombre' => fake()->randomElement($nombres).' '.fake()->randomElement($apellidos),
-            'nit' => fake()->unique()->numerify('#########-#'),
             'rut' => fake()->numerify('##.###.###-#'),
             'telefono' => fake()->numerify('+56 9 ########'),
             'email' => fake()->unique()->safeEmail(),

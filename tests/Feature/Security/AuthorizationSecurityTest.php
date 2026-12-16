@@ -26,7 +26,6 @@ test('users can only create resources with their owner_id', function () {
 
     $cliente = Cliente::create([
         'nombre' => 'Test Cliente',
-        'nit' => '12345678-9',
         'telefono' => '12345678',
         'email' => 'test@test.com',
         'owner_id' => $user->id,
@@ -57,7 +56,6 @@ test('owner_id is automatically set on creation', function () {
 
     $cliente = Cliente::create([
         'nombre' => 'Test',
-        'nit' => '123',
         'owner_id' => null,
     ]);
 

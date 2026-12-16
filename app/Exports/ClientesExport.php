@@ -23,7 +23,6 @@ class ClientesExport implements FromQuery, WithHeadings, WithMapping
             $search = $this->filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('nombre', 'like', "%{$search}%")
-                    ->orWhere('nit', 'like', "%{$search}%")
                     ->orWhere('rut', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('telefono', 'like', "%{$search}%")
@@ -43,7 +42,6 @@ class ClientesExport implements FromQuery, WithHeadings, WithMapping
         return [
             'ID',
             'Nombre',
-            'NIT',
             'RUT',
             'Teléfono',
             'Email',
@@ -65,7 +63,6 @@ class ClientesExport implements FromQuery, WithHeadings, WithMapping
         return [
             $cliente->id,
             $cliente->nombre,
-            $cliente->nit,
             $cliente->rut,
             $cliente->telefono,
             $cliente->email,

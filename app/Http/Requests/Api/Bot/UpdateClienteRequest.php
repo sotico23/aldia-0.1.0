@@ -22,7 +22,6 @@ class UpdateClienteRequest extends FormRequest
         return [
             'nombre' => ['sometimes', 'required', 'string', 'max:255'],
             'rut' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\d{1,2}\.\d{3}\.\d{3}-[\dkK]$/', $this->uniquePerTenant('clientes', 'rut', $ownerId, $clienteId)],
-            'nit' => ['sometimes', 'nullable', 'string', 'max:30', $this->uniquePerTenant('clientes', 'nit', $ownerId, $clienteId)],
             'telefono' => ['sometimes', 'nullable', 'string', 'max:30'],
             'email' => ['sometimes', 'nullable', 'email', 'max:255', Rule::unique('clientes', 'email')->ignore($clienteId)],
             'direccion' => ['sometimes', 'nullable', 'string', 'max:255'],

@@ -71,7 +71,6 @@ class BotOpenApi
                             'id' => ['type' => 'integer'],
                             'nombre' => ['type' => 'string'],
                             'rut' => ['type' => 'string', 'nullable' => true],
-                            'nit' => ['type' => 'string', 'nullable' => true],
                             'email' => ['type' => 'string', 'format' => 'email', 'nullable' => true],
                             'telefono' => ['type' => 'string', 'nullable' => true],
                             'direccion' => ['type' => 'string', 'nullable' => true],
@@ -91,7 +90,6 @@ class BotOpenApi
                         'properties' => [
                             'nombre' => ['type' => 'string', 'maxLength' => 255],
                             'rut' => ['type' => 'string', 'pattern' => '^\\d{1,2}\\.\\d{3}\\.\\d{3}-[\\dkK]$'],
-                            'nit' => ['type' => 'string', 'maxLength' => 30],
                             'email' => ['type' => 'string', 'format' => 'email'],
                             'telefono' => ['type' => 'string', 'maxLength' => 30],
                             'direccion' => ['type' => 'string', 'maxLength' => 255],
@@ -254,7 +252,7 @@ class BotOpenApi
                 '/conversaciones' => ['get' => self::operation('Listar conversaciones', [['in' => 'query', 'name' => 'canal', 'schema' => ['type' => 'string']], ['in' => 'query', 'name' => 'desde', 'schema' => ['type' => 'string', 'format' => 'date']], ['in' => 'query', 'name' => 'hasta', 'schema' => ['type' => 'string', 'format' => 'date']], ['in' => 'query', 'name' => 'limit', 'schema' => ['type' => 'integer', 'default' => 50]], ['in' => 'query', 'name' => 'offset', 'schema' => ['type' => 'integer', 'default' => 0]]], null, 'Lista paginada.', 'SuccessEnvelope', ['tags' => ['Conversaciones']])],
                 '/clientes' => [
                     'get' => self::operation('Listar clientes', [
-                        'search' => ['in' => 'query', 'required' => false, 'description' => 'Busca por nombre, RUT, NIT, email o teléfono.', 'schema' => ['type' => 'string']],
+                        'search' => ['in' => 'query', 'required' => false, 'description' => 'Busca por nombre, RUT, email o teléfono.', 'schema' => ['type' => 'string']],
                         'activo' => ['in' => 'query', 'required' => false, 'description' => 'Filtra por estado (true/false/1/0).', 'schema' => ['type' => 'boolean']],
                         'limit' => ['in' => 'query', 'required' => false, 'description' => 'Máximo de resultados (1-100).', 'schema' => ['type' => 'integer', 'default' => 50, 'maximum' => 100]],
                         'offset' => ['in' => 'query', 'required' => false, 'description' => 'Desplazamiento para paginación.', 'schema' => ['type' => 'integer', 'default' => 0]],

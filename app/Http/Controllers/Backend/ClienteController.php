@@ -77,7 +77,6 @@ class ClienteController extends Controller implements HasMiddleware
                 return [
                     'id' => $cliente->id,
                     'nombre' => $cliente->nombre,
-                    'nit' => $cliente->nit,
                     'rut' => $cliente->rut,
                     'telefono' => $cliente->telefono,
                     'email' => $cliente->email,

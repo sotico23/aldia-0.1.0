@@ -17,7 +17,6 @@ class Cliente extends Model
         'user_id',
         'owner_id',
         'nombre',
-        'nit',
         'rut',
         'telefono',
         'email',

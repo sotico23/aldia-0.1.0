@@ -13,7 +13,7 @@ class UpdateClienteRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        foreach (['nit', 'rut'] as $field) {
+        foreach (['rut'] as $field) {
             if ($this->has($field) && ! empty($this->input($field))) {
                 $value = $this->input($field);
                 $clean = preg_replace('/[^k0-9a-zA-Z]/i', '', $value);
@@ -39,11 +39,8 @@ class UpdateClienteRequest extends FormRequest
 
     public function rules(): array
     {
-        $clienteId = $this->route('cliente')?->id ?? $this->route('cliente');
-
         return [
             'nombre' => ['sometimes', 'required', 'string', 'max:255'],
-            'nit' => ['nullable', 'string', 'max:50', 'unique:clientes,nit,'.$clienteId],
             'rut' => ['nullable', 'string', 'max:20'],
             'telefono' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -65,7 +62,6 @@ class UpdateClienteRequest extends FormRequest
     {
         return [
             'nombre.required' => 'El nombre del cliente es obligatorio.',
-            'nit.unique' => 'Este RUT ya está registrado.',
             'email.email' => 'El correo electrónico debe ser válido.',
             'categoria_id.exists' => 'La categoría seleccionada no existe.',
         ];
