@@ -157,6 +157,27 @@ test('ingresarAlPool rehabilita un pedido bloqueado del ciclo anterior', functio
     Event::assertDispatched(DeliveryOrderPoolUpdated::class, fn ($event) => $event->motivo === 'nuevo');
 });
 
+test('ingresarAlPool limpia el cooldown de un reenvio anterior', function () {
+    $pedido = Pedido::factory()->create([
+        'owner_id' => $this->owner->id,
+        'user_id' => $this->owner->id,
+        'estado' => 'preparando',
+        'pool_bloqueado' => false,
+        'pool_visible_at' => now()->addMinutes(30),
+    ]);
+
+    Event::fake([DeliveryOrderPoolUpdated::class]);
+
+    app(PedidoPoolService::class)->ingresarAlPool($pedido);
+
+    $pedido->refresh();
+
+    expect($pedido->pool_visible_at)->toBeNull()
+        ->and(Pedido::disponibleEnPool()->whereKey($pedido->id)->exists())->toBeTrue();
+
+    Event::assertDispatched(DeliveryOrderPoolUpdated::class, fn ($event) => $event->motivo === 'nuevo');
+});
+
 test('ingresarAlPool no actua sobre pedidos ya asignados', function () {
     $pedido = ($this->crearPedidoAsignado)();
 

@@ -63,6 +63,32 @@ class ChannelAuthorizationTest extends TestCase
         $this->assertFalse((bool) $callback($user, $otherRepartidor->user_id));
     }
 
+    public function test_delivery_driver_channel_authorization_accepts_repartidor_id(): void
+    {
+        $owner = User::factory()->create();
+        $driverUser = User::factory()->create(['creator_id' => $owner->id]);
+        $repartidor = Repartidor::factory()->create([
+            'owner_id' => $owner->id,
+            'user_id' => $driverUser->id,
+        ]);
+        $otroRepartidor = Repartidor::factory()->create(['owner_id' => $owner->id]);
+
+        $callback = $this->channelCallback('delivery.driver.{driverId}');
+
+        $this->assertTrue((bool) $callback($driverUser, $repartidor->id));
+        $this->assertFalse((bool) $callback($driverUser, $otroRepartidor->id));
+    }
+
+    public function test_road_report_channels_are_registered(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (['delivery.map.reports', 'delivery.reports'] as $pattern) {
+            $callback = $this->channelCallback($pattern);
+            $this->assertTrue((bool) $callback($user));
+        }
+    }
+
     public function test_delivery_orders_channel_authorization(): void
     {
         $user = User::factory()->create();

@@ -3,6 +3,7 @@
 use App\Models\Conversacion;
 use App\Models\Conversation;
 use App\Models\PublicProfile;
+use App\Models\Repartidor;
 use App\Scopes\OwnerScope;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -83,7 +84,30 @@ Broadcast::channel('notifications.{userId}', function ($user, $userId) {
 });
 
 Broadcast::channel('delivery.driver.{driverId}', function ($user, $driverId) {
-    return (int) $user->id === (int) $driverId;
+    // La app movil suscribe con el id del repartidor (repartidores.id), mientras
+    // que algunos eventos publican con el id del usuario vinculado. Aceptar
+    // ambos mantiene las suscripciones validas sin relajar el aislamiento:
+    // el repartidor debe pertenecer al mismo tenant del usuario autenticado.
+    if ((int) $user->id === (int) $driverId) {
+        return true;
+    }
+
+    $repartidor = Repartidor::withoutGlobalScope(OwnerScope::class)
+        ->whereKey($driverId)
+        ->first();
+
+    return $repartidor !== null
+        && (int) $repartidor->user_id === (int) $user->id
+        && (int) $repartidor->owner_id === (int) $user->getOwnerId();
+});
+
+// Tablero de reportes viales compartido por los repartidores autenticados.
+Broadcast::channel('delivery.map.reports', function ($user) {
+    return (bool) $user->is_active;
+});
+
+Broadcast::channel('delivery.reports', function ($user) {
+    return (bool) $user->is_active;
 });
 
 Broadcast::channel('delivery.orders.{orderId}', function ($user, $orderId) {

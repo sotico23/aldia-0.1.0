@@ -23,6 +23,10 @@ class PedidoPoolService
         $pedido->update([
             'pool_entrada_at' => $pedido->pool_entrada_at ?? now(),
             'pool_bloqueado' => false,
+            // Un reemplazo manual debe estar visible de inmediato: sin limpiar
+            // el cooldown de un rechazo anterior, el broadcast se emite pero
+            // disponibleEnPool() sigue ocultando el pedido.
+            'pool_visible_at' => null,
         ]);
 
         $pedido->refresh();

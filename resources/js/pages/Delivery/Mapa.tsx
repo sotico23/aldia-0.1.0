@@ -141,7 +141,9 @@ export default function MapaRepartidor({
             router.reload({ only: ['pool', 'activos', 'repartidor'] });
         };
 
-        echo.private(subChannel).listen('DeliveryOrderPoolUpdated', handler);
+        // El evento usa broadcastAs() = 'delivery.pool.available'; Echo requiere
+        // el punto inicial para eventos con nombre personalizado.
+        echo.private(subChannel).listen('.delivery.pool.available', handler);
 
         return () => {
             echo.leaveChannel(leaveChannel);
