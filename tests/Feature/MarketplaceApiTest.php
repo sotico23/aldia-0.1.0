@@ -361,3 +361,24 @@ test('Eats permite cotizar antes del login y distingue cobertura de tarifa cero'
     $this->postJson($url, $data)->assertOk()->assertJsonPath('costo_envio', 0);
     $this->postJson($url, ['comuna' => 'Otra'] + $data)->assertUnprocessable();
 });
+
+test('checkout lista comunas activas del comercio con el mismo importe que la cotización', function () {
+    $store = eatsStore();
+    $product = eatsProduct($store);
+    $base = ['owner_id' => $store->owner_id, 'calculation_type' => 'comuna', 'is_active' => true, 'cost' => 4000];
+    DeliveryRate::create(['commune' => 'Paine', 'cost' => 6500] + $base);
+    DeliveryRate::create(['commune' => 'Padre_Hurtado'] + $base);
+    DeliveryRate::create(['commune' => 'Padre Hurtado', 'cost' => 3500] + $base);
+    DeliveryRate::create(['commune' => 'Oculta', 'is_active' => false] + $base);
+    DeliveryRate::create(['commune' => 'Ajena', 'owner_id' => User::factory()->create()->id] + $base);
+
+    $this->getJson('/api/v1/marketplace/stores/tienda-eats')->assertOk()
+        ->assertJsonCount(2, 'delivery_rates')
+        ->assertJsonPath('delivery_rates.0.commune', 'Padre Hurtado')
+        ->assertJsonPath('delivery_rates.0.cost', 3500)
+        ->assertJsonPath('delivery_rates.1.commune', 'Paine')
+        ->assertJsonPath('delivery_rates.1.cost', 6500);
+    $this->postJson('/api/v1/marketplace/orders/shipping', [
+        'public_profile_id' => $store->id, 'productos' => [$product->id], 'comuna' => 'Padre Hurtado',
+    ])->assertOk()->assertJsonPath('costo_envio', 3500);
+});

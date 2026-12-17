@@ -9,6 +9,7 @@ use App\Models\Empleado;
 use App\Models\Tesoreria;
 use App\Models\Venta;
 use App\Services\Inventory\SalesInventoryService;
+use App\Services\TicketEscPosFormatter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,8 @@ use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -216,6 +219,52 @@ class PosVentasController extends Controller
         $pdf = Pdf::loadView('pdf.pos-ticket', compact('venta', 'documento'));
 
         return $pdf->stream('ticket-'.$documento.'.pdf');
+    }
+
+    /** Vista imprimible de respaldo en papel térmico de 58 mm para ventas POS. */
+    public function printTicket(Venta $venta): View
+    {
+        $this->autorizarAccesoVenta($venta);
+
+        abort_unless($venta->es_pos, 404);
+
+        $venta->load(['cliente', 'detalleVentas.producto', 'almacen']);
+
+        return view('livewire.ventas.ticket-termico', [
+            'venta' => $venta,
+            'emisor' => Auth::user(),
+            'documento' => $venta->folio ?: $venta->numero,
+        ]);
+    }
+
+    /** Payload ESC/POS de 58 mm (32 columnas) para impresión directa Bluetooth/RawBT. */
+    public function ticketEscPos(Request $request, Venta $venta, TicketEscPosFormatter $formatter): JsonResponse
+    {
+        $this->autorizarAccesoVenta($venta);
+
+        abort_unless($venta->es_pos, 404);
+
+        $validated = $request->validate([
+            'encoding' => ['nullable', 'string', Rule::in(TicketEscPosFormatter::SUPPORTED_ENCODINGS)],
+        ]);
+        $encoding = $formatter->normalizeEncoding(
+            (string) ($validated['encoding'] ?? TicketEscPosFormatter::DEFAULT_ENCODING),
+        );
+
+        $venta->load(['cliente', 'detalleVentas.producto', 'almacen']);
+        $emisor = Auth::user();
+
+        return response()->json([
+            'columns' => TicketEscPosFormatter::COLUMNS,
+            'paper_width_mm' => TicketEscPosFormatter::PAPER_WIDTH_MM,
+            'printer_name' => TicketEscPosFormatter::PRINTER_NAME,
+            'encoding' => $encoding,
+            'codepage' => $formatter->codepage($encoding),
+            'kanji_mode_disabled' => true,
+            'payload' => base64_encode($formatter->bytes($venta, $emisor, $encoding)),
+            'plain_text' => $formatter->plainText($venta, $emisor),
+            'fallback_url' => route('pos.ticket-termico', ['venta' => $venta, 'autoprint' => 1]),
+        ], 200, [], JSON_UNESCAPED_UNICODE);
     }
 
     /**

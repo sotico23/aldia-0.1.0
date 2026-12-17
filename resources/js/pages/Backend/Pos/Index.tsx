@@ -65,6 +65,10 @@ import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
+import {
+    printTicket as posTicketTermico,
+    ticketEscPos as posTicketEscPos,
+} from '@/actions/App/Http/Controllers/Backend/PosVentasController';
 
 interface Sku {
     id: number;
@@ -3898,18 +3902,30 @@ export default function PosIndex({
                                         Cerrar
                                     </Button>
                                     <Button
+                                        type="button"
                                         className="flex-1"
+                                        data-ticket-termico={
+                                            ultimaVenta.ventaId ? '1' : undefined
+                                        }
+                                        data-ticket-escpos-url={
+                                            ultimaVenta.ventaId
+                                                ? posTicketEscPos.url({
+                                                      venta: ultimaVenta.ventaId,
+                                                  })
+                                                : undefined
+                                        }
+                                        data-ticket-fallback-url={
+                                            ultimaVenta.ventaId
+                                                ? posTicketTermico.url({
+                                                      venta: ultimaVenta.ventaId,
+                                                  })
+                                                : undefined
+                                        }
+                                        data-ticket-printer="CY-BX58D-9B09"
                                         onClick={() => {
-                                            if (ultimaVenta.ventaId) {
-                                                window.open(
-                                                    `/pos/${ultimaVenta.ventaId}/ticket`,
-                                                    '_blank',
-                                                    'noopener,noreferrer',
-                                                );
-                                                return;
+                                            if (!ultimaVenta.ventaId) {
+                                                window.print();
                                             }
-
-                                            window.print();
                                         }}
                                     >
                                         <Receipt className="mr-2 h-4 w-4" />

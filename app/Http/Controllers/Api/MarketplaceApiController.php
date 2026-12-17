@@ -232,14 +232,36 @@ class MarketplaceApiController extends Controller
             ]);
     }
 
+    /** @return Collection<int, DeliveryRate> */
+    private function activeRates(PublicProfile $store): Collection
+    {
+        return DeliveryRate::withoutGlobalScope(OwnerScope::class)
+            ->where('owner_id', $store->owner_id)->where('is_active', true)->latest('id')->get();
+    }
+
+    private function communeKey(?string $name): string
+    {
+        return Str::lower(Str::ascii(Str::squish(str_replace('_', ' ', $name ?? ''))));
+    }
+
     /** GET /api/v1/marketplace/stores/{slug} */
     public function show(string $slug, PaymentGatewayResolver $resolver): JsonResponse
     {
         $store = $this->activeStore($slug);
+        $rates = $this->activeRates($store);
 
         return response()->json([
             'success' => true,
             'store' => $this->storeResource($store, true),
+            'distance_shipping' => $rates->whereIn('calculation_type', ['rango_km', 'valor_fijo_km'])->isNotEmpty(),
+            'delivery_rates' => $rates->where('calculation_type', 'comuna')
+                ->unique(fn (DeliveryRate $rate): string => $rate->calculation_type.':'.$this->communeKey($rate->commune))
+                ->sortBy(fn (DeliveryRate $rate): string => $this->communeKey($rate->commune))
+                ->map(fn (DeliveryRate $rate): array => [
+                    'type' => $rate->calculation_type,
+                    'commune' => Str::squish(str_replace('_', ' ', $rate->commune ?? '')),
+                    'cost' => (int) round($rate->cost),
+                ])->values(),
             'categorias' => $this->categoriesFor($store),
             'almacenes' => $this->warehouses($store),
             'payment_methods' => $resolver->publicMethodsForProfile($store),
@@ -266,7 +288,7 @@ class MarketplaceApiController extends Controller
         $filters = $request->validate([
             'almacen_id' => ['nullable', 'integer', 'min:1'],
             'region' => ['nullable', 'string', 'max:100'],
-            'comuna' => ['nullable', 'string', 'max:100'],
+            'comuna' => ['nullable', 'string', 'max:120'],
             'nearby_warehouse_ids' => ['nullable', 'array', 'max:100'],
             'nearby_warehouse_ids.*' => ['integer', 'min:1', 'distinct'],
         ]);
@@ -381,16 +403,14 @@ class MarketplaceApiController extends Controller
      */
     private function dispatchQuote(PublicProfile $store, array $data): ?array
     {
-        $rates = DeliveryRate::withoutGlobalScope(OwnerScope::class)
-            ->where('owner_id', $store->owner_id)->where('is_active', true)->latest('id')->get();
+        $rates = $this->activeRates($store);
         if ($rates->isEmpty()) {
             return null;
         }
 
-        $normalize = static fn (?string $name): string => Str::lower(Str::ascii(Str::squish(str_replace('_', ' ', $name ?? ''))));
-        $commune = $normalize($data['comuna'] ?? null);
+        $commune = $this->communeKey($data['comuna'] ?? null);
         $local = $rates->first(fn (DeliveryRate $rate): bool => $rate->calculation_type === 'comuna'
-            && $commune !== '' && $normalize($rate->commune) === $commune);
+            && $commune !== '' && $this->communeKey($rate->commune) === $commune);
         if ($local) {
             return ['costo_envio' => (int) round($local->cost)];
         }

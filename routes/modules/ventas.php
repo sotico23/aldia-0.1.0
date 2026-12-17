@@ -31,6 +31,12 @@ Route::prefix('pos')->name('pos.')->group(function () {
     Route::get('{venta}/ticket', [PosVentasController::class, 'ticketPdf'])
         ->middleware('permission:ventas.pos.viewAny')
         ->name('ticket');
+    Route::get('{venta}/ticket-termico', [PosVentasController::class, 'printTicket'])
+        ->middleware('permission:ventas.pos.viewAny')
+        ->name('ticket-termico');
+    Route::match(['get', 'post'], '{venta}/ticket-escpos', [PosVentasController::class, 'ticketEscPos'])
+        ->middleware('permission:ventas.pos.viewAny')
+        ->name('ticket-escpos');
     Route::post('{venta}/emitir-dte', [PosController::class, 'emitirDte'])
         ->middleware('permission:ventas.facturacion-pos.create')
         ->name('emitir-dte');
