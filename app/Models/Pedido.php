@@ -267,7 +267,7 @@ class Pedido extends Model
     {
         $costo = (float) ($this->costo_envio ?? 0);
 
-        if ($costo > 0) {
+        if ($costo > 0 || ($this->ganancia_repartidor !== null && (float) $this->ganancia_repartidor === 0.0)) {
             return round($costo, 0);
         }
 
@@ -285,7 +285,7 @@ class Pedido extends Model
     {
         $ganancia = (float) ($this->ganancia_repartidor ?? 0);
 
-        if ($ganancia > 0) {
+        if ($this->ganancia_repartidor !== null) {
             return $ganancia;
         }
 

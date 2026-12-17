@@ -6,6 +6,7 @@ use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Almacen;
 use App\Models\Categoria;
+use App\Models\DeliveryRate;
 use App\Models\Pedido;
 use App\Models\PedidoItem;
 use App\Models\Producto;
@@ -22,7 +23,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
@@ -340,6 +343,82 @@ class MarketplaceApiController extends Controller
         return response()->json(['success' => true, 'orders' => $orders]);
     }
 
+    /** @return array<string, list<string>> */
+    private function destinationRules(): array
+    {
+        return [
+            'comuna' => ['nullable', 'string', 'max:100'],
+            'destino_lat' => ['nullable', 'required_with:destino_lng', 'numeric', 'between:-90,90'],
+            'destino_lng' => ['nullable', 'required_with:destino_lat', 'numeric', 'between:-180,180'],
+        ];
+    }
+
+    public function shipping(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            ...$this->destinationRules(),
+            'public_profile_id' => ['required', 'integer'],
+            'productos' => ['required', 'array', 'min:1', 'max:100'],
+            'productos.*' => ['integer'],
+        ]);
+        $store = PublicProfile::withoutGlobalScope(OwnerScope::class)
+            ->where('is_active', true)->findOrFail($data['public_profile_id']);
+        $quote = $this->dispatchQuote($store, $data);
+        if ($quote === null) {
+            $products = $this->productsQuery($store)->whereKey($data['productos'])->where('activo', true)->where('mostrar_en_perfil', true)->get();
+            if ($products->count() !== count(array_unique($data['productos']))) {
+                throw ValidationException::withMessages(['productos' => 'Actualiza el carrito para cotizar.']);
+            }
+            $quote = ['costo_envio' => $products->max(fn (Producto $product) => $product->costoEnvioPara($data['comuna'] ?? null))];
+        }
+
+        return response()->json($quote);
+    }
+
+    /**
+     * @param  array{comuna?: ?string, destino_lat?: ?float, destino_lng?: ?float}  $data
+     * @return array{costo_envio?: int, distancia_km?: float, requiere_ubicacion?: bool}|null
+     */
+    private function dispatchQuote(PublicProfile $store, array $data): ?array
+    {
+        $rates = DeliveryRate::withoutGlobalScope(OwnerScope::class)
+            ->where('owner_id', $store->owner_id)->where('is_active', true)->latest('id')->get();
+        if ($rates->isEmpty()) {
+            return null;
+        }
+
+        $normalize = static fn (?string $name): string => Str::lower(Str::ascii(Str::squish(str_replace('_', ' ', $name ?? ''))));
+        $commune = $normalize($data['comuna'] ?? null);
+        $local = $rates->first(fn (DeliveryRate $rate): bool => $rate->calculation_type === 'comuna'
+            && $commune !== '' && $normalize($rate->commune) === $commune);
+        if ($local) {
+            return ['costo_envio' => (int) round($local->cost)];
+        }
+
+        if ($rates->contains(fn (DeliveryRate $rate): bool => in_array($rate->calculation_type, ['rango_km', 'valor_fijo_km'], true))) {
+            if ($store->pickup_lat === null || $store->pickup_lng === null) {
+                throw ValidationException::withMessages(['comuna' => 'La tienda debe configurar su ubicación de retiro para calcular la distancia.']);
+            }
+            if (! isset($data['destino_lat'], $data['destino_lng'])) {
+                return ['requiere_ubicacion' => true];
+            }
+
+            $lat = deg2rad($store->pickup_lat);
+            $destination = deg2rad($data['destino_lat']);
+            $a = sin(($destination - $lat) / 2) ** 2 + cos($lat) * cos($destination)
+                * sin(deg2rad($data['destino_lng'] - $store->pickup_lng) / 2) ** 2;
+            $km = round(12742 * asin(sqrt(min(1, $a))), 2);
+            $range = $rates->where('calculation_type', 'rango_km')->sortByDesc('km_from')
+                ->first(fn (DeliveryRate $rate): bool => $km >= $rate->km_from && $km <= $rate->km_to);
+            $perKm = $rates->firstWhere('calculation_type', 'valor_fijo_km');
+            if ($range || $perKm) {
+                return ['costo_envio' => (int) round($range ? $range->cost : $perKm->cost * $km), 'distancia_km' => $km];
+            }
+        }
+
+        throw ValidationException::withMessages(['comuna' => 'No hay tarifa de despacho para este destino.']);
+    }
+
     /** POST /api/v1/marketplace/orders */
     public function storeOrder(Request $request): JsonResponse
     {
@@ -352,7 +431,8 @@ class MarketplaceApiController extends Controller
             'nombre_cliente' => ['required', 'string', 'max:255'],
             'telefono_cliente' => ['nullable', 'string', 'max:50'],
             'direccion_entrega' => ['nullable', 'string', 'max:1000'],
-            'comuna' => ['nullable', 'string', 'max:100'],
+            ...$this->destinationRules(),
+            'envio_cotizado' => ['nullable', 'integer', 'min:0'],
             'metodo_pago' => ['nullable', 'string', 'max:100', new AvailablePaymentMethod(
                 fn () => PublicProfile::withoutGlobalScope(OwnerScope::class)
                     ->whereKey($request->integer('public_profile_id'))
@@ -397,7 +477,23 @@ class MarketplaceApiController extends Controller
                 ];
             }
 
+            $quote = $this->dispatchQuote($store, $validated);
+            if ($quote['requiere_ubicacion'] ?? false) {
+                throw ValidationException::withMessages(['comuna' => 'Se requiere la ubicación de entrega.']);
+            }
+            $costoEnvio = $quote['costo_envio'] ?? $costoEnvio;
+            if ($quote !== null && ! isset($validated['envio_cotizado'])) {
+                throw ValidationException::withMessages(['comuna' => 'Actualiza Eats y cotiza el despacho antes de confirmar.']);
+            }
+            if (isset($validated['envio_cotizado']) && (int) $validated['envio_cotizado'] !== (int) $costoEnvio) {
+                throw ValidationException::withMessages(['comuna' => 'La tarifa cambió. Vuelve a cotizar el despacho.']);
+            }
+
             $order = Pedido::create([
+                'ganancia_repartidor' => $quote['costo_envio'] ?? null,
+                'distancia_km' => $quote['distancia_km'] ?? null,
+                'destino_lat' => $validated['destino_lat'] ?? null,
+                'destino_lng' => $validated['destino_lng'] ?? null,
                 'user_id' => $store->user_id,
                 'owner_id' => $store->owner_id,
                 'public_profile_id' => $store->id,
@@ -577,8 +673,7 @@ class MarketplaceApiController extends Controller
             'pickup_address' => $store->pickup_address ?? '',
             'pickup_lat' => $store->pickup_lat,
             'pickup_lng' => $store->pickup_lng,
-            // La app muestra envío gratis mientras no exista tarifa por tienda.
-            'delivery_fee' => 0,
+            'delivery_fee' => null,
             'minimum_order' => 0,
             'eta_minutes' => 30,
         ];

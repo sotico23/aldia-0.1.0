@@ -340,6 +340,7 @@ Route::prefix('v1/marketplace')->middleware('throttle:60,1')->group(function () 
         ->name('api.marketplace.stores.categories');
     Route::get('stores/{slug}/products', [MarketplaceApiController::class, 'products'])
         ->name('api.marketplace.stores.products');
+    Route::post('orders/shipping', [MarketplaceApiController::class, 'shipping'])->name('api.marketplace.orders.shipping');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('orders', [MarketplaceApiController::class, 'orders'])

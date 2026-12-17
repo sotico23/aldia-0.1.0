@@ -2,11 +2,13 @@
 
 use App\Models\Almacen;
 use App\Models\Categoria;
+use App\Models\DeliveryRate;
 use App\Models\Inventario;
 use App\Models\Pedido;
 use App\Models\PedidoItem;
 use App\Models\Producto;
 use App\Models\PublicProfile;
+use App\Models\Repartidor;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -322,4 +324,40 @@ test('warehouse location filters and nearby ordering apply before product pagina
     $this->getJson($endpoint.'/products?'.$query)->assertOk()
         ->assertJsonCount(2, 'productos')
         ->assertJsonPath('productos.0.id', $farProduct->id);
+});
+
+test('Eats cotiza por destino, valida el total y paga el despacho salvo pago manual', function () {
+    $store = eatsStore(['pickup_lat' => -33, 'pickup_lng' => -70]);
+    $product = eatsProduct($store, ['precio_envio' => 1500]);
+    $base = ['owner_id' => $store->owner_id, 'is_active' => true];
+    DeliveryRate::create($base + ['calculation_type' => 'comuna', 'commune' => 'Ñuñoa', 'cost' => 3200]);
+    DeliveryRate::create($base + ['calculation_type' => 'rango_km', 'km_from' => 0, 'km_to' => 2, 'cost' => 2200]);
+    DeliveryRate::create($base + ['calculation_type' => 'valor_fijo_km', 'cost' => 1000]);
+    Sanctum::actingAs(User::factory()->create());
+    $url = '/api/v1/marketplace/orders';
+    $data = ['public_profile_id' => $store->id, 'productos' => [$product->id]];
+    $this->postJson($url.'/shipping', $data + ['comuna' => 'nunoa'])->assertOk()->assertJsonPath('costo_envio', 3200);
+    $this->postJson($url.'/shipping', $data)->assertOk()->assertJsonPath('requiere_ubicacion', true);
+    $this->postJson($url.'/shipping', $data + ['destino_lat' => -33.01, 'destino_lng' => -70])->assertOk()->assertJsonPath('costo_envio', 2200);
+    $this->postJson($url.'/shipping', $data + ['destino_lat' => -33.03, 'destino_lng' => -70])->assertOk()->assertJsonPath('costo_envio', 3340);
+
+    $order = $data + ['nombre_cliente' => 'Cliente', 'comuna' => 'Nunoa', 'items' => [['producto_id' => $product->id, 'cantidad' => 2]]];
+    $this->postJson($url, $order + ['envio_cotizado' => 0])->assertUnprocessable();
+    $this->postJson($url, $order + ['envio_cotizado' => 3200])->assertCreated()->assertJsonPath('order.total', 23200);
+    $pedido = Pedido::withoutGlobalScopes()->sole();
+    $driver = Repartidor::factory()->make(['comision_pct' => 65]);
+    expect($pedido->gananciaPara($driver))->toEqual(3200);
+    $pedido->ganancia_repartidor = 4200;
+    expect($pedido->gananciaPara($driver))->toEqual(4200);
+});
+
+test('Eats permite cotizar antes del login y distingue cobertura de tarifa cero', function () {
+    $store = eatsStore();
+    $product = eatsProduct($store, ['precio_envio' => 1900]);
+    $data = ['public_profile_id' => $store->id, 'productos' => [$product->id], 'comuna' => 'San Miguel'];
+    $url = '/api/v1/marketplace/orders/shipping';
+    $this->postJson($url, $data)->assertOk()->assertJsonPath('costo_envio', 1900);
+    DeliveryRate::create(['owner_id' => $store->owner_id, 'calculation_type' => 'comuna', 'commune' => 'San_Miguel', 'cost' => 0, 'is_active' => true]);
+    $this->postJson($url, $data)->assertOk()->assertJsonPath('costo_envio', 0);
+    $this->postJson($url, ['comuna' => 'Otra'] + $data)->assertUnprocessable();
 });
