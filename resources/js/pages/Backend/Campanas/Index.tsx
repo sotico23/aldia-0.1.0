@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Pencil,
@@ -22,7 +21,7 @@ import {
     ArrowUpRight,
 } from 'lucide-react';
 import { useState, useMemo, useEffect } from 'react';
-import { BulkActions } from '@/components/shared/BulkActions';
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { SectionPanel } from '@/components/shared/SectionPanel';
 import type { PanelTone } from '@/components/shared/SectionPanel';
 import { TruncatedText } from '@/components/shared/TruncatedText';
@@ -50,8 +49,15 @@ import {
 } from '@/components/ui/select';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDateCLP } from '@/lib/utils';
+import {
+    exportExcel as campanasExportExcel,
+    exportMethod as campanasExportCsv,
+    importExcel as campanasImportExcel,
+    importMethod as campanasImportCsv,
+} from '@/routes/campanas';
 import type { BreadcrumbItem } from '@/types';
 
 interface Campana {
@@ -155,6 +161,8 @@ export default function Index({
     const canCreate = hasPermission('comercial.campanas.create');
     const canEdit = hasPermission('comercial.campanas.edit');
     const canDelete = hasPermission('comercial.campanas.delete');
+    const canExport = hasPermission('comercial.campanas.export');
+    const canImport = hasPermission('comercial.campanas.import');
     const [isOpen, setIsOpen] = useState(false);
     const [editando, setEditando] = useState<Campana | null>(null);
     const [verOpen, setVerOpen] = useState(false);
@@ -340,13 +348,18 @@ export default function Index({
                         </div>
 
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <BulkActions
-                                baseUrl="/campanas"
+                            <DataToolsDropdown
+                                modelName="Campañas"
+                                canExport={canExport}
+                                canImport={canImport}
+                                exportCsvUrl={campanasExportCsv.url()}
+                                exportExcelUrl={campanasExportExcel.url()}
+                                importCsvUrl={campanasImportCsv.url()}
+                                importExcelUrl={campanasImportExcel.url()}
                                 filters={{
                                     search: searchTerm,
                                     estado: estadoFilter,
                                 }}
-                                modelName="Campañas"
                             />
 
                             {canCreate && (

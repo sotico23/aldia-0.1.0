@@ -4,6 +4,7 @@ use App\Events\DeliveryOrderPoolUpdated;
 use App\Events\DeliveryPositionUpdated;
 use App\Models\DeliveryConfig;
 use App\Models\DeliveryPosition;
+use App\Models\Empleado;
 use App\Models\Entrega;
 use App\Models\Pedido;
 use App\Models\PedidoStatusLog;
@@ -196,6 +197,34 @@ test('availability no libera pedidos ya en envio', function () {
 // ============================================================================
 // GET /orders
 // ============================================================================
+
+test('me prioriza la foto de la ficha del empleado', function () {
+    ($this->actingAsRepartidor)();
+    $this->repartidorUser->update(['profile_photo_path' => 'perfil/avatar.jpg']);
+    $this->getJson('/api/v1/delivery/me')->assertOk()
+        ->assertJsonPath('repartidor.profile_photo_url', asset('storage/perfil/avatar.jpg'));
+
+    Empleado::factory()->create([
+        'user_id' => $this->repartidorUser->id,
+        'owner_id' => $this->owner->id,
+        'foto' => 'empleados/repartidor.jpg',
+    ]);
+
+    $this->getJson('/api/v1/delivery/me')->assertOk()
+        ->assertJsonPath('repartidor.profile_photo_url', url(Storage::disk('public')->url('empleados/repartidor.jpg')));
+});
+
+test('orders coloca primero los pedidos recién publicados aunque se crearan antes', function () {
+    ($this->actingAsRepartidor)();
+    $nuevo = ($this->crearPedidoPool)(['created_at' => now()->subDay(), 'pool_entrada_at' => now()]);
+    $anterior = ($this->crearPedidoPool)(['pool_entrada_at' => now()->subHour()]);
+    $reenvio = ($this->crearPedidoPool)(['pool_entrada_at' => now()->subHours(2), 'pool_visible_at' => now()->subMinute()]);
+
+    $this->getJson('/api/v1/delivery/orders')->assertOk()
+        ->assertJsonPath('pool.0.id', $nuevo->id)
+        ->assertJsonPath('pool.1.id', $reenvio->id)
+        ->assertJsonPath('pool.2.id', $anterior->id);
+});
 
 test('orders filtra por radio y conserva pedidos sin coordenadas', function () {
     ($this->crearPedidoPool)(); // -33.452,-70.665 ~ 0.5km

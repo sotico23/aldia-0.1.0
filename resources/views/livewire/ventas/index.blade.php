@@ -13,10 +13,16 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-bold">Ventas</h1>
         <div class="flex w-full flex-wrap gap-2 sm:w-auto">
-            @can('ventas.ventas.export')
-                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('ventas.export', $exportFilters) }}">Exportar CSV</a>
-                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('ventas.export_excel', $exportFilters) }}">Exportar Excel</a>
-            @endcan
+            <x-data-tools-dropdown
+                model-name="Ventas"
+                label="Herramientas"
+                :export-csv-url="route('ventas.export', $exportFilters)"
+                :export-excel-url="route('ventas.export_excel', $exportFilters)"
+                :can-export="(bool) auth()->user()?->can('ventas.ventas.export')"
+                :can-import="(bool) auth()->user()?->can('ventas.ventas.import')"
+                import-method="importar"
+                :max-size-mb="12"
+            />
             @can('create', \App\Models\Venta::class)
                 <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nueva">Nueva venta</button>
             @endcan
@@ -26,6 +32,9 @@
     @if($mensaje)
         <p class="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300" role="status">{{ $mensaje }}</p>
     @endif
+    @error('archivo')
+        <p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{{ $message }}</p>
+    @enderror
     @unless($formOpen)
         @error('estado') <p class="text-sm text-destructive" role="alert">{{ $message }}</p> @enderror
         @error('venta') <p class="text-sm text-destructive" role="alert">{{ $message }}</p> @enderror
@@ -179,20 +188,6 @@
 
         {{ $ventas->links() }}
     </section>
-
-    @can('ventas.ventas.import')
-        <details class="rounded-lg border border-border bg-card p-4">
-            <summary class="cursor-pointer font-semibold">Importar ventas</summary>
-            <form class="mt-3 flex flex-wrap items-end gap-3" wire:submit="importar">
-                <label class="grid min-w-0 gap-1 text-sm">Archivo CSV o Excel
-                    <input class="{{ $control }} max-w-full" type="file" wire:model="archivo" accept=".csv,.txt,.xls,.xlsx" required>
-                </label>
-                <button type="submit" class="{{ $button }} w-full justify-center sm:w-auto" wire:loading.attr="disabled">Importar</button>
-                <span role="status" class="text-sm text-muted-foreground" wire:loading wire:target="archivo,importar">Procesando archivo…</span>
-                @error('archivo') <p class="w-full text-sm text-destructive" role="alert">{{ $message }}</p> @enderror
-            </form>
-        </details>
-    @endcan
 
     @if($formOpen)
         @include('livewire.ventas.formulario')

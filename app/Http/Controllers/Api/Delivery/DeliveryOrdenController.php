@@ -74,6 +74,11 @@ class DeliveryOrdenController extends Controller
 
         $config = DeliveryConfig::where('owner_id', $repartidor->owner_id)->first();
 
+        $user = $request->user();
+        $foto = $user->empleado()->withoutGlobalScope(OwnerScope::class)
+            ->where('owner_id', $repartidor->owner_id)
+            ->value('foto');
+
         $pedidoActivo = Pedido::with(['conversacion', 'items.producto', 'pickupStore', 'ownerStore'])
             ->where('repartidor_id', $request->user()->id)
             ->whereIn('estado', ['pendiente', 'confirmado', 'preparando', 'enviado'])
@@ -86,6 +91,9 @@ class DeliveryOrdenController extends Controller
                 'id' => $repartidor->id,
                 'owner_id' => (int) $repartidor->owner_id,
                 'estado' => $repartidor->estado,
+                'profile_photo_url' => $foto
+                    ? url(Storage::disk('public')->url($foto))
+                    : ($user->profile_photo_path ? $user->profilePhotoUrl() : null),
                 'driver_type' => $repartidor->driver_type,
                 'approval_status' => $repartidor->approval_status,
                 'rejected_reason' => $repartidor->rejected_reason,
@@ -198,7 +206,8 @@ class DeliveryOrdenController extends Controller
                 $poolQuery->where('owner_id', $repartidor->owner_id);
             }
 
-            $pool = $poolQuery->orderBy('created_at')
+            $pool = $poolQuery->orderByRaw('COALESCE(pool_visible_at, pool_entrada_at, created_at) DESC')
+                ->orderByDesc('id')
                 ->get()
                 ->filter(function (Pedido $pedido) use ($repartidor) {
                     if ($pedido->destino_lat === null || $pedido->destino_lng === null) {

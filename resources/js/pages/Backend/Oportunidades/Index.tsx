@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -20,7 +19,7 @@ import {
     Clock,
 } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { BulkActions } from '@/components/shared/BulkActions';
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { SectionPanel } from '@/components/shared/SectionPanel';
 import type { PanelTone } from '@/components/shared/SectionPanel';
 import { TruncatedText } from '@/components/shared/TruncatedText';
@@ -54,9 +53,16 @@ import {
 } from '@/components/ui/select';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDateCLP } from '@/lib/utils';
-import { updateEtapa } from '@/routes/oportunidades';
+import {
+    exportExcel as oportunidadesExportExcel,
+    exportMethod as oportunidadesExportCsv,
+    importExcel as oportunidadesImportExcel,
+    importMethod as oportunidadesImportCsv,
+    updateEtapa,
+} from '@/routes/oportunidades';
 import type { BreadcrumbItem } from '@/types';
 
 interface Cliente {
@@ -150,6 +156,8 @@ export default function Index({
     const canCreate = hasPermission('comercial.oportunidades.create');
     const canEdit = hasPermission('comercial.oportunidades.edit');
     const canDelete = hasPermission('comercial.oportunidades.delete');
+    const canExport = hasPermission('comercial.oportunidades.export');
+    const canImport = hasPermission('comercial.oportunidades.import');
     const [vistaKanban, setVistaKanban] = useState(filters.view !== 'lista');
     const [isOpen, setIsOpen] = useState(false);
     const [editando, setEditando] = useState<Oportunidad | null>(null);
@@ -357,14 +365,19 @@ export default function Index({
                                 </Button>
                             </div>
 
-                            <BulkActions
-                                baseUrl="/oportunidades"
+                            <DataToolsDropdown
+                                modelName="Oportunidades"
+                                canExport={canExport}
+                                canImport={canImport}
+                                exportCsvUrl={oportunidadesExportCsv.url()}
+                                exportExcelUrl={oportunidadesExportExcel.url()}
+                                importCsvUrl={oportunidadesImportCsv.url()}
+                                importExcelUrl={oportunidadesImportExcel.url()}
                                 filters={{
                                     search: searchTerm,
                                     cliente_id: clienteFilter,
                                     etapa: etapaFilter,
                                 }}
-                                modelName="Oportunidades"
                             />
 
                             {canCreate && (

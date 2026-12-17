@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Check,
@@ -23,7 +22,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
-import { BulkActions } from '@/components/shared/BulkActions';
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { SectionPanel } from '@/components/shared/SectionPanel';
 import type { PanelTone } from '@/components/shared/SectionPanel';
 import { TruncatedText } from '@/components/shared/TruncatedText';
@@ -57,8 +56,15 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import '@/lib/utils';
+import {
+    exportExcel as ticketsExportExcel,
+    exportMethod as ticketsExportCsv,
+    importExcel as ticketsImportExcel,
+    importMethod as ticketsImportCsv,
+} from '@/routes/tickets';
 import type { BreadcrumbItem } from '@/types';
 
 interface Ticket {
@@ -181,6 +187,8 @@ export default function Index({
     const canCreate = hasPermission('comercial.tickets.create');
     const canEdit = hasPermission('comercial.tickets.edit');
     const canDelete = hasPermission('comercial.tickets.delete');
+    const canExport = hasPermission('comercial.tickets.export');
+    const canImport = hasPermission('comercial.tickets.import');
     const [isOpen, setIsOpen] = useState(false);
     const [isViewOpen, setIsViewOpen] = useState(false);
     const [editando, setEditando] = useState<Ticket | null>(null);
@@ -374,9 +382,14 @@ export default function Index({
                         </div>
 
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <BulkActions
-                                baseUrl="/tickets"
+                            <DataToolsDropdown
                                 modelName="Tickets"
+                                canExport={canExport}
+                                canImport={canImport}
+                                exportCsvUrl={ticketsExportCsv.url()}
+                                exportExcelUrl={ticketsExportExcel.url()}
+                                importCsvUrl={ticketsImportCsv.url()}
+                                importExcelUrl={ticketsImportExcel.url()}
                                 filters={{
                                     search: searchTerm,
                                     estado: estadoFilter,

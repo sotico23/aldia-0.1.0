@@ -495,3 +495,32 @@ test('el listado ofrece pdf formal sii, informal y ticket térmico para cada ven
         ->assertSee('data-ticket-printer="CY-BX58D-9B09"', false)
         ->assertSee('Ticket térmico');
 });
+
+test('ventas oculta el menu de herramientas sin permisos de exportar o importar', function () {
+    User::factory()->create();
+    $owner = User::factory()->create();
+    $owner->givePermissionTo(Permission::findOrCreate('ventas.ventas.viewAny'));
+    $this->actingAs($owner);
+
+    Livewire::test(Index::class)
+        ->assertDontSee('Herramientas')
+        ->assertDontSee('Exportar CSV')
+        ->assertDontSee('Importar CSV o Excel');
+});
+
+test('ventas muestra exportar e importar en el menu de herramientas segun permisos y filtros', function () {
+    User::factory()->create();
+    $owner = User::factory()->create();
+    foreach (['ventas.ventas.viewAny', 'ventas.ventas.export', 'ventas.ventas.import'] as $permiso) {
+        $owner->givePermissionTo(Permission::findOrCreate($permiso));
+    }
+    $this->actingAs($owner);
+
+    Livewire::test(Index::class)
+        ->set('busqueda', 'ABC123')
+        ->assertSee('Herramientas')
+        ->assertSee('Exportar CSV')
+        ->assertSee('Exportar Excel')
+        ->assertSee('Importar CSV o Excel')
+        ->assertSee('busqueda=ABC123');
+});

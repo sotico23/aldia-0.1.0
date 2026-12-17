@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -30,7 +29,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
-import { BulkActions } from '@/components/shared/BulkActions';
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { SectionPanel } from '@/components/shared/SectionPanel';
 import type { PanelTone } from '@/components/shared/SectionPanel';
 import { TruncatedText } from '@/components/shared/TruncatedText';
@@ -66,8 +65,15 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateCLP } from '@/lib/utils';
+import {
+    exportExcel as callCenterExportExcel,
+    exportMethod as callCenterExportCsv,
+    importExcel as callCenterImportExcel,
+    importMethod as callCenterImportCsv,
+} from '@/routes/call-center';
 import type { BreadcrumbItem } from '@/types';
 
 interface Contacto {
@@ -180,6 +186,8 @@ export default function Index({
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const canEdit = hasPermission('comercial.call-center.edit');
     const canDelete = hasPermission('comercial.call-center.delete');
+    const canExport = hasPermission('comercial.call-center.export');
+    const canImport = hasPermission('comercial.call-center.import');
     const [isOpen, setIsOpen] = useState(false);
     const [isProgOpen, setIsProgOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
@@ -403,14 +411,19 @@ export default function Index({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <BulkActions
-                                baseUrl="/call-center"
+                            <DataToolsDropdown
+                                modelName="Llamadas"
+                                canExport={canExport}
+                                canImport={canImport}
+                                exportCsvUrl={callCenterExportCsv.url()}
+                                exportExcelUrl={callCenterExportExcel.url()}
+                                importCsvUrl={callCenterImportCsv.url()}
+                                importExcelUrl={callCenterImportExcel.url()}
                                 filters={{
                                     search: searchTerm,
                                     tipo: tipoFilter,
                                     estado: estadoFilter,
                                 }}
-                                modelName="Llamadas"
                             />
 
                             {canCreate && (

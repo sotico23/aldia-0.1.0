@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Check,
@@ -26,7 +25,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
-import { BulkActions } from '@/components/shared/BulkActions';
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { SectionPanel } from '@/components/shared/SectionPanel';
 import type { PanelTone } from '@/components/shared/SectionPanel';
 import { TruncatedText } from '@/components/shared/TruncatedText';
@@ -54,8 +53,15 @@ import {
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDateCLP, getLocalDateString } from '@/lib/utils';
+import {
+    export_excel as cotizacionesExportExcel,
+    exportMethod as cotizacionesExportCsv,
+    import_excel as cotizacionesImportExcel,
+    importMethod as cotizacionesImportCsv,
+} from '@/routes/cotizaciones';
 import type { BreadcrumbItem } from '@/types';
 
 interface Cliente {
@@ -165,6 +171,8 @@ export default function Index({
     const canCreate = hasPermission('comercial.cotizaciones.create');
     const canEdit = hasPermission('comercial.cotizaciones.edit');
     const canDelete = hasPermission('comercial.cotizaciones.delete');
+    const canExport = hasPermission('comercial.cotizaciones.export');
+    const canImport = hasPermission('comercial.cotizaciones.import');
     const [isOpen, setIsOpen] = useState(false);
     const [isViewOpen, setIsViewOpen] = useState(false);
     const [editando, setEditando] = useState<Cotizacion | null>(null);
@@ -442,14 +450,19 @@ export default function Index({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <BulkActions
-                                baseUrl="/cotizaciones"
+                            <DataToolsDropdown
+                                modelName="Cotizaciones"
+                                canExport={canExport}
+                                canImport={canImport}
+                                exportCsvUrl={cotizacionesExportCsv.url()}
+                                exportExcelUrl={cotizacionesExportExcel.url()}
+                                importCsvUrl={cotizacionesImportCsv.url()}
+                                importExcelUrl={cotizacionesImportExcel.url()}
                                 filters={{
                                     search: searchTerm,
                                     cliente_id: clienteFilter,
                                     estado: estadoFilter,
                                 }}
-                                modelName="Cotizaciones"
                             />
 
                             {canCreate && (

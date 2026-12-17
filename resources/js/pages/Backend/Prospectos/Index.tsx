@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Pencil,
@@ -21,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
-import { BulkActions } from '@/components/shared/BulkActions';
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { SectionPanel } from '@/components/shared/SectionPanel';
 import type { PanelTone } from '@/components/shared/SectionPanel';
 import { TruncatedText } from '@/components/shared/TruncatedText';
@@ -57,9 +56,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { WhatsAppButton } from '@/components/whatsapp-button';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDateCLP, formatRut } from '@/lib/utils';
-import { index as prospectosIndex, updateEstado } from '@/routes/prospectos';
+import {
+    exportExcel as prospectosExportExcel,
+    exportMethod as prospectosExportCsv,
+    importExcel as prospectosImportExcel,
+    importMethod as prospectosImportCsv,
+    index as prospectosIndex,
+    updateEstado,
+} from '@/routes/prospectos';
 import type { BreadcrumbItem } from '@/types';
 import ScrapingTab, { type ScrapingState } from './ScrapingTab';
 
@@ -169,6 +176,8 @@ export default function Index({
     const canCreate = hasPermission('comercial.prospectos.create');
     const canEdit = hasPermission('comercial.prospectos.edit');
     const canDelete = hasPermission('comercial.prospectos.delete');
+    const canExport = hasPermission('comercial.prospectos.export');
+    const canImport = hasPermission('comercial.prospectos.import');
     const [vistaKanban, setVistaKanban] = useState(true);
     const [viewMode, setViewMode] = useViewMode();
     const [isOpen, setIsOpen] = useState(false);
@@ -485,14 +494,19 @@ export default function Index({
                                     </Button>
                                 </div>
 
-                                <BulkActions
-                                    baseUrl="/prospectos"
+                                <DataToolsDropdown
+                                    modelName="Prospectos"
+                                    canExport={canExport}
+                                    canImport={canImport}
+                                    exportCsvUrl={prospectosExportCsv.url()}
+                                    exportExcelUrl={prospectosExportExcel.url()}
+                                    importCsvUrl={prospectosImportCsv.url()}
+                                    importExcelUrl={prospectosImportExcel.url()}
                                     filters={{
                                         search: searchTerm,
                                         estado: estadoFilter,
                                         fuente: fuenteFilter,
                                     }}
-                                    modelName="Prospectos"
                                 />
 
                                 {canCreate && (
