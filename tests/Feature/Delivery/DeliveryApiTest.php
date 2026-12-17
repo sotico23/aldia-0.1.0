@@ -197,7 +197,7 @@ test('availability no libera pedidos ya en envio', function () {
 // GET /orders
 // ============================================================================
 
-test('orders devuelve solo pedidos del pool dentro del radio', function () {
+test('orders filtra por radio y conserva pedidos sin coordenadas', function () {
     ($this->crearPedidoPool)(); // -33.452,-70.665 ~ 0.5km
     ($this->crearPedidoPool)([
         'destino_lat' => -33.05,
@@ -214,8 +214,10 @@ test('orders devuelve solo pedidos del pool dentro del radio', function () {
         ->assertStatus(200);
 
     $pool = $response->json('pool');
-    expect($pool)->toHaveCount(1);
-    expect($pool[0]['distancia_km'])->toBeLessThan(10);
+    expect($pool)->toHaveCount(2);
+    $distancias = collect($pool)->pluck('distancia_km');
+    expect($distancias->containsStrict(null))->toBeTrue()
+        ->and($distancias->filter(fn ($km) => $km !== null)->sole())->toBeLessThan(10);
 });
 
 test('orders incluye los pedidos activos del repartidor', function () {
@@ -356,9 +358,10 @@ test('pickup solo puede ejecutarlo el repartidor asignado', function () {
     $this->postJson("/api/v1/delivery/orders/{$pedido->id}/pickup")->assertStatus(403);
 });
 
-test('pickup cambia a enviado y notifica al comprador', function () {
+test('pickup registra el retiro y notifica al comprador', function (string $estado) {
     $cliente = User::factory()->create();
     $pedido = ($this->crearPedidoPool)([
+        'estado' => $estado,
         'repartidor_id' => $this->repartidorUser->id,
         'hora_aceptado' => now(),
         'cliente_id' => $cliente->id,
@@ -367,6 +370,15 @@ test('pickup cambia a enviado y notifica al comprador', function () {
     ($this->actingAsRepartidor)();
 
     Notification::fake();
+
+    $this->getJson('/api/v1/delivery/orders')
+        ->assertOk()
+        ->assertJsonPath('pedidos_activos.0.estado', $estado)
+        ->assertJsonPath('pedidos_activos.0.hora_recogido', null);
+
+    $this->post("/api/v1/delivery/orders/{$pedido->id}/delivered", [
+        'foto_entrega' => UploadedFile::fake()->image('entrega.jpg'),
+    ], ['Accept' => 'application/json'])->assertConflict();
 
     $this->postJson("/api/v1/delivery/orders/{$pedido->id}/pickup")
         ->assertStatus(200)
@@ -377,7 +389,8 @@ test('pickup cambia a enviado y notifica al comprador', function () {
     expect($pedido->hora_recogido)->not->toBeNull();
 
     Notification::assertSentTo($cliente, ActualizacionEstadoPedidoNotification::class);
-});
+    $this->postJson("/api/v1/delivery/orders/{$pedido->id}/pickup")->assertConflict();
+})->with(['preparando', 'enviado']);
 
 test('delivered solo puede ejecutarlo el repartidor asignado', function () {
     $pedido = ($this->crearPedidoPool)(['estado' => 'enviado']);

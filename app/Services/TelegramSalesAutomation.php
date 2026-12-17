@@ -17,11 +17,17 @@ class TelegramSalesAutomation
 {
     public function enabled(string $scope, ?int $storeId = null): bool
     {
-        return filled(config('services.telegram_sales.webhook'))
-            && filled(config('services.telegram_sales.secret'))
-            && ($scope !== ChannelConfigService::SCOPE_GLOBAL || config('services.telegram_sales.official'))
-            && ($storeId === null && $scope === ChannelConfigService::SCOPE_GLOBAL
-                || in_array((string) ($storeId ?? Str::after($scope, 'tenant:')), config('services.telegram_sales.stores', []), true));
+        if (! filled(config('services.telegram_sales.webhook')) || ! filled(config('services.telegram_sales.secret'))) {
+            return false;
+        }
+
+        $stores = config('services.telegram_sales.stores', []);
+        if ($scope === ChannelConfigService::SCOPE_GLOBAL) {
+            return config('services.telegram_sales.official')
+                && ($storeId === null || $stores === [] || in_array((string) $storeId, $stores, true));
+        }
+
+        return in_array((string) ($storeId ?? Str::after($scope, 'tenant:')), $stores, true);
     }
 
     public function actor(array $event): ?User
@@ -53,6 +59,10 @@ class TelegramSalesAutomation
 
     public function execute(array $event, User $actor): array
     {
+        if ($event['action'] === 'inventory') {
+            return ['message' => app(TelegramInventoryCommands::class)->run($event, $actor)];
+        }
+
         if ($event['action'] !== 'photo') {
             Gate::forUser($actor)->authorize('comercial.productos.viewAny');
             $products = $this->products($event['store_id'], $event['query']);

@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
     Briefcase,
@@ -23,7 +22,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { BulkActions } from '@/components/shared/BulkActions';
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -57,7 +56,15 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
+import {
+    exportExcel as categoriasExportExcel,
+    exportMethod as categoriasExportCsv,
+    importExcel as categoriasImportExcel,
+    importMethod as categoriasImportCsv,
+} from '@/routes/categorias';
 import type { BreadcrumbItem } from '@/types';
 
 interface Categoria {
@@ -232,6 +239,7 @@ export default function Index({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const isFirstRender = useRef(true);
 
+    const { hasPermission } = usePermissions();
     const { auth } = usePage().props as any;
     const userPermissions: string[] = auth?.user?.permissions || [];
     const hasAll = userPermissions.includes('*');
@@ -241,6 +249,8 @@ export default function Index({
         hasAll || userPermissions.includes('comercial.categorias.edit');
     const canDelete =
         hasAll || userPermissions.includes('comercial.categorias.delete');
+    const canExport = hasPermission('comercial.categorias.export');
+    const canImport = hasPermission('comercial.categorias.import');
 
     const [formData, setFormData] = useState<FormState>(FORM_INICIAL);
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
@@ -674,14 +684,19 @@ export default function Index({
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <BulkActions
-                                baseUrl="/categorias"
+                            <DataToolsDropdown
+                                modelName="Categorías"
+                                canExport={canExport}
+                                canImport={canImport}
+                                exportCsvUrl={categoriasExportCsv.url()}
+                                exportExcelUrl={categoriasExportExcel.url()}
+                                importCsvUrl={categoriasImportCsv.url()}
+                                importExcelUrl={categoriasImportExcel.url()}
                                 filters={{
                                     search: searchTerm,
                                     tipo: tipoFilter,
                                     marketplace: marketplaceFilter,
                                 }}
-                                modelName="Categorías"
                             />
                             {canCreate && (
                                 <Button

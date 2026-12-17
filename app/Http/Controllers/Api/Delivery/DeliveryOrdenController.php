@@ -76,7 +76,7 @@ class DeliveryOrdenController extends Controller
 
         $pedidoActivo = Pedido::with(['conversacion', 'items.producto', 'pickupStore', 'ownerStore'])
             ->where('repartidor_id', $request->user()->id)
-            ->whereIn('estado', ['pendiente', 'preparando', 'enviado'])
+            ->whereIn('estado', ['pendiente', 'confirmado', 'preparando', 'enviado'])
             ->latest('created_at')
             ->first();
 
@@ -226,7 +226,7 @@ class DeliveryOrdenController extends Controller
             ->withoutGlobalScope(OwnerScope::class)
             ->with(['conversacion', 'items.producto', 'pickupStore', 'ownerStore'])
             ->where('repartidor_id', $request->user()->id)
-            ->whereIn('estado', ['pendiente', 'preparando', 'enviado'])
+            ->whereIn('estado', ['pendiente', 'confirmado', 'preparando', 'enviado'])
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(fn (Pedido $pedido) => $this->pedidoResource($pedido, $repartidor))
@@ -377,17 +377,21 @@ class DeliveryOrdenController extends Controller
             ], 403);
         }
 
-        if ($pedido->estado !== 'preparando') {
+        $updated = Pedido::withoutGlobalScope(OwnerScope::class)
+            ->whereKey($pedido->id)
+            ->where('repartidor_id', $request->user()->id)
+            ->whereIn('estado', ['preparando', 'enviado'])
+            ->whereNull('hora_recogido')
+            ->update(['estado' => 'enviado', 'hora_recogido' => now()]);
+
+        if ($updated !== 1) {
             return response()->json([
                 'success' => false,
                 'message' => 'El pedido no está listo para recoger.',
             ], 409);
         }
 
-        $pedido->update([
-            'estado' => 'enviado',
-            'hora_recogido' => now(),
-        ]);
+        $pedido->refresh();
 
         $pedido->load(['conversacion', 'items.producto', 'pickupStore', 'ownerStore']);
         broadcast(new DeliveryOrderPoolUpdated($pedido, 'recogido'));
@@ -423,10 +427,10 @@ class DeliveryOrdenController extends Controller
             ], 403);
         }
 
-        if ($pedido->estado !== 'enviado') {
+        if ($pedido->estado !== 'enviado' || $pedido->hora_recogido === null) {
             return response()->json([
                 'success' => false,
-                'message' => 'El pedido debe estar en estado enviado para marcarlo como entregado.',
+                'message' => 'Debes confirmar el retiro antes de entregar.',
             ], 409);
         }
 
@@ -439,7 +443,7 @@ class DeliveryOrdenController extends Controller
             DB::transaction(function () use ($request, $pedido, $photoPath): void {
                 $locked = Pedido::withoutGlobalScope(OwnerScope::class)->lockForUpdate()->findOrFail($pedido->id);
                 abort_unless((int) $locked->repartidor_id === (int) $request->user()->id, 403);
-                abort_unless($locked->estado === 'enviado', 409, 'El pedido ya no está en reparto.');
+                abort_unless($locked->estado === 'enviado' && $locked->hora_recogido !== null, 409, 'El pedido ya no está en reparto.');
                 $pedido->setRawAttributes($locked->getAttributes(), true);
 
                 $pedido->update([
@@ -619,7 +623,7 @@ class DeliveryOrdenController extends Controller
         $activos = Pedido::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->where('repartidor_id', $repartidorUserId)
-            ->whereIn('estado', ['pendiente', 'preparando', 'enviado'])
+            ->whereIn('estado', ['pendiente', 'confirmado', 'preparando', 'enviado'])
             ->count();
 
         return $activos >= (int) $repartidor->capacidad_max;

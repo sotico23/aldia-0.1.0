@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class TelegramSalesAutomationController extends Controller
 {
@@ -22,19 +23,21 @@ class TelegramSalesAutomationController extends Controller
 
         abort_unless(is_array($event) && ($event['expires'] ?? 0) >= now()->timestamp
             && isset($event['scope'], $event['chat_id'], $event['store_id'], $event['user_id'], $event['action'], $event['bot_id'], $event['id'], $event['query'])
-            && in_array($event['action'], ['stock', 'precio', 'photo'], true)
+            && in_array($event['action'], ['stock', 'precio', 'photo', 'inventory'], true)
             && $automation->enabled($event['scope'], $event['store_id']), 401);
         $user = $automation->actor($event);
         abort_unless($user && $automation->botToken($event), 403);
 
         try {
             return response()->json($automation->execute($event, $user));
+        } catch (ValidationException $exception) {
+            return response()->json(['message' => implode(' ', array_merge(...array_values($exception->errors())))]);
         } catch (AuthorizationException) {
             return response()->json(['message' => 'Tu usuario no tiene permiso para esta operación.']);
         } catch (\Throwable $exception) {
             Log::warning('Telegram sales automation processing failed', ['type' => $exception::class]);
 
-            return response()->json(['message' => 'No pude procesar la solicitud. Revisa la imagen o la configuración del proveedor y vuelve a intentar.']);
+            return response()->json(['message' => 'No pude completar la operación. Comprueba los datos y vuelve a intentar.']);
         }
     }
 }

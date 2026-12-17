@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Check,
@@ -20,7 +19,7 @@ import {
     Tags,
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
-import { BulkActions } from '@/components/shared/BulkActions';
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { SectionPanel } from '@/components/shared/SectionPanel';
 import { TruncatedText } from '@/components/shared/TruncatedText';
 import { Badge } from '@/components/ui/badge';
@@ -47,7 +46,14 @@ import {
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { WhatsAppButton } from '@/components/whatsapp-button';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
+import {
+    exportExcel as clientesExportExcel,
+    exportMethod as clientesExportCsv,
+    importExcel as clientesImportExcel,
+    importMethod as clientesImportCsv,
+} from '@/routes/clientes';
 import type { BreadcrumbItem } from '@/types';
 
 interface Categoria {
@@ -106,6 +112,8 @@ export default function Index({
     const canCreate = hasPermission('comercial.clientes.create');
     const canEdit = hasPermission('comercial.clientes.edit');
     const canDelete = hasPermission('comercial.clientes.delete');
+    const canExport = hasPermission('comercial.clientes.export');
+    const canImport = hasPermission('comercial.clientes.import');
     const [previewCliente, setPreviewCliente] = useState<string | null>(null);
     const [isOpen, setIsOpen] = useState(false);
     const [isViewOpen, setIsViewOpen] = useState(false);
@@ -318,14 +326,19 @@ export default function Index({
                             </p>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                            <BulkActions
-                                baseUrl="/clientes"
+                        <div className="flex flex-wrap items-center gap-2">
+                            <DataToolsDropdown
+                                modelName="Clientes"
+                                canExport={canExport}
+                                canImport={canImport}
+                                exportCsvUrl={clientesExportCsv.url()}
+                                exportExcelUrl={clientesExportExcel.url()}
+                                importCsvUrl={clientesImportCsv.url()}
+                                importExcelUrl={clientesImportExcel.url()}
                                 filters={{
                                     search: searchTerm,
                                     categoria_id: categoriaFilter,
                                 }}
-                                modelName="Clientes"
                             />
 
                             {canCreate && (

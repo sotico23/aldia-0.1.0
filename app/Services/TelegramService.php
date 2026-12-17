@@ -173,7 +173,7 @@ class TelegramService
         }
     }
 
-    public function setWebhook(string $webhookUrl, string $secret): array
+    public function setWebhook(string $webhookUrl, string $secret, ?string $replaceFromDigest = null): array
     {
         $token = $this->getToken();
 
@@ -187,21 +187,24 @@ class TelegramService
         $botId = explode(':', $token, 2)[0];
 
         return Cache::lock('telegram:webhook:'.hash('sha256', $botId), 30)
-            ->get(fn (): array => $this->registerWebhook($token, $webhookUrl, $secret)) ?: [
+            ->get(fn (): array => $this->registerWebhook($token, $webhookUrl, $secret, $replaceFromDigest)) ?: [
                 'success' => false,
                 'webhook_status' => 'unknown',
                 'message' => 'Ya se está configurando el webhook de este bot. Intenta nuevamente.',
             ];
     }
 
-    private function registerWebhook(string $token, string $webhookUrl, string $secret): array
+    private function registerWebhook(string $token, string $webhookUrl, string $secret, ?string $replaceFromDigest): array
     {
-        $status = $this->webhookStatus($token, $webhookUrl)['webhook_status'];
-        if (in_array($status, ['unknown', 'different'], true)) {
+        $current = $this->webhookInfo($token);
+        $different = $current !== null && $current !== '' && $current !== $webhookUrl;
+        $matches = $replaceFromDigest !== null && $current !== null
+            && hash_equals($replaceFromDigest, hash('sha256', $current));
+        if ($current === null || ($different && ! $matches) || ($replaceFromDigest !== null && ! $matches)) {
             return [
                 'success' => false,
-                'webhook_status' => $status,
-                'message' => $status === 'different'
+                'webhook_status' => $current === null ? 'unknown' : 'different',
+                'message' => $current !== null
                     ? 'Este bot ya tiene otro webhook activo. Revisa su configuración antes de migrarlo.'
                     : 'No se pudo consultar el webhook actual. Intenta nuevamente.',
             ];
@@ -394,7 +397,7 @@ class TelegramService
         } catch (\Exception $e) {
             Log::error('Telegram sendMessage error', [
                 'chat_id' => $chatId,
-                'error' => $e->getMessage(),
+                'type' => $e::class,
             ]);
 
             return [

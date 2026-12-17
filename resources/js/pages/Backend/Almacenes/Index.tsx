@@ -1,6 +1,4 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, router, useForm } from '@inertiajs/react';
-import { FileSpreadsheet, Download, Upload } from 'lucide-react';
 import {
     Check,
     Pencil,
@@ -17,8 +15,9 @@ import {
     Warehouse,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo } from 'react';
 
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { SectionPanel } from '@/components/shared/SectionPanel';
 import type { PanelTone } from '@/components/shared/SectionPanel';
 import { TruncatedText } from '@/components/shared/TruncatedText';
@@ -38,19 +37,19 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Pagination from '@/components/ui/Pagination';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
+import {
+    exportExcel as almacenesExportExcel,
+    exportMethod as almacenesExportCsv,
+    importExcel as almacenesImportExcel,
+    importMethod as almacenesImportCsv,
+} from '@/routes/almacenes';
 import type { BreadcrumbItem } from '@/types';
 
 interface Empleado {
@@ -139,6 +138,8 @@ export default function Index({
     const canCreate = hasPermission('inventario.almacenes.create');
     const canEdit = hasPermission('inventario.almacenes.edit');
     const canDelete = hasPermission('inventario.almacenes.delete');
+    const canExport = hasPermission('inventario.almacenes.export');
+    const canImport = hasPermission('inventario.almacenes.import');
 
     const [isOpen, setIsOpen] = useState(false);
     const [isViewOpen, setIsViewOpen] = useState(false);
@@ -180,8 +181,6 @@ export default function Index({
 
     const [previewImagenes, setPreviewImagenes] = useState<string[]>([]);
     const [previewVideo, setPreviewVideo] = useState<string | null>(null);
-    const csvInputRef = useRef<HTMLInputElement>(null);
-    const excelInputRef = useRef<HTMLInputElement>(null);
 
     const almacenesFiltrados = useMemo(() => {
         return almacenes.data.filter((a) => {
@@ -387,61 +386,13 @@ export default function Index({
         }
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const handleExportCsv = () => {
-        window.location.href = '/almacenes/export';
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const handleExportExcel = () => {
-        window.location.href = '/almacenes/export-excel';
-    };
-
-    const handleImportCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        e.target.value = '';
-
-        const formData = new FormData();
-        formData.append('archivo', file);
-
-        router.post('/almacenes/import', formData, {
-            onSuccess: () => {
-                alert('Importación CSV completada');
-            },
-            onError: (err) => {
-                console.error(err);
-                alert('Error al importar CSV: ' + Object.values(err)[0]);
-            },
-        });
-    };
-
-    const handleImportExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        e.target.value = '';
-
-        const formData = new FormData();
-        formData.append('archivo', file);
-
-        router.post('/almacenes/import-excel', formData, {
-            onSuccess: () => {
-                alert('Importación Excel completada');
-            },
-            onError: (err) => {
-                console.error(err);
-                alert('Error al importar Excel: ' + Object.values(err)[0]);
-            },
-        });
-    };
-
     return (
         <>
             <Head title="Almacenes" />
             <AppLayout breadcrumbs={breadcrumbs}>
                 <TooltipProvider delayDuration={200}>
                     <div className="flex flex-col gap-4 p-4">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                                 <h1 className="text-2xl font-bold">
                                     Almacenes
@@ -450,69 +401,30 @@ export default function Index({
                                     Gestión de almacenes
                                 </p>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                                <div className="flex items-center gap-2">
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                className="h-9 gap-2 rounded-xl border-muted-foreground/10 font-bold"
-                                            >
-                                                <Download className="h-4 w-4 text-primary" />
-                                                <span>Herramientas</span>
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent
-                                            align="end"
-                                            className="w-48"
-                                        >
-                                            <DropdownMenuItem
-                                                onSelect={(e) => {
-                                                    e.preventDefault();
-                                                    csvInputRef.current?.click();
-                                                }}
-                                            >
-                                                <Upload className="mr-2 h-4 w-4" />
-                                                Importar CSV
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem
-                                                onSelect={(e) => {
-                                                    e.preventDefault();
-                                                    excelInputRef.current?.click();
-                                                }}
-                                            >
-                                                <FileSpreadsheet className="mr-2 h-4 w-4" />
-                                                Importar Excel
-                                            </DropdownMenuItem>
-                                            <DropdownMenuSeparator />
-                                            <DropdownMenuItem
-                                                onClick={() =>
-                                                    (window.location.href =
-                                                        '/almacenes/export')
-                                                }
-                                            >
-                                                <FileSpreadsheet className="mr-2 h-4 w-4" />
-                                                Exportar CSV
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem
-                                                onClick={() =>
-                                                    (window.location.href =
-                                                        '/almacenes/export-excel')
-                                                }
-                                            >
-                                                <FileSpreadsheet className="mr-2 h-4 w-4" />
-                                                Exportar Excel
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                    {canCreate && (
-                                        <Button onClick={handleNew}>
-                                            <Plus className="mr-2 h-4 w-4" />{' '}
-                                            Nuevo
-                                        </Button>
-                                    )}
-                                </div>
+                            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                                <DataToolsDropdown
+                                    modelName="Almacenes"
+                                    canExport={canExport}
+                                    canImport={canImport}
+                                    exportCsvUrl={almacenesExportCsv.url()}
+                                    exportExcelUrl={almacenesExportExcel.url()}
+                                    importCsvUrl={almacenesImportCsv.url()}
+                                    importExcelUrl={almacenesImportExcel.url()}
+                                    filters={{
+                                        search: filtros.busqueda,
+                                        tipo: filtros.tipo,
+                                        activo: filtros.activo,
+                                    }}
+                                />
+                                {canCreate && (
+                                    <Button
+                                        onClick={handleNew}
+                                        className="h-9 rounded-full bg-primary px-5 font-bold shadow-lg shadow-primary/20 transition-all hover:bg-primary/90"
+                                    >
+                                        <Plus className="mr-2 h-4 w-4" />{' '}
+                                        Nuevo
+                                    </Button>
+                                )}
                             </div>
                         </div>
                         <Card>
@@ -1107,22 +1019,6 @@ export default function Index({
                     </div>
                 </TooltipProvider>
             </AppLayout>
-
-            {/* Hidden file inputs for imports — outside dropdown to avoid focus loss */}
-            <input
-                ref={csvInputRef}
-                type="file"
-                accept=".csv,.txt"
-                onChange={handleImportCsv}
-                className="hidden"
-            />
-            <input
-                ref={excelInputRef}
-                type="file"
-                accept=".xlsx,.xls"
-                onChange={handleImportExcel}
-                className="hidden"
-            />
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
                 <DialogContent className="max-h-[90vh] max-w-[95vw] overflow-y-auto border-none shadow-2xl md:max-w-2xl">

@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import axios from 'axios';
 import {
@@ -38,7 +37,7 @@ import {
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 import lookupProductByBarcode from '@/actions/App/Http/Controllers/Backend/ProductoBarcodeController';
-import { BulkActions } from '@/components/shared/BulkActions';
+import { DataToolsDropdown } from '@/components/shared/DataToolsDropdown';
 import { SectionPanel } from '@/components/shared/SectionPanel';
 import { TruncatedText } from '@/components/shared/TruncatedText';
 import { Badge } from '@/components/ui/badge';
@@ -69,8 +68,15 @@ import { Switch } from '@/components/ui/switch';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
+import {
+    exportExcel as productosExportExcel,
+    exportMethod as productosExportCsv,
+    importExcel as productosImportExcel,
+    importMethod as productosImportCsv,
+} from '@/routes/productos';
 import type { BreadcrumbItem } from '@/types';
 
 interface Categoria {
@@ -401,6 +407,8 @@ export default function Index({
     const canCreate = hasPermission('comercial.productos.create');
     const canEdit = hasPermission('comercial.productos.edit');
     const canDelete = hasPermission('comercial.productos.delete');
+    const canExport = hasPermission('comercial.productos.export');
+    const canImport = hasPermission('comercial.productos.import');
     const { currency } = useCountry();
     const stepPrecio = currency.decimals === 0 ? '1' : '0.01';
     const normalizarPrecio = (valor: number | string | null | undefined) => {
@@ -1562,9 +1570,15 @@ export default function Index({
                             </p>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                            <BulkActions
-                                baseUrl="/productos"
+                        <div className="flex flex-wrap items-center gap-2">
+                            <DataToolsDropdown
+                                modelName="Productos"
+                                canExport={canExport}
+                                canImport={canImport}
+                                exportCsvUrl={productosExportCsv.url()}
+                                exportExcelUrl={productosExportExcel.url()}
+                                importCsvUrl={productosImportCsv.url()}
+                                importExcelUrl={productosImportExcel.url()}
                                 filters={{
                                     search: searchTerm,
                                     categoria_id: categoriaFilter,
@@ -1574,7 +1588,6 @@ export default function Index({
                                             ? almacenFilter
                                             : '',
                                 }}
-                                modelName="Productos"
                             />
 
                             {canCreate && (

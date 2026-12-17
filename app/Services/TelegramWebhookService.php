@@ -24,8 +24,7 @@ class TelegramWebhookService
             return $this->processUpdate($update, $channelConfig, $botScope);
         } catch (\Throwable $e) {
             Log::error('TelegramWebhookService: unexpected error', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
+                'type' => $e::class,
             ]);
 
             return ['status' => 'ok'];
@@ -63,6 +62,13 @@ class TelegramWebhookService
 
         if ($token) {
             return $this->linkAccount($token, $chatIdStr, $channelConfig, $botScope);
+        }
+
+        $automation = app(TelegramSalesAutomation::class);
+        if ($botScope === ChannelConfigService::SCOPE_GLOBAL && $automation->enabled($botScope)) {
+            $link = app(ChannelConfigService::class)->activeTelegramLink($botScope, $chatIdStr);
+
+            return $this->dispatchSalesAutomation($update, $channelConfig, $botScope, $link);
         }
 
         if ($text === '/start') {
@@ -165,18 +171,25 @@ class TelegramWebhookService
 
         $token = $config['bot_token'] ?? '';
         $userId = (int) ($link['linked_by_user_id'] ?? 0);
+        $text = trim((string) ($message['text'] ?? ''));
         if (! $link || ! $userId) {
-            $this->sendTelegramMessage($token, $chatId, 'Vincula este chat desde Canales en RedCliente para usar stock, precios y ventas.');
+            $reply = 'Vincula este chat desde Canales en RedCliente para usar stock, precios y ventas.';
+            if ($scope === ChannelConfigService::SCOPE_GLOBAL) {
+                $reply = TelegramInventoryCommands::menu()."\n\n".$reply;
+            }
+            $this->sendTelegramMessage($token, $chatId, $reply);
 
             return ['status' => 'unlinked'];
         }
 
-        $text = trim((string) ($message['text'] ?? ''));
         $photos = $message['photo'] ?? [];
         $photo = is_array($photos) && $photos !== [] ? end($photos) : null;
         if (is_array($photo) && is_string($photo['file_id'] ?? null)) {
             $action = 'photo';
             $query = $photo['file_id'];
+        } elseif ($scope === ChannelConfigService::SCOPE_GLOBAL) {
+            $action = 'inventory';
+            $query = Str::limit(preg_replace('/\s+/u', ' ', $text) ?? '', 1200, '');
         } elseif (preg_match('/^\/(stock|precio)(?:@[a-zA-Z0-9_]+)?\s+(.{1,200})$/uD', $text, $matches)) {
             [, $action, $query] = $matches;
         } else {
@@ -197,6 +210,11 @@ class TelegramWebhookService
             'query' => trim($query),
             'id' => (string) Str::ulid(),
         ];
+        if (! app(TelegramSalesAutomation::class)->enabled($scope, $event['store_id'])) {
+            $this->sendTelegramMessage($token, $chatId, 'Este bot aún no está habilitado para tu tienda.');
+
+            return ['status' => 'ignored'];
+        }
         if (! app(TelegramSalesAutomation::class)->actor($event) || ! is_int($updateId)) {
             return ['status' => 'ignored'];
         }
@@ -604,7 +622,7 @@ class TelegramWebhookService
         } catch (\Exception $e) {
             Log::error('TelegramWebhookService: error sending Telegram message', [
                 'chat_id' => $chatId,
-                'error' => $e->getMessage(),
+                'type' => $e::class,
             ]);
         }
     }

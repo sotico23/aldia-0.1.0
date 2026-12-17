@@ -18,6 +18,8 @@ class TelegramSetWebhookCommand extends Command
                             {--bot=global : Bot to configure (global or custom)}
                             {--owner= : Owner id for a custom bot}
                             {--webhook= : Optional assertion of the canonical webhook URL}
+                            {--replace-from-digest= : Replace the official webhook only if its current SHA-256 matches}
+                            {--digest : Show only the current webhook host, digest and pending updates}
                             {--info : Show getWebhookInfo instead of setting it}';
 
     protected $description = 'Configure the Telegram bot webhook so /start deep links reach Laravel and close the channel linking cycle';
@@ -39,8 +41,15 @@ class TelegramSetWebhookCommand extends Command
             return self::INVALID;
         }
 
-        if ($this->option('info')) {
+        if ($this->option('digest') || $this->option('info')) {
             return $this->getInfo($token);
+        }
+
+        $digest = $this->option('replace-from-digest');
+        if ($digest !== null && ($isCustom || ! preg_match('/^[a-f0-9]{64}$/D', $digest))) {
+            $this->error('La huella SHA-256 solo se admite para la migración explícita del Bot Oficial.');
+
+            return self::INVALID;
         }
 
         if ($isCustom && ! $channels->isCustomTelegram($credential)) {
@@ -74,7 +83,7 @@ class TelegramSetWebhookCommand extends Command
         }
         $credential->save();
 
-        $result = $telegram->withToken($token)->setWebhook($url, $credential->telegram_webhook_secret);
+        $result = $telegram->withToken($token)->setWebhook($url, $credential->telegram_webhook_secret, $digest);
         if ($result['success']) {
             $this->info($result['message']);
 
@@ -98,6 +107,14 @@ class TelegramSetWebhookCommand extends Command
 
             if ($response->successful() && ($body['ok'] ?? false)) {
                 $info = $body['result'];
+                if ($this->option('digest')) {
+                    $url = (string) ($info['url'] ?? '');
+                    $this->info('Host: '.(parse_url($url, PHP_URL_HOST) ?: '(sin webhook)'));
+                    $this->info('SHA-256: '.hash('sha256', $url));
+                    $this->info('Actualizaciones pendientes: '.(int) ($info['pending_update_count'] ?? 0));
+
+                    return self::SUCCESS;
+                }
                 $this->info('Webhook URL: '.($info['url'] ?: '(vacío — sin webhook configurado)'));
                 $this->info('Pending updates: '.($info['pending_update_count'] ?? 0));
                 $this->info('Último error: '.($info['last_error_message'] ?? 'ninguno'));
