@@ -13,17 +13,16 @@
             <p class="text-sm text-muted-foreground">Gestión de SKUs, inventario, variantes y precios.</p>
         </div>
         <div class="flex w-full flex-wrap gap-2 sm:w-auto">
-            @can('comercial.productos.export')
-                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('productos.export', $filtrosExport) }}">Exportar CSV</a>
-                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('productos.exportExcel', $filtrosExport) }}">Exportar Excel</a>
-            @endcan
-            @can('comercial.productos.import')
-                <form class="flex w-full flex-wrap items-end gap-2 sm:w-auto" wire:submit="importar">
-                    <input class="{{ $button }} w-full sm:w-auto" type="file" wire:model="archivo" accept=".csv,.txt,.xls,.xlsx" required>
-                    <button type="submit" class="{{ $button }} w-full justify-center sm:w-auto" wire:loading.attr="disabled" wire:target="archivo,importar">Importar</button>
-                    @error('archivo') <span class="w-full text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
-                </form>
-            @endcan
+            <x-data-tools-dropdown
+                model-name="Productos"
+                label="Herramientas"
+                :export-csv-url="route('productos.export', $filtrosExport)"
+                :export-excel-url="route('productos.exportExcel', $filtrosExport)"
+                :can-export="(bool) auth()->user()?->can('comercial.productos.export')"
+                :can-import="(bool) auth()->user()?->can('comercial.productos.import')"
+                import-method="importar"
+                :max-size-mb="12"
+            />
             @can('comercial.productos.create')
                 <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nueva">Nuevo producto</button>
             @endcan
@@ -31,8 +30,11 @@
     </div>
 
     @if($mensaje)
-        <p class="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700" role="status">{{ $mensaje }}</p>
+        <p class="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300" role="status">{{ $mensaje }}</p>
     @endif
+    @error('archivo')
+        <p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{{ $message }}</p>
+    @enderror
 
     <section class="space-y-4 rounded-lg border border-border bg-card p-4" aria-labelledby="listado-productos">
         <div class="flex flex-wrap items-center justify-between gap-2">

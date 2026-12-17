@@ -20,6 +20,13 @@ class Repartidor extends Model
 
     protected $table = 'repartidores';
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $repartidor): void {
+            $repartidor->comision_pct ??= MasterAppConfig::getConfig()->default_commission_pct;
+        });
+    }
+
     /** Rol Spatie asignado automáticamente a repartidores de empresa. */
     public const DEFAULT_ROLE = 'Repartidor';
 

@@ -181,7 +181,7 @@ export function DataToolsDropdown({
         'flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 focus:bg-primary/8 focus:text-primary';
 
     return (
-        <div className={cn('flex items-center', className)}>
+        <div className={cn('flex w-full items-center sm:w-auto', className)}>
             {showImportCsv && (
                 <input
                     ref={csvInputRef}
@@ -209,7 +209,7 @@ export function DataToolsDropdown({
                         size="sm"
                         disabled={disabled || importing !== null}
                         className={cn(
-                            'group h-9 gap-2 rounded-full border-border/60 bg-background px-4 text-sm font-bold shadow-sm transition-colors hover:bg-muted',
+                            'group h-9 w-full justify-center gap-2 rounded-full border-border/60 bg-background px-4 text-sm font-bold shadow-sm transition-colors hover:bg-muted sm:w-auto',
                             triggerClassName,
                         )}
                     >

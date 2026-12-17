@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\MasterAppConfig;
-use App\Models\PedidoRecibido;
+use App\Models\Pedido;
+use App\Models\Repartidor;
 use App\Models\RoadReport;
-use App\Models\User;
+use App\Scopes\OwnerScope;
+use App\Support\ApkBranding;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,31 +31,20 @@ class MasterConfigController extends Controller
             ], 403);
         }
 
-        // Métricas de Repartidores
-        $repartidoresQuery = User::where(function ($q) {
-            $q->whereHas('roles', fn ($r) => $r->where('name', 'Repartidor'))
-                ->orWhere('driver_type', 'freelancer');
-        });
+        $flota = Repartidor::withoutGlobalScope(OwnerScope::class);
+        $totalRepartidores = (clone $flota)->count();
+        $repartidoresOnline = (clone $flota)->where('is_online', true)->count();
+        $repartidoresPendientes = (clone $flota)->where('approval_status', Repartidor::APPROVAL_PENDING)->count();
+        $repartidoresAprobados = (clone $flota)->where('approval_status', Repartidor::APPROVAL_APPROVED)->count();
 
-        $totalRepartidores = (clone $repartidoresQuery)->count();
-        $repartidoresOnline = (clone $repartidoresQuery)->where('is_online', true)->count();
-        $repartidoresPendientes = User::where('approval_status', 'pending')->count();
-        $repartidoresAprobados = User::where('approval_status', 'approved')->count();
-
-        // Métricas de Entregas y Pedidos
-        $pedidosActivos = 0;
-        $poolPedidos = 0;
-        $totalEntregasHoy = 0;
-
-        try {
-            if (class_exists(PedidoRecibido::class)) {
-                $pedidosActivos = PedidoRecibido::whereIn('estado', ['en_camino', 'asignado', 'preparando'])->count();
-                $poolPedidos = PedidoRecibido::where('estado', 'pool')->count();
-                $totalEntregasHoy = PedidoRecibido::whereDate('created_at', now()->today())->count();
-            }
-        } catch (\Throwable $e) {
-            // Silencioso si la tabla difiere
-        }
+        $pedidos = Pedido::withoutGlobalScope(OwnerScope::class);
+        $pedidosActivos = (clone $pedidos)->whereNotNull('repartidor_id')
+            ->where('estado', 'enviado')->whereNotNull('hora_recogido')->count();
+        $poolPedidos = (clone $pedidos)->disponibleEnPool()->count();
+        $inicio = today();
+        $totalEntregasHoy = (clone $pedidos)->whereNotNull('repartidor_id')
+            ->where('estado', 'entregado')->where('hora_entregado', '>=', $inicio)
+            ->where('hora_entregado', '<', $inicio->copy()->addDay())->count();
 
         // Reportes viales activos en las últimas 6 horas
         $reportesVialesActivos = RoadReport::where('is_active', true)
@@ -88,7 +79,7 @@ class MasterConfigController extends Controller
                 'reportes_viales_activos' => $reportesVialesActivos,
                 'rendimiento_sistema' => [
                     'database_status' => $dbConnected ? 'online' : 'error',
-                    'websocket_reverb' => 'online',
+                    'websocket_reverb' => 'unknown',
                     'memory_usage' => $memoryUsage,
                     'php_version' => PHP_VERSION,
                     'environment' => config('app.env'),
@@ -138,7 +129,7 @@ class MasterConfigController extends Controller
             'require_rut' => ['nullable', 'boolean'],
             'require_vehicle' => ['nullable', 'boolean'],
             'default_coverage_radius_km' => ['nullable', 'numeric', 'min:1', 'max:100'],
-            'default_commission_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'default_commission_pct' => ['sometimes', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'require_manual_approval' => ['nullable', 'boolean'],
             'registration_success_message' => ['nullable', 'string', 'max:255'],
             'terms_conditions_url' => ['nullable', 'string', 'max:255'],
@@ -153,7 +144,17 @@ class MasterConfigController extends Controller
             $validated['app_icon_url'] = Storage::disk('public')->url($path);
         }
 
-        $config->update(array_filter($validated, fn ($val) => $val !== null));
+        DB::transaction(function () use ($config, $validated): void {
+            $locked = MasterAppConfig::query()->lockForUpdate()->findOrFail($config->id);
+            $locked->update(array_filter($validated, fn ($val) => $val !== null));
+
+            if (isset($validated['default_commission_pct'])) {
+                Repartidor::withoutGlobalScope(OwnerScope::class)
+                    ->where(function ($query) use ($validated) {
+                        $query->whereNull('comision_pct')->orWhere('comision_pct', '!=', $validated['default_commission_pct']);
+                    })->update(['comision_pct' => $validated['default_commission_pct']]);
+            }
+        });
 
         return response()->json([
             'message' => 'Configuración Master actualizada correctamente',
@@ -172,7 +173,7 @@ class MasterConfigController extends Controller
 
         return response()->json([
             'app_name' => $config->app_name,
-            'apk_branding' => \App\Support\ApkBranding::all(),
+            'apk_branding' => ApkBranding::all(),
             'app_icon_url' => $config->app_icon_url,
             'require_rut' => (bool) $config->require_rut,
             'require_vehicle' => (bool) $config->require_vehicle,

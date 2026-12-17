@@ -141,3 +141,41 @@ test('un pedido ya entregado conserva la ganancia congelada al cambiar la comisi
             ->assertJsonPath('resumen.total_ganado', 800)
             ->assertJsonPath('resumen.comision_pct', 65);
     });
+
+test('master sincroniza la comisión global con perfiles existentes y nuevos', function (float $pct) {
+    Role::findOrCreate('Master', 'web');
+    $this->admin->assignRole('Master');
+    Sanctum::actingAs($this->admin);
+    $this->postJson('/api/v1/master/config', ['default_commission_pct' => $pct])->assertOk();
+    expect((float) $this->driver->refresh()->comision_pct)->toBe($pct)
+        ->and($this->driver->gananciaEstimada(10000))->toEqual(round(100 * $pct));
+
+    $nuevo = Repartidor::factory()->create(['owner_id' => $this->seller->id, 'comision_pct' => null]);
+    expect((float) $nuevo->comision_pct)->toBe($pct);
+    $this->postJson('/api/v1/master/config', ['default_commission_pct' => 101])->assertUnprocessable();
+
+    Sanctum::actingAs($this->driverUser);
+    $this->getJson('/api/v1/delivery/me')->assertOk()->assertJsonPath('repartidor.comision_pct', fn ($v) => (float) $v === $pct);
+    $this->postJson('/api/v1/master/config', ['default_commission_pct' => 99])->assertForbidden();
+})->with([0.0, 50.25, 100.0]);
+
+test('master muestra flota global, retiros reales, pool visible y entregas por hora de entrega', function () {
+    Role::findOrCreate('Master', 'web');
+    $this->admin->assignRole('Master');
+    Repartidor::factory()->create(['owner_id' => $this->seller->id, 'approval_status' => Repartidor::APPROVAL_PENDING, 'is_online' => false]);
+    $base = ['owner_id' => $this->seller->id, 'repartidor_id' => $this->driverUser->id];
+    Pedido::factory()->create($base + ['estado' => 'enviado', 'hora_recogido' => now()]);
+    Pedido::factory()->create($base + ['estado' => 'enviado', 'hora_recogido' => null]);
+    Pedido::factory()->create($base + ['estado' => 'entregado', 'created_at' => today()->subDay(), 'hora_entregado' => now()]);
+    Pedido::factory()->create($base + ['estado' => 'entregado', 'hora_entregado' => today()->subDay()]);
+    Pedido::factory()->create(['estado' => 'preparando', 'repartidor_id' => null]);
+    Pedido::factory()->create(['estado' => 'preparando', 'pool_bloqueado' => true]);
+    Sanctum::actingAs($this->admin);
+    $this->getJson('/api/v1/master/dashboard')->assertOk()
+        ->assertJsonPath('metrics.repartidores.total', 2)
+        ->assertJsonPath('metrics.repartidores.online', 1)
+        ->assertJsonPath('metrics.repartidores.pendientes', 1)
+        ->assertJsonPath('metrics.pedidos.activos', 1)
+        ->assertJsonPath('metrics.pedidos.pool', 1)
+        ->assertJsonPath('metrics.pedidos.entregas_hoy', 1);
+});

@@ -12,10 +12,16 @@
             <p class="text-sm text-muted-foreground">Clasificación y configuración de visualización.</p>
         </div>
         <div class="flex w-full flex-wrap gap-2 sm:w-auto">
-            @can('comercial.categorias.export')
-                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('categorias.export', array_filter(['search' => $busqueda, 'tipo' => $tipo, 'marketplace' => $marketplace])) }}">Exportar CSV</a>
-                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('categorias.exportExcel', array_filter(['search' => $busqueda, 'tipo' => $tipo, 'marketplace' => $marketplace])) }}">Exportar Excel</a>
-            @endcan
+            <x-data-tools-dropdown
+                model-name="Categorías"
+                label="Herramientas"
+                :export-csv-url="route('categorias.export', array_filter(['search' => $busqueda, 'tipo' => $tipo, 'marketplace' => $marketplace]))"
+                :export-excel-url="route('categorias.exportExcel', array_filter(['search' => $busqueda, 'tipo' => $tipo, 'marketplace' => $marketplace]))"
+                :can-export="(bool) auth()->user()?->can('comercial.categorias.export')"
+                :can-import="(bool) auth()->user()?->can('comercial.categorias.import')"
+                import-method="importar"
+                :max-size-mb="12"
+            />
             @can('comercial.categorias.create')
                 <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nueva">Nueva categoría</button>
             @endcan
@@ -23,8 +29,11 @@
     </div>
 
     @if($mensaje)
-        <p class="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700" role="status">{{ $mensaje }}</p>
+        <p class="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300" role="status">{{ $mensaje }}</p>
     @endif
+    @error('archivo')
+        <p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{{ $message }}</p>
+    @enderror
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         @foreach(['Total' => $resumen['total'], 'Activas' => $resumen['activas'], 'En marketplace' => $resumen['marketplace'], 'Tipos' => $resumen['tipos']] as $label => $value)

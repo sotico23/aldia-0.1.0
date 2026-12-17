@@ -4,6 +4,7 @@ namespace App\Livewire\Categorias;
 
 use App\Helpers\SearchHelper;
 use App\Http\Controllers\Backend\CategoriaController;
+use App\Imports\CategoriasImport;
 use App\Models\Categoria;
 use App\Models\PublicProfile;
 use Illuminate\Contracts\View\View;
@@ -16,6 +17,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
 
 #[Title('Categorías')]
 class Index extends Component
@@ -42,6 +44,8 @@ class Index extends Component
     public array $form = [];
 
     public $imagen = null;
+
+    public $archivo = null;
 
     public function boot(): void
     {
@@ -123,6 +127,24 @@ class Index extends Component
         Gate::authorize('comercial.categorias.delete');
         $controller->eliminarCategoria($this->categorias()->findOrFail($id));
         $this->mensaje = 'Categoría eliminada.';
+        $this->resetPage();
+    }
+
+    public function importar(): void
+    {
+        Gate::authorize('comercial.categorias.import');
+        $this->validate([
+            'archivo' => 'required|file|mimes:csv,txt,xlsx,xls|max:12288',
+        ]);
+
+        try {
+            Excel::import(new CategoriasImport, $this->archivo);
+            $this->mensaje = 'Importación completada.';
+        } catch (\Throwable $exception) {
+            $this->mensaje = 'Error en la importación: '.$exception->getMessage();
+        }
+
+        $this->reset('archivo');
         $this->resetPage();
     }
 

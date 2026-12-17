@@ -112,7 +112,6 @@ class DriverRegistrationService
             'is_online' => false,
             'estado' => 'offline',
             'capacidad_max' => 1,
-            'comision_pct' => 80.00,
         ]));
     }
 

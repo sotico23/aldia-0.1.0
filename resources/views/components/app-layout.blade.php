@@ -46,6 +46,73 @@
                         if (window.innerWidth >= 1280) this.rightSidebarOpen = false;
                     },
                 }));
+                Alpine.data('dataToolsDropdown', () => ({
+                    open: false,
+                    importing: false,
+                    error: '',
+                    importMethod: 'importar',
+                    importProperty: 'archivo',
+                    maxSizeMb: 12,
+                    modelName: 'Registros',
+                    init() {
+                        const dataset = this.$el.dataset;
+                        this.importMethod = dataset.importMethod || 'importar';
+                        this.importProperty = dataset.importProperty || 'archivo';
+                        this.maxSizeMb = Number(dataset.maxSizeMb) || 12;
+                        this.modelName = dataset.modelName || 'Registros';
+                    },
+                    toggle() {
+                        if (this.importing) return;
+                        this.error = '';
+                        this.open = !this.open;
+                    },
+                    close() {
+                        this.open = false;
+                    },
+                    chooseFile() {
+                        if (this.importing) return;
+                        this.error = '';
+                        this.open = false;
+                        this.$refs.fileInput.click();
+                    },
+                    handleFile(event) {
+                        const input = event.target;
+                        const file = input.files && input.files[0];
+                        input.value = '';
+                        if (!file) return;
+
+                        const name = file.name.toLowerCase();
+                        const valid = name.endsWith('.csv') || name.endsWith('.txt') || name.endsWith('.xlsx') || name.endsWith('.xls');
+                        if (!valid) {
+                            this.error = 'Selecciona un archivo CSV o Excel válido.';
+                            return;
+                        }
+                        if (file.size > this.maxSizeMb * 1024 * 1024) {
+                            this.error = 'El archivo supera el tamaño máximo de ' + this.maxSizeMb + ' MB.';
+                            return;
+                        }
+
+                        this.error = '';
+                        this.importing = true;
+                        this.$wire.upload(
+                            this.importProperty,
+                            file,
+                            async () => {
+                                try {
+                                    await this.$wire.call(this.importMethod);
+                                } catch (error) {
+                                    this.error = 'No se pudo procesar la importación.';
+                                } finally {
+                                    this.importing = false;
+                                }
+                            },
+                            () => {
+                                this.importing = false;
+                                this.error = 'No se pudo subir el archivo. Inténtalo nuevamente.';
+                            },
+                        );
+                    },
+                }));
             });
         </script>
     </head>
