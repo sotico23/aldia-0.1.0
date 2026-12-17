@@ -92,6 +92,20 @@ return [
         'telegram_proxy_url' => env('N8N_TELEGRAM_PROXY_URL', 'https://n8n.redcliente.cl/webhook/telegram-proxy'),
     ],
 
+    'telegram_sales' => [
+        'webhook' => env('TELEGRAM_SALES_N8N_WEBHOOK'),
+        'secret' => env('TELEGRAM_SALES_N8N_SECRET'),
+        'official' => env('TELEGRAM_SALES_OFFICIAL', false),
+        'stores' => array_values(array_filter(array_map('trim', explode(',', (string) env('TELEGRAM_SALES_STORES', ''))))),
+    ],
+
+    // OpenAI-compatible chat completions. Choose endpoint and model together.
+    'sale_vision' => [
+        'endpoint' => env('SALE_VISION_ENDPOINT'),
+        'model' => env('SALE_VISION_MODEL'),
+        'key' => env('SALE_VISION_API_KEY'),
+    ],
+
     'llm' => [
         'enabled' => env('LLM_ENABLED', false),
         'endpoint' => env('LLM_ENDPOINT', 'https://api.openai.com/v1/chat/completions'),

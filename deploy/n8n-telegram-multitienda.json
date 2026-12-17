@@ -1,0 +1,54 @@
+{
+  "name": "RedCliente | Telegram multitienda (staging)",
+  "id": "redclTgStageV201",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "nodes": [
+    {
+      "id": "cf8c2b04-af56-4de3-9ad8-23001fd51801",
+      "name": "Evento verificado de RedCliente",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "webhookId": "d4dcde79-b067-4f35-95ae-4b768b760f15",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "redcliente-telegram-multitienda-staging",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "42fbcd62-f651-48c5-a9dc-98ad23064cc1",
+      "name": "API RedCliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://redcliente.cl/api/v1/telegram-automation/execute",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $json.body.ticket }}" },
+            { "name": "Accept", "value": "application/json" }
+          ]
+        },
+        "options": { "timeout": 60000 }
+      }
+    }
+  ],
+  "connections": {
+    "Evento verificado de RedCliente": {
+      "main": [[{ "node": "API RedCliente", "type": "main", "index": 0 }]]
+    }
+  },
+  "pinData": {}
+}

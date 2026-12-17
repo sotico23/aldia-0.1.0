@@ -27,8 +27,8 @@ use App\Services\TicketEscPosFormatter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -66,7 +66,7 @@ class VentaController extends Controller implements HasMiddleware
     public function index(Request $request): Response
     {
         if ($request->header('X-Inertia')) {
-            return Inertia::location(route('ventas.index'));
+            return Inertia::location(route('ventas.index', $request->only('borrador_bot')));
         }
 
         config(['livewire.csp_safe' => true]);

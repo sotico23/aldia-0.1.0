@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Bot\ClienteBotController;
 use App\Http\Controllers\Api\Bot\OpenApiController;
 use App\Http\Controllers\Api\Bot\ResourceBotController;
+use App\Http\Controllers\Api\Bot\TelegramSalesAutomationController;
 use App\Http\Controllers\Api\Bot\TransversalBotController;
 use App\Http\Controllers\Api\Bot\VentaBotController;
 use App\Http\Controllers\Api\Bot\VentaRapidaBotController;
@@ -189,6 +190,10 @@ Route::prefix('v1/bot')->middleware(['agent-api', 'ability:agent:write', 'thrott
     Route::put('ventas/{venta}', [VentaBotController::class, 'update']);
     Route::delete('ventas/{venta}', [VentaBotController::class, 'destroy']);
 });
+
+Route::post('v1/telegram-automation/execute', TelegramSalesAutomationController::class)
+    ->middleware('throttle:60,1')
+    ->name('api.telegram-automation.execute');
 
 // Internal API for n8n — protected by X-N8N-TOKEN header
 Route::prefix('internal')->middleware(['verify-n8n-token', 'throttle:60,1'])->group(function () {

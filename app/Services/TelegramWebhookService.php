@@ -2,13 +2,16 @@
 
 namespace App\Services;
 
+use App\Jobs\ProcessTelegramSalesEvent;
 use App\Models\ChannelCredential;
 use App\Models\ChannelLink;
 use App\Models\SystemIntegration;
 use App\Models\TelegramLinkingToken;
 use App\Models\WebSetting;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class TelegramWebhookService
 {
@@ -101,6 +104,10 @@ class TelegramWebhookService
             $tenantId = $credential->owner_id;
         }
 
+        if ($botScope && app(TelegramSalesAutomation::class)->enabled($botScope, isset($link['owner_id']) ? (int) $link['owner_id'] : null)) {
+            return $this->dispatchSalesAutomation($update, $channelConfig, $botScope, $link);
+        }
+
         if ($isLinked && config('services.llm.enabled') && $text !== '') {
             $botToken = $channelConfig['bot_token'] ?? $credential?->telegram_bot_token
                 ?: (WebSetting::getSettings()?->global_telegram_bot_token
@@ -145,6 +152,67 @@ class TelegramWebhookService
         $this->forwardToN8n($payload);
 
         return ['status' => 'ok'];
+    }
+
+    private function dispatchSalesAutomation(array $update, array $config, string $scope, ?array $link): array
+    {
+        $message = $update['message'] ?? [];
+        $chatId = (string) ($message['chat']['id'] ?? '');
+        if (($message['chat']['type'] ?? null) !== 'private'
+            || $chatId === '' || (string) ($message['from']['id'] ?? '') !== $chatId) {
+            return ['status' => 'ignored'];
+        }
+
+        $token = $config['bot_token'] ?? '';
+        $userId = (int) ($link['linked_by_user_id'] ?? 0);
+        if (! $link || ! $userId) {
+            $this->sendTelegramMessage($token, $chatId, 'Vincula este chat desde Canales en RedCliente para usar stock, precios y ventas.');
+
+            return ['status' => 'unlinked'];
+        }
+
+        $text = trim((string) ($message['text'] ?? ''));
+        $photos = $message['photo'] ?? [];
+        $photo = is_array($photos) && $photos !== [] ? end($photos) : null;
+        if (is_array($photo) && is_string($photo['file_id'] ?? null)) {
+            $action = 'photo';
+            $query = $photo['file_id'];
+        } elseif (preg_match('/^\/(stock|precio)(?:@[a-zA-Z0-9_]+)?\s+(.{1,200})$/uD', $text, $matches)) {
+            [, $action, $query] = $matches;
+        } else {
+            $this->sendTelegramMessage($token, $chatId, 'Usa /stock PRODUCTO o /precio PRODUCTO. Envía una foto para preparar un borrador de venta.');
+
+            return ['status' => 'help'];
+        }
+
+        $botId = Str::before($token, ':');
+        $updateId = $update['update_id'] ?? null;
+        $event = [
+            'store_id' => (int) $link['owner_id'],
+            'user_id' => $userId,
+            'chat_id' => $chatId,
+            'scope' => $scope,
+            'bot_id' => $botId,
+            'action' => $action,
+            'query' => trim($query),
+            'id' => (string) Str::ulid(),
+        ];
+        if (! app(TelegramSalesAutomation::class)->actor($event) || ! is_int($updateId)) {
+            return ['status' => 'ignored'];
+        }
+
+        $deduplicationKey = 'telegram-sales-update:'.$botId.':'.$updateId;
+        if (Cache::add($deduplicationKey, true, now()->addDay())) {
+            try {
+                ProcessTelegramSalesEvent::dispatch($event);
+            } catch (\Throwable $exception) {
+                Cache::forget($deduplicationKey);
+
+                throw $exception;
+            }
+        }
+
+        return ['status' => 'ok', 'handled_by' => 'sales_automation'];
     }
 
     /**

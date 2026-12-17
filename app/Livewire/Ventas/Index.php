@@ -11,12 +11,14 @@ use App\Models\Cliente;
 use App\Models\Cupon;
 use App\Models\Producto;
 use App\Models\Venta;
+use App\Services\TelegramSalesAutomation;
 use App\Traits\RecuerdaVistaListado;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -69,6 +71,40 @@ class Index extends Component
     public function boot(): void
     {
         Gate::authorize('viewAny', Venta::class);
+    }
+
+    public function mount(): void
+    {
+        $draft = request()->query('borrador_bot');
+        if (! is_string($draft) || ! preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/D', $draft)) {
+            return;
+        }
+
+        Gate::authorize('create', Venta::class);
+        $user = auth()->user();
+        $rows = Cache::get(TelegramSalesAutomation::draftKey($user->getOwnerId(), $user->id, $draft));
+        if (! $rows) {
+            $this->mensaje = 'El borrador expiró o no está disponible para tu usuario.';
+
+            return;
+        }
+
+        $this->abrirFormulario();
+        $this->form['numero_factura'] = 'V-TG-'.$draft;
+        $unmatched = [];
+        foreach ($rows as $row) {
+            $this->agregarProducto();
+            $index = array_key_last($this->form['productos']);
+            $this->form['productos'][$index]['cantidad'] = $row['cantidad'];
+            $this->seleccionarProducto($index, (string) $row['producto_id']);
+            if ($this->form['productos'][$index]['producto_id'] === '') {
+                $unmatched[] = $row['texto'];
+            }
+        }
+        $this->mensaje = 'Borrador de Telegram. Revisa los datos y guarda la venta para confirmarla.';
+        if ($unmatched !== []) {
+            $this->form['notas'] = 'Productos para identificar: '.implode(', ', $unmatched);
+        }
     }
 
     public function updated(string $property): void
