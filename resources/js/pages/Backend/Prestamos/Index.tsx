@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import { router } from '@inertiajs/react';
 import {
@@ -115,7 +116,7 @@ export default function Index({
     const [cuotaSeleccionada, setCuotaSeleccionada] = useState<Cuota | null>(
         null,
     );
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const [filtros, setFiltros] = useState({
         busqueda: '',

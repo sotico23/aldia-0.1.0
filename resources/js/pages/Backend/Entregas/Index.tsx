@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, usePoll } from '@inertiajs/react';
 import { router } from '@inertiajs/react';
 import {
@@ -264,7 +265,7 @@ export default function Index({
         busqueda: '',
         estado: '',
     });
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const entregasFiltradas = useMemo(() => {
         return (entregas.data || []).filter((e: Entrega) => {

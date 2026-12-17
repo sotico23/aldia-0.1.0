@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Check,
@@ -173,7 +174,7 @@ export default function Index({
     const [clienteFilter, setClienteFilter] = useState(
         filters.cliente_id || 'all',
     );
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const [estadoFilter, setEstadoFilter] = useState(filters.estado || 'all');
 
     const {

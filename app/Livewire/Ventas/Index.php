@@ -11,6 +11,7 @@ use App\Models\Cliente;
 use App\Models\Cupon;
 use App\Models\Producto;
 use App\Models\Venta;
+use App\Traits\RecuerdaVistaListado;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,7 +27,9 @@ use Livewire\WithPagination;
 #[Title('Ventas')]
 class Index extends Component
 {
-    use WithFileUploads, WithPagination;
+    use RecuerdaVistaListado, WithFileUploads, WithPagination;
+
+    private const CLAVE_LISTADO = 'ventas';
 
     public string $busqueda = '';
 
@@ -37,8 +40,6 @@ class Index extends Component
     public string $desde = '';
 
     public string $hasta = '';
-
-    public string $vista = 'tabla';
 
     public string $periodo = 'mes';
 
@@ -68,27 +69,6 @@ class Index extends Component
     public function boot(): void
     {
         Gate::authorize('viewAny', Venta::class);
-    }
-
-    public function mount(): void
-    {
-        $this->vista = session()->get($this->claveVista(), 'tabla');
-    }
-
-    public function updatedVista(string $vista): void
-    {
-        if (! in_array($vista, ['tabla', 'tarjetas'], true)) {
-            $this->vista = session()->get($this->claveVista(), 'tabla');
-
-            return;
-        }
-
-        session()->put($this->claveVista(), $vista);
-    }
-
-    private function claveVista(): string
-    {
-        return 'ventas.vista.'.auth()->id();
     }
 
     public function updated(string $property): void

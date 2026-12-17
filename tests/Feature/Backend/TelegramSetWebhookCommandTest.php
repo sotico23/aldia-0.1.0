@@ -13,6 +13,7 @@ test('command configures the global bot webhook', function () {
     ]);
 
     Http::fake([
+        'api.telegram.org/bot*/getWebhookInfo' => Http::response(['ok' => true, 'result' => ['url' => '']]),
         'api.telegram.org/bot*/setWebhook' => Http::response(['ok' => true, 'result' => true], 200),
     ]);
 
@@ -20,7 +21,7 @@ test('command configures the global bot webhook', function () {
         ->expectsOutputToContain('Webhook configurado correctamente')
         ->assertExitCode(0);
 
-    Http::assertSentCount(1);
+    Http::assertSentCount(2);
 });
 
 test('command reports error when token is rejected by Telegram', function () {
@@ -30,6 +31,7 @@ test('command reports error when token is rejected by Telegram', function () {
     ]);
 
     Http::fake([
+        'api.telegram.org/bot*/getWebhookInfo' => Http::response(['ok' => true, 'result' => ['url' => '']]),
         'api.telegram.org/bot*/setWebhook' => Http::response(['ok' => false, 'description' => 'Unauthorized'], 401),
     ]);
 

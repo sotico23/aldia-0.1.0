@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, Link } from '@inertiajs/react';
 import {
     Upload,
@@ -12,7 +13,6 @@ import {
     Hash,
     Settings,
 } from 'lucide-react';
-import { useState } from 'react';
 import '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -91,7 +91,7 @@ export default function SiiIndex({
         (acc, c) => acc + (c.folio_hasta - c.folio_siguiente + 1),
         0,
     );
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     if (!canAccess) {
         return (

@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Pencil,
@@ -157,7 +158,7 @@ export default function Index({
     const [editando, setEditando] = useState<Compra | null>(null);
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
     const [estadoFilter, setEstadoFilter] = useState(filters.estado || 'all');
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const csvInputRef = useRef<HTMLInputElement>(null);
     const excelInputRef = useRef<HTMLInputElement>(null);
 

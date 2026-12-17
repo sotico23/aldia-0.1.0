@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
     Briefcase,
@@ -223,7 +224,7 @@ export default function Index({
     const [isViewOpen, setIsViewOpen] = useState(false);
     const [editando, setEditando] = useState<Categoria | null>(null);
     const [viendo, setViendo] = useState<Categoria | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const [imagenPreview, setImagenPreview] = useState<string | null>(null);
     const [imagenError, setImagenError] = useState<string | null>(null);
     const [serverError, setServerError] = useState<string | null>(null);

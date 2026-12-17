@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     FileText,
@@ -188,7 +189,7 @@ export default function Index({
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [facturaSeleccionada, setFacturaSeleccionada] =
         useState<Factura | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const {
         data,

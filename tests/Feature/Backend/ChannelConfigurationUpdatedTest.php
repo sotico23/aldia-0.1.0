@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -43,6 +44,7 @@ test('updating channel credentials dispatches ChannelConfigurationUpdated event'
 
 test('updating official telegram settings dispatches ChannelConfigurationUpdated event', function () {
     Event::fake();
+    $this->user->assignRole(Role::findOrCreate('Master'));
 
     $response = $this->actingAs($this->user)->putJson(
         route('configuracion-web.gateway-settings.telegram'),

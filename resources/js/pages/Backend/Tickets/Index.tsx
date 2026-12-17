@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Check,
@@ -190,7 +191,7 @@ export default function Index({
     const [prioridadFilter, setPrioridadFilter] = useState(
         filters.prioridad || 'all',
     );
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const {
         data,

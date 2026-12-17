@@ -105,6 +105,7 @@ test('master saves WhatsApp independently of the other web settings', function (
 });
 
 test('telegram-login-credentials can be saved with valid values', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     $this->user->givePermissionTo('admin.web-settings.edit');
 
     $settings = WebSetting::factory()->create();
@@ -131,6 +132,7 @@ test('telegram-login-credentials can be saved with valid values', function () {
 });
 
 test('telegram-login-username is sanitized removing the leading @', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     $this->user->givePermissionTo('admin.web-settings.edit');
 
     $settings = WebSetting::factory()->create();
@@ -173,6 +175,7 @@ test('telegram-login-credentials require the three fields together', function ()
 });
 
 test('telegram-login empty fields are not persisted', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     $this->user->givePermissionTo('admin.web-settings.edit');
 
     $settings = WebSetting::factory()->create([
@@ -203,6 +206,7 @@ test('telegram-login empty fields are not persisted', function () {
 });
 
 test('telegram-login credentials can be disconnected', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     $this->user->givePermissionTo('admin.web-settings.edit');
 
     $settings = WebSetting::factory()->create([
@@ -239,12 +243,14 @@ test('disconnect-telegram-login requires the edit permission', function () {
 });
 
 test('telegram-login test requires a bot token', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     $response = $this->actingAs($this->user)->postJson(route('web-settings.telegram-login.test'), []);
 
     $response->assertStatus(422);
 });
 
 test('telegram-login test returns 422 when the token is invalid', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     Http::fake([
         'api.telegram.org*' => Http::response(['ok' => false], 401),
     ]);
@@ -262,6 +268,7 @@ test('telegram-login test returns 422 when the token is invalid', function () {
 });
 
 test('telegram-login test returns 422 when is_bot is false', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     Http::fake([
         'api.telegram.org*' => Http::response([
             'ok' => true,
@@ -281,6 +288,7 @@ test('telegram-login test returns 422 when is_bot is false', function () {
 });
 
 test('telegram-login test returns 422 when the bot username does not match', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     Http::fake([
         'api.telegram.org*' => Http::response([
             'ok' => true,
@@ -304,6 +312,7 @@ test('telegram-login test returns 422 when the bot username does not match', fun
 });
 
 test('telegram-login test returns 200 with a valid token', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     Http::fake([
         'api.telegram.org*' => Http::response([
             'ok' => true,
@@ -327,6 +336,7 @@ test('telegram-login test returns 200 with a valid token', function () {
 });
 
 test('telegram-login test handles a username with @ prefix', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     Http::fake([
         'api.telegram.org*' => Http::response([
             'ok' => true,
@@ -346,6 +356,7 @@ test('telegram-login test handles a username with @ prefix', function () {
 });
 
 test('telegram-login test returns network message on ConnectionException', function () {
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
     Http::fake(function () {
         throw new ConnectionException('cURL error 6: Could not resolve host');
     });
@@ -360,4 +371,33 @@ test('telegram-login test returns network message on ConnectionException', funct
         'success' => false,
         'message' => 'No se pudo conectar con la API de Telegram. Verifica tu conexión e inténtalo nuevamente.',
     ]);
+});
+
+test('login y apk allows Master to manage Telegram without modifying the operations webhook', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.telegram.org/bot222:staging/getWebhookInfo' => Http::response(['ok' => true, 'result' => ['url' => '']]),
+        'api.telegram.org/bot222:staging/getMe' => Http::response([
+            'ok' => true, 'result' => ['id' => 222, 'is_bot' => true, 'username' => 'login_staging'],
+        ]),
+    ]);
+    config(['services.telegram.bot_token' => '111:official']);
+    $this->user->assignRole(Role::findOrCreate('Master', 'web'));
+    $this->actingAs($this->user);
+    $payload = ['bot_name' => '@login_staging', 'bot_token' => '222:staging', 'redirect_uri' => 'https://example.test/auth/telegram/callback'];
+
+    $this->putJson(route('configuracion-web.shop-auth.telegram.update'), [
+        ...$payload, 'bot_token' => '111:rotated',
+    ])->assertUnprocessable()->assertJsonValidationErrors('bot_token');
+    $this->put(route('configuracion-web.shop-auth.telegram.update'), $payload)->assertRedirect();
+    $this->get(route('configuracion-web.shop-auth.index'))->assertInertia(fn (Assert $page) => $page
+        ->component('Backend/ConfiguracionWeb/ShopAuth')
+        ->where('telegramLogin.has_token', true)
+        ->where('telegramLogin.bot_name', 'login_staging')
+        ->missing('telegramLogin.bot_token'));
+    $this->postJson(route('configuracion-web.shop-auth.telegram.test'), ['bot_username' => 'login_staging'])
+        ->assertOk()->assertJsonPath('success', true)->assertJsonPath('webhook_status', 'missing');
+    $this->postJson(route('configuracion-web.shop-auth.telegram.disconnect'))->assertOk();
+    expect(WebSetting::getSettings()->telegram_login_bot_token)->toBeNull();
+    Http::assertSentCount(2);
 });

@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -68,7 +69,7 @@ export default function Index({
 }) {
     const [isOpen, setIsOpen] = useState(false);
     const [editando, setEditando] = useState<Tesoreria | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const {
         data,
         setData,

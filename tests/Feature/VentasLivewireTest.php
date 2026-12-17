@@ -1,6 +1,8 @@
 <?php
 
 use App\Events\EntregaAsignadaRepartidor;
+use App\Livewire\Boms\Index as BomsIndex;
+use App\Livewire\Productos\Index as ProductosIndex;
 use App\Livewire\Ventas\Index;
 use App\Models\Almacen;
 use App\Models\Cliente;
@@ -54,6 +56,21 @@ test('recuerda la última vista de ventas para cada usuario', function () {
         ->set('vista', 'tabla');
 
     Livewire::test(Index::class)->assertSet('vista', 'tabla');
+});
+
+test('cada listado conserva su propia vista', function () {
+    $usuario = User::factory()->create();
+    foreach (['ventas.ventas.viewAny', 'comercial.productos.viewAny', 'mrp.boms.viewAny'] as $permiso) {
+        $usuario->givePermissionTo(Permission::findOrCreate($permiso));
+    }
+    $this->actingAs($usuario);
+
+    Livewire::test(ProductosIndex::class)->set('vista', 'tarjetas');
+    Livewire::test(BomsIndex::class)->assertSet('vista', 'tabla')->set('vista', 'tarjetas');
+    Livewire::test(Index::class)->assertSet('vista', 'tabla');
+
+    Livewire::test(ProductosIndex::class)->assertSet('vista', 'tarjetas')->set('vista', 'tabla');
+    Livewire::test(BomsIndex::class)->assertSet('vista', 'tarjetas');
 });
 
 test('filtra y cambia el pago en el componente sin redirigir', function () {

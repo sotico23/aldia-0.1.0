@@ -82,6 +82,14 @@ export default function OfficialChannels({
     );
     const [telegramSaving, setTelegramSaving] = useState(false);
     const [telegramTesting, setTelegramTesting] = useState(false);
+    const [telegramWebhookStatus, setTelegramWebhookStatus] = useState('unchecked');
+    const webhookLabels: Record<string, string> = {
+        registered: 'Registrado en RedCliente',
+        different: 'Registrado en otro destino',
+        missing: 'Sin registrar',
+        unknown: 'No se pudo verificar',
+        unchecked: 'Sin comprobar',
+    };
     const [telegramWebhookLoading, setTelegramWebhookLoading] =
         useState(false);
     const [whatsappSaving, setWhatsappSaving] = useState(false);
@@ -155,6 +163,7 @@ export default function OfficialChannels({
                 },
             );
 
+            setTelegramWebhookStatus(response.data?.webhook_status ?? 'unknown');
             if (response.data?.success) {
                 toast.success(response.data.message);
                 setTelegram((previous) => ({
@@ -180,6 +189,7 @@ export default function OfficialChannels({
                 '/configuracion-web/gateway-settings/telegram/webhook',
             );
 
+            setTelegramWebhookStatus(response.data?.webhook_status ?? 'unknown');
             if (response.data?.success) {
                 toast.success(response.data.message);
             } else {
@@ -188,6 +198,7 @@ export default function OfficialChannels({
                 );
             }
         } catch (error: any) {
+            setTelegramWebhookStatus(error.response?.data?.webhook_status ?? 'unknown');
             toast.error(
                 errorMessage(error, 'Error al registrar el webhook de Telegram.'),
             );
@@ -323,7 +334,7 @@ export default function OfficialChannels({
                 </p>
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="grid min-w-0 gap-4 xl:grid-cols-2">
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
@@ -408,10 +419,11 @@ export default function OfficialChannels({
                         </div>
 
                         <div className="space-y-2">
+                            <p role="status" className="text-sm">Webhook: {webhookLabels[telegramWebhookStatus] ?? webhookLabels.unknown}</p>
                             <Label htmlFor="official_telegram_webhook">
                                 Callback URL
                             </Label>
-                            <div className="flex gap-2">
+                            <div className="flex min-w-0 gap-2">
                                 <Input
                                     id="official_telegram_webhook"
                                     readOnly
@@ -626,7 +638,7 @@ export default function OfficialChannels({
                                 <Label htmlFor="official_whatsapp_webhook">
                                     Callback URL
                                 </Label>
-                                <div className="flex gap-2">
+                                <div className="flex min-w-0 gap-2">
                                     <Input
                                         id="official_whatsapp_webhook"
                                         readOnly
@@ -651,7 +663,7 @@ export default function OfficialChannels({
                                 <Label htmlFor="official_whatsapp_verify_token">
                                     Verify Token
                                 </Label>
-                                <div className="flex gap-2">
+                                <div className="flex min-w-0 gap-2">
                                     <Input
                                         id="official_whatsapp_verify_token"
                                         readOnly

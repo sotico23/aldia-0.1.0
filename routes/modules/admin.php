@@ -36,6 +36,9 @@ Route::middleware(['auth', RoleMiddleware::using('Master'), 'throttle:60,1'])
         Route::get('/', [ShopAuthSettingsController::class, 'index'])->name('index');
         Route::put('/', [ShopAuthSettingsController::class, 'update'])->name('update');
         Route::get('/validar', [ShopAuthSettingsController::class, 'check'])->name('check');
+        Route::put('/telegram', [ShopAuthSettingsController::class, 'updateTelegram'])->name('telegram.update');
+        Route::post('/telegram/probar', [WebSettingController::class, 'testTelegramLogin'])->name('telegram.test');
+        Route::post('/telegram/desvincular', [WebSettingController::class, 'disconnectTelegramLogin'])->name('telegram.disconnect');
         Route::post('/identidad', [ShopAuthSettingsController::class, 'updateBranding'])->name('branding');
     });
 
@@ -63,8 +66,8 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
     });
 
     Route::post('configuracion-web/test-social', [WebSettingController::class, 'testSocialConnection'])->name('configuracion-web.test-social')->middleware(RoleMiddleware::using('Master'));
-    Route::post('web-settings/telegram-login/test', [WebSettingController::class, 'testTelegramLogin'])->name('web-settings.telegram-login.test');
-    Route::post('web-settings/telegram-login/disconnect', [WebSettingController::class, 'disconnectTelegramLogin'])->name('web-settings.telegram-login.disconnect');
+    Route::post('web-settings/telegram-login/test', [WebSettingController::class, 'testTelegramLogin'])->name('web-settings.telegram-login.test')->middleware(RoleMiddleware::using('Master'));
+    Route::post('web-settings/telegram-login/disconnect', [WebSettingController::class, 'disconnectTelegramLogin'])->name('web-settings.telegram-login.disconnect')->middleware(RoleMiddleware::using('Master'));
 
     Route::middleware('throttle:60,1')->group(function () {
         Route::get('configuracion-web/financial-settings', [FinancialSettingsController::class, 'show'])->name('configuracion-web.financial-settings');
@@ -78,14 +81,14 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
 
         Route::put('configuracion-web/gateway-settings/capture', [GatewaySettingsController::class, 'updateCaptureSettings'])->name('configuracion-web.gateway-settings.capture');
 
-        Route::put('configuracion-web/gateway-settings/telegram', [GatewaySettingsController::class, 'updateTelegram'])->name('configuracion-web.gateway-settings.telegram');
-        Route::post('configuracion-web/gateway-settings/telegram/test', [GatewaySettingsController::class, 'testTelegram'])->name('configuracion-web.gateway-settings.telegram.test');
-        Route::post('configuracion-web/gateway-settings/telegram/webhook', [GatewaySettingsController::class, 'setTelegramWebhook'])->name('configuracion-web.gateway-settings.telegram.webhook');
-        Route::delete('configuracion-web/gateway-settings/telegram/webhook', [GatewaySettingsController::class, 'deleteTelegramWebhook'])->name('configuracion-web.gateway-settings.telegram.webhook.delete');
+        Route::put('configuracion-web/gateway-settings/telegram', [GatewaySettingsController::class, 'updateTelegram'])->name('configuracion-web.gateway-settings.telegram')->middleware(RoleMiddleware::using('Master'));
+        Route::post('configuracion-web/gateway-settings/telegram/test', [GatewaySettingsController::class, 'testTelegram'])->name('configuracion-web.gateway-settings.telegram.test')->middleware(RoleMiddleware::using('Master'));
+        Route::post('configuracion-web/gateway-settings/telegram/webhook', [GatewaySettingsController::class, 'setTelegramWebhook'])->name('configuracion-web.gateway-settings.telegram.webhook')->middleware(RoleMiddleware::using('Master'));
+        Route::delete('configuracion-web/gateway-settings/telegram/webhook', [GatewaySettingsController::class, 'deleteTelegramWebhook'])->name('configuracion-web.gateway-settings.telegram.webhook.delete')->middleware(RoleMiddleware::using('Master'));
 
-        Route::put('configuracion-web/gateway-settings/whatsapp', [GatewaySettingsController::class, 'updateWhatsApp'])->name('configuracion-web.gateway-settings.whatsapp');
-        Route::post('configuracion-web/gateway-settings/whatsapp/test', [GatewaySettingsController::class, 'testWhatsApp'])->name('configuracion-web.gateway-settings.whatsapp.test');
-        Route::post('configuracion-web/gateway-settings/whatsapp/webhook', [GatewaySettingsController::class, 'setWhatsAppWebhook'])->name('configuracion-web.gateway-settings.whatsapp.webhook');
+        Route::put('configuracion-web/gateway-settings/whatsapp', [GatewaySettingsController::class, 'updateWhatsApp'])->name('configuracion-web.gateway-settings.whatsapp')->middleware(RoleMiddleware::using('Master'));
+        Route::post('configuracion-web/gateway-settings/whatsapp/test', [GatewaySettingsController::class, 'testWhatsApp'])->name('configuracion-web.gateway-settings.whatsapp.test')->middleware(RoleMiddleware::using('Master'));
+        Route::post('configuracion-web/gateway-settings/whatsapp/webhook', [GatewaySettingsController::class, 'setWhatsAppWebhook'])->name('configuracion-web.gateway-settings.whatsapp.webhook')->middleware(RoleMiddleware::using('Master'));
 
         Route::get('configuracion-web/marketplace-settings', [MarketplaceSettingsController::class, 'show'])->name('configuracion-web.marketplace-settings');
         Route::put('configuracion-web/marketplace-settings', [MarketplaceSettingsController::class, 'update'])->name('configuracion-web.marketplace-settings.update');

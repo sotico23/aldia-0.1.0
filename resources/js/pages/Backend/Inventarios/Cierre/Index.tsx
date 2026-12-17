@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, router } from '@inertiajs/react';
 import {
     CheckCircle,
@@ -122,7 +123,7 @@ export default function CierreIndex({
         expected_stock: 0,
     });
     const [isSaving, setIsSaving] = useState(false);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const [sortColumn, setSortColumn] = useState<string>('closure_date');
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 

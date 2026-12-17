@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import {
     CheckCircle,
@@ -71,7 +72,7 @@ export default function UptimeIndex({
     const [isOpen, setIsOpen] = useState(false);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const [selectedSite, setSelectedSite] = useState<Site | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const { data, setData, post, reset } = useForm({
         name: '',
         url: '',

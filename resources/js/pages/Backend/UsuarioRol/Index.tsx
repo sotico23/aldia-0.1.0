@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Eye,
@@ -368,7 +369,7 @@ export default function Index({
     const [isDeletingUser, setIsDeletingUser] = useState(false);
     const searchRef = useRef<HTMLInputElement>(null);
     const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('cards');
+    const [viewMode, setViewMode] = useViewMode('cards');
     const deletingUserIsOwner = deletingUser?.is_owner === true;
 
     const createUserForm = useForm({

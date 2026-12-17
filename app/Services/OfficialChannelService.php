@@ -64,6 +64,11 @@ class OfficialChannelService
         $integration = SystemIntegration::firstOrNew(['provider' => ChannelConfigService::CHANNEL_TELEGRAM]);
 
         if (filled($data['bot_token'] ?? null) && $data['bot_token'] !== self::MASKED_SECRET) {
+            app(TelegramService::class)->assertBotAvailable($data['bot_token'], 'official');
+            if ($integration->telegram_bot_token
+                && Str::before($integration->telegram_bot_token, ':') !== Str::before($data['bot_token'], ':')) {
+                $integration->telegram_webhook_secret = null;
+            }
             $integration->telegram_bot_token = $data['bot_token'];
         }
 
@@ -201,6 +206,7 @@ class OfficialChannelService
                 'bot_username' => $username,
                 'bot_id' => $botInfo['id'] ?? null,
                 'bot_name' => $botInfo['first_name'] ?? '',
+                ...app(TelegramService::class)->webhookStatus($botToken, $this->telegramWebhookUrl()),
             ];
         } catch (ConnectionException $e) {
             Log::error('Official Telegram test connection exception', ['error' => $e->getMessage()]);
@@ -296,47 +302,12 @@ class OfficialChannelService
         }
 
         $webhookUrl = $this->telegramWebhookUrl();
+        $telegram = app(TelegramService::class);
+        $telegram->assertBotAvailable($integration->telegram_bot_token, 'official');
+        $result = $telegram->withToken($integration->telegram_bot_token)
+            ->setWebhook($webhookUrl, $integration->telegram_webhook_secret);
 
-        try {
-            $response = Http::timeout(10)
-                ->connectTimeout(5)
-                ->withOptions(['verify' => config('services.http_verify_tls')])
-                ->post("https://api.telegram.org/bot{$integration->telegram_bot_token}/setWebhook", [
-                    'url' => $webhookUrl,
-                    'secret_token' => $integration->telegram_webhook_secret,
-                    'drop_pending_updates' => true,
-                ]);
-
-            $body = $response->json();
-
-            if ($response->successful() && ($body['ok'] ?? false)) {
-                return [
-                    'success' => true,
-                    'message' => 'Webhook registrado exitosamente con Telegram.',
-                    'webhook_url' => $webhookUrl,
-                    'webhook_configured' => true,
-                ];
-            }
-
-            return [
-                'success' => false,
-                'message' => $body['description'] ?? 'Telegram rechazó la configuración del webhook.',
-            ];
-        } catch (ConnectionException $e) {
-            Log::error('Official Telegram setWebhook connection exception', ['error' => $e->getMessage()]);
-
-            return [
-                'success' => false,
-                'message' => 'No se pudo conectar con la API de Telegram. Verifica tu conexión e inténtalo nuevamente.',
-            ];
-        } catch (\Exception $e) {
-            Log::error('Official Telegram setWebhook exception', ['error' => $e->getMessage()]);
-
-            return [
-                'success' => false,
-                'message' => 'Error al registrar el webhook de Telegram.',
-            ];
-        }
+        return [...$result, 'webhook_url' => $webhookUrl, 'webhook_configured' => $result['success']];
     }
 
     /**
@@ -352,13 +323,17 @@ class OfficialChannelService
             ]);
         }
 
+        $service = app(TelegramService::class);
+        $service->assertBotAvailable($integration->telegram_bot_token, 'official');
+        if ($service->webhookStatus($integration->telegram_bot_token, $this->telegramWebhookUrl())['webhook_status'] !== 'registered') {
+            return ['success' => false, 'message' => 'Solo se puede eliminar el webhook oficial gestionado por RedCliente.'];
+        }
+
         try {
             $response = Http::timeout(10)
                 ->connectTimeout(5)
                 ->withOptions(['verify' => config('services.http_verify_tls')])
-                ->post("https://api.telegram.org/bot{$integration->telegram_bot_token}/deleteWebhook", [
-                    'drop_pending_updates' => true,
-                ]);
+                ->post("https://api.telegram.org/bot{$integration->telegram_bot_token}/deleteWebhook");
 
             $body = $response->json();
 

@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import {
     Pencil,
@@ -89,7 +90,7 @@ export default function Index({
         estado: '',
         tipo: '',
     });
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const evaluacionesFiltradas = useMemo(() => {
         return evaluaciones.filter((e) => {

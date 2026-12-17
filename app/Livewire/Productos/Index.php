@@ -11,6 +11,7 @@ use App\Models\Inventario;
 use App\Models\Producto;
 use App\Models\Variante;
 use App\Services\OpenFoodFactsService;
+use App\Traits\RecuerdaVistaListado;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -25,7 +26,9 @@ use Livewire\WithPagination;
 #[Title('Productos')]
 class Index extends Component
 {
-    use WithFileUploads, WithPagination;
+    use RecuerdaVistaListado, WithFileUploads, WithPagination;
+
+    private const CLAVE_LISTADO = 'productos';
 
     private const IMAGE_KEYS = ['imagen', 'imagen2', 'imagen3', 'imagen4', 'imagen5'];
 
@@ -40,8 +43,6 @@ class Index extends Component
     public string $orden = 'created_at';
 
     public string $direccion = 'desc';
-
-    public string $vista = 'tabla';
 
     public bool $formOpen = false;
 

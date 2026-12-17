@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router, Link } from '@inertiajs/react';
 import {
     Check,
@@ -221,7 +222,7 @@ export default function Index({
     const [stockBajoFilter, setStockBajoFilter] = useState(
         filters.stock_bajo === '1',
     );
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const {
         data,

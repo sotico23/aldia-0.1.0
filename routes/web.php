@@ -132,6 +132,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('canales/test-telegram', [ChannelCredentialController::class, 'testTelegram'])
             ->name('channel-credentials.test-telegram')
             ->middleware('throttle:10,1');
+        Route::post('canales/telegram/activar-webhook', [ChannelCredentialController::class, 'activateTelegramWebhook'])
+            ->name('channel-credentials.telegram.webhook')
+            ->middleware('throttle:10,1');
         Route::post('canales/send-test-message', [ChannelCredentialController::class, 'sendTestMessage'])
             ->name('channel-credentials.send-test-message')
             ->middleware('throttle:10,1');

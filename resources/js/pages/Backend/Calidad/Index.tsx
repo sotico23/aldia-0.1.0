@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -65,7 +66,7 @@ export default function Index({
 }) {
     const [isOpen, setIsOpen] = useState(false);
     const [editando, setEditando] = useState<Control | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const { hasPermission } = usePermissions();
     const canCreate = hasPermission('mrp.calidad.create');
     const canEdit = hasPermission('mrp.calidad.edit');

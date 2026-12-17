@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -101,7 +102,7 @@ export default function Index({
         fechaHasta: '',
     });
 
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const pagosFiltrados = useMemo(() => {
         return pagos.data.filter((p: Pago) => {

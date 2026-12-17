@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Pencil,
@@ -98,7 +99,7 @@ export default function Index({
     const [isOpen, setIsOpen] = useState(false);
     const [isVerOpen, setIsVerOpen] = useState(false);
     const [editando, setEditando] = useState<Vehiculo | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const [vehiculoSeleccionado, setVehiculoSeleccionado] =
         useState<Vehiculo | null>(null);
     const importFileRef = useRef<HTMLInputElement>(null);

@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, Link } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -65,7 +66,7 @@ const statusConfig: Record<string, { label: string; color: string }> = {
 export default function DrawsIndex({ raffles }: Props) {
     const { currency } = useCountry();
     const [search, setSearch] = useState('');
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const filteredRaffles = raffles.data.filter((raffle) =>
         raffle.title.toLowerCase().includes(search.toLowerCase()),

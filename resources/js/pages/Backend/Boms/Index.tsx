@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, router } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -153,7 +154,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function Index({ boms }: { boms: PaginatedData }) {
     const [isOpen, setIsOpen] = useState(false);
     const [editando, setEditando] = useState<Bom | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const { hasPermission } = usePermissions();
     const { currency } = useCountry();
     const stepPrecio = currency.decimals === 0 ? '1' : '0.01';

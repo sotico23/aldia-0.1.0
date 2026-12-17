@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Check,
@@ -132,7 +133,7 @@ export default function Index({
 
     const [isOpen, setIsOpen] = useState(false);
     const [editando, setEditando] = useState<Vacio | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const importFileRef = useRef<HTMLInputElement>(null);
     const importExcelRef = useRef<HTMLInputElement>(null);
 

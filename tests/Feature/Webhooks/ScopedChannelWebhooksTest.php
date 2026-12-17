@@ -319,6 +319,7 @@ test('webhook registration configures global and tenant telegram callbacks with 
     ]);
 
     Http::fake([
+        'api.telegram.org/*/getWebhookInfo' => Http::response(['ok' => true, 'result' => ['url' => '']]),
         'api.telegram.org/*/setWebhook' => Http::response(['ok' => true, 'result' => true]),
     ]);
 
@@ -328,7 +329,7 @@ test('webhook registration configures global and tenant telegram callbacks with 
     expect($credential->fresh()->telegram_webhook_key)->not->toBeEmpty()
         ->and($credential->fresh()->telegram_webhook_secret)->not->toBeEmpty();
 
-    Http::assertSentCount(2);
+    Http::assertSentCount(4);
     Http::assertSent(fn ($request): bool => $request->url() === 'https://api.telegram.org/botglobal-token/setWebhook'
         && str_ends_with($request['url'], '/webhooks/telegram/global')
         && filled($request['secret_token']));

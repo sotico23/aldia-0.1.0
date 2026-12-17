@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
     Send,
@@ -79,7 +80,7 @@ export default function MensajesIndex() {
 
     const canAccess = hasPermission('general.comunidad.edit');
 
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const userId: number | undefined = auth?.user?.id;
     const activeConversation = useRef<number | null>(null);
     const conversationRequest = useRef(0);

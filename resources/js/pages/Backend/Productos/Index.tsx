@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import axios from 'axios';
 import {
@@ -418,7 +419,7 @@ export default function Index({
     const [editando, setEditando] = useState<Producto | null>(null);
     const [isViewOpen, setIsViewOpen] = useState(false);
     const [viendo, setViendo] = useState<Producto | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const [isSelfSelected, setIsSelfSelected] = useState(false);
 
     const [productImages, setProductImages] = useState<ImageUploaderImage[]>(

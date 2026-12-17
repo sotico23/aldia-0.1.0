@@ -8,6 +8,7 @@ use App\Models\MailTemplate;
 use App\Models\SubscriptionCoupon;
 use App\Models\User;
 use App\Models\WebSetting;
+use App\Services\TelegramService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -38,7 +39,7 @@ class WebSettingController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:admin.web-settings.edit', only: ['edit', 'update', 'disconnectTelegramLogin']),
+            new Middleware('permission:admin.web-settings.edit', only: ['edit', 'update']),
         ];
     }
 
@@ -195,7 +196,7 @@ class WebSettingController extends Controller implements HasMiddleware
         $countries = Country::all();
 
         return Inertia::render('Backend/ConfiguracionWeb/Index', array_merge([
-            'settings' => $settings->makeHidden(['google_client_secret', 'facebook_client_secret']),
+            'settings' => $settings->makeHidden(['google_client_secret', 'facebook_client_secret', 'telegram_login_bot_token']),
             'logs' => $parsedLogs,
             'onlineUsers' => $onlineUsers,
             'templates' => $allTemplates,
@@ -300,7 +301,15 @@ class WebSettingController extends Controller implements HasMiddleware
         ];
 
         foreach ($telegramLoginFields as $telegramLoginField) {
-            $value = trim((string) ($validated[$telegramLoginField] ?? ''));
+            if (! array_key_exists($telegramLoginField, $validated)) {
+                continue;
+            }
+
+            abort_unless($request->user()->hasRole('Master'), 403);
+            $value = trim((string) $validated[$telegramLoginField]);
+            if ($telegramLoginField === 'telegram_login_bot_token' && $value !== '') {
+                app(TelegramService::class)->assertBotAvailable($value, 'login', field: $telegramLoginField);
+            }
 
             if ($telegramLoginField === 'telegram_login_bot_name') {
                 $value = ltrim($value, '@');
@@ -637,15 +646,22 @@ class WebSettingController extends Controller implements HasMiddleware
     public function testTelegramLogin(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'bot_token' => 'required|string',
+            'bot_token' => 'nullable|string|max:255',
             'bot_username' => 'nullable|string|max:255',
         ]);
+
+        $token = $validated['bot_token'] ?? WebSetting::getSettings()->telegram_login_bot_token;
+        if (! $token) {
+            return response()->json(['success' => false, 'message' => 'Configura el token de Telegram Login.'], 422);
+        }
+
+        app(TelegramService::class)->assertBotAvailable($token, 'login');
 
         try {
             $response = Http::timeout(10)
                 ->connectTimeout(5)
                 ->withOptions(['verify' => config('services.http_verify_tls')])
-                ->get('https://api.telegram.org/bot'.$validated['bot_token'].'/getMe');
+                ->get('https://api.telegram.org/bot'.$token.'/getMe');
 
             if ($response->successful() && $response->json('ok')) {
                 $botInfo = $response->json('result');
@@ -670,6 +686,7 @@ class WebSettingController extends Controller implements HasMiddleware
                     'success' => true,
                     'message' => 'Conexión con Telegram exitosa. El bot es válido y está activo.',
                     'bot_username' => $username,
+                    ...app(TelegramService::class)->webhookStatus($token, null),
                 ]);
             }
 
@@ -677,19 +694,12 @@ class WebSettingController extends Controller implements HasMiddleware
                 'success' => false,
                 'message' => 'El Token de Telegram ingresado no es válido o expiró.',
             ], 422);
-        } catch (ConnectionException $e) {
-            Log::error('Telegram login test connection exception', [
-                'error' => $e->getMessage(),
-                'type' => 'connection',
-            ]);
-
+        } catch (ConnectionException) {
             return response()->json([
                 'success' => false,
                 'message' => 'No se pudo conectar con la API de Telegram. Verifica tu conexión e inténtalo nuevamente.',
             ], 422);
-        } catch (\Exception $e) {
-            Log::error('Telegram login test exception', ['error' => $e->getMessage()]);
-
+        } catch (\Exception) {
             return response()->json([
                 'success' => false,
                 'message' => 'El Token de Telegram ingresado no es válido o expiró.',

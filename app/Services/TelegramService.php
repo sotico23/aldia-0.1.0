@@ -6,9 +6,12 @@ use App\Models\ChannelCredential;
 use App\Models\SystemIntegration;
 use App\Models\TelegramLinkingToken;
 use App\Models\WebSetting;
+use App\Scopes\OwnerScope;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class TelegramService
 {
@@ -88,9 +91,7 @@ class TelegramService
                 'success' => false,
                 'message' => $result['description'] ?? 'Error al validar el token de Telegram.',
             ];
-        } catch (\Exception $e) {
-            Log::error('Telegram validation error', ['error' => $e->getMessage()]);
-
+        } catch (\Exception) {
             return [
                 'success' => false,
                 'message' => 'No se pudo conectar con la API de Telegram.',
@@ -120,7 +121,59 @@ class TelegramService
         }
     }
 
-    public function setWebhook(string $webhookUrl): array
+    public function webhookStatus(string $token, ?string $expectedUrl): array
+    {
+        $info = $this->webhookInfo($token);
+
+        return ['webhook_status' => match (true) {
+            $info === null => 'unknown',
+            $info === '' => 'missing',
+            $expectedUrl === null || ! hash_equals($expectedUrl, $info) => 'different',
+            default => 'registered',
+        }];
+    }
+
+    private function webhookInfo(string $token): ?string
+    {
+        try {
+            $response = Http::timeout(10)->connectTimeout(5)
+                ->withOptions(['verify' => config('services.http_verify_tls')])
+                ->get("https://api.telegram.org/bot{$token}/getWebhookInfo");
+            $url = $response->json('result.url');
+
+            return $response->successful() && $response->json('ok') && is_string($url) ? $url : null;
+        } catch (\Exception) {
+            return null;
+        }
+    }
+
+    public function assertBotAvailable(string $token, string $purpose, ?int $ownerId = null, string $field = 'bot_token'): void
+    {
+        $settings = WebSetting::getSettings();
+        $botId = static fn (?string $value): string => explode(':', trim((string) $value), 2)[0];
+        $id = $botId($token);
+        $official = [
+            SystemIntegration::forProvider('telegram')->first()?->telegram_bot_token,
+            $settings->global_telegram_bot_token,
+            config('services.telegram.bot_token'),
+        ];
+        $login = [$settings->telegram_login_bot_token, config('services.telegram.client_secret')];
+        $used = ($purpose !== 'official' && in_array($id, array_map($botId, $official), true))
+            || ($purpose !== 'login' && in_array($id, array_map($botId, $login), true));
+
+        if (! $used) {
+            $used = ChannelCredential::withoutGlobalScope(OwnerScope::class)->whereNotNull('telegram_bot_token')
+                ->when($ownerId !== null, fn ($query) => $query->where('owner_id', '!=', $ownerId))
+                ->cursor()
+                ->contains(fn (ChannelCredential $credential): bool => $botId($credential->telegram_bot_token) === $id);
+        }
+
+        if ($used) {
+            throw ValidationException::withMessages([$field => 'Este bot ya corresponde a otro canal o tienda. Usa un bot dedicado.']);
+        }
+    }
+
+    public function setWebhook(string $webhookUrl, string $secret): array
     {
         $token = $this->getToken();
 
@@ -131,35 +184,59 @@ class TelegramService
             ];
         }
 
+        $botId = explode(':', $token, 2)[0];
+
+        return Cache::lock('telegram:webhook:'.hash('sha256', $botId), 30)
+            ->get(fn (): array => $this->registerWebhook($token, $webhookUrl, $secret)) ?: [
+                'success' => false,
+                'webhook_status' => 'unknown',
+                'message' => 'Ya se está configurando el webhook de este bot. Intenta nuevamente.',
+            ];
+    }
+
+    private function registerWebhook(string $token, string $webhookUrl, string $secret): array
+    {
+        $status = $this->webhookStatus($token, $webhookUrl)['webhook_status'];
+        if (in_array($status, ['unknown', 'different'], true)) {
+            return [
+                'success' => false,
+                'webhook_status' => $status,
+                'message' => $status === 'different'
+                    ? 'Este bot ya tiene otro webhook activo. Revisa su configuración antes de migrarlo.'
+                    : 'No se pudo consultar el webhook actual. Intenta nuevamente.',
+            ];
+        }
+
         try {
             $response = Http::timeout(10)
                 ->connectTimeout(5)
                 ->withOptions(['verify' => config('services.http_verify_tls')])
                 ->post("https://api.telegram.org/bot{$token}/setWebhook", [
                     'url' => $webhookUrl,
-                    'drop_pending_updates' => true,
+                    'secret_token' => $secret,
                 ]);
 
             $result = $response->json();
 
             if ($response->successful() && ($result['ok'] ?? false)) {
-                Log::info('Telegram webhook set successfully', ['url' => $webhookUrl]);
+                Log::info('Telegram webhook set successfully');
 
                 return [
                     'success' => true,
+                    'webhook_status' => 'registered',
                     'message' => 'Webhook configurado correctamente.',
                 ];
             }
 
             return [
                 'success' => false,
+                'webhook_status' => 'failed',
                 'message' => $result['description'] ?? 'Error al configurar el webhook.',
             ];
-        } catch (\Exception $e) {
-            Log::error('Telegram setWebhook error', ['error' => $e->getMessage()]);
-
+        } catch (\Exception) {
             return [
                 'success' => false,
+                'webhook_status' => 'unknown',
                 'message' => 'Error de conexión al configurar el webhook.',
             ];
         }

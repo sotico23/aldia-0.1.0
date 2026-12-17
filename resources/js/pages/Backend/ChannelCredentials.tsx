@@ -63,7 +63,7 @@ interface PageProps {
     global_telegram_bot_username?: string | null;
     global_whatsapp?: {
         phone_number_id: string | null;
-        access_token: string | null;
+        access_token: boolean;
         business_id: string | null;
         api_version: string | null;
         is_active: boolean;
@@ -120,6 +120,8 @@ export default function ChannelCredentials({
     const [telegramStatus, setTelegramStatus] = useState<
         'idle' | 'success' | 'error'
     >('idle');
+    const [webhookStatus, setWebhookStatus] = useState('unchecked');
+    const [activatingWebhook, setActivatingWebhook] = useState(false);
     const [sendingTestMessage, setSendingTestMessage] = useState(false);
     const [linkingStatus, setLinkingStatus] = useState<
         'idle' | 'pending' | 'success' | 'error' | 'expired'
@@ -127,7 +129,7 @@ export default function ChannelCredentials({
     const [linkingLink, setLinkingLink] = useState('');
     const [linkingToken, setLinkingToken] = useState('');
     const [activeTab, setActiveTab] = useState<'global' | 'custom'>(
-        credentials?.bot_type === 'global' ? 'global' : 'custom',
+        credentials?.bot_type === 'custom' ? 'custom' : 'global',
     );
 
     const [whatsappActiveTab, setWhatsappActiveTab] = useState<
@@ -166,7 +168,7 @@ export default function ChannelCredentials({
         global_whatsapp?.access_token &&
         global_whatsapp?.is_active;
 
-    const { data, setData, put, processing, errors } = useForm({
+    const { data, setData, transform, put, processing, errors } = useForm({
         telegram_bot_token: '',
         telegram_bot_username: credentials?.telegram_bot_username ?? '',
         whatsapp_phone_number_id: credentials?.whatsapp_phone_number_id ?? '',
@@ -177,8 +179,17 @@ export default function ChannelCredentials({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        transform((current) => ({
+            ...current,
+            bot_type: activeTab,
+            telegram_bot_token: activeTab === 'custom' ? current.telegram_bot_token : '',
+            telegram_bot_username: activeTab === 'custom' ? current.telegram_bot_username : '',
+        }));
         put('/canales', {
             onSuccess: () => {
+                setData('telegram_bot_token', '');
+                setWebhookStatus('unchecked');
+                setTelegramStatus('idle');
                 toast.success('Credenciales guardadas correctamente.');
                 router.reload({ only: ['credentials', 'has_credentials'] });
             },
@@ -252,6 +263,7 @@ export default function ChannelCredentials({
     const testTelegram = async () => {
         setTestingTelegram(true);
         setTelegramStatus('idle');
+        setWebhookStatus('unchecked');
 
         try {
             const resp = await fetch('/canales/test-telegram', {
@@ -266,11 +278,8 @@ export default function ChannelCredentials({
                 }),
             });
 
-            if (!resp.ok) {
-                throw new Error(`HTTP error: ${resp.status}`);
-            }
-
             const result = await resp.json();
+            setWebhookStatus(result.webhook_status ?? 'unknown');
 
             if (result.success) {
                 setTelegramStatus('success');
@@ -288,6 +297,41 @@ export default function ChannelCredentials({
         } finally {
             setTestingTelegram(false);
         }
+    };
+
+    const activateTelegramWebhook = async () => {
+        setActivatingWebhook(true);
+        setWebhookStatus('unchecked');
+        try {
+            const response = await fetch('/canales/telegram/activar-webhook', {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': getCsrfToken(), Accept: 'application/json' },
+            });
+            const result = await response.json();
+            setWebhookStatus(result.webhook_status ?? 'unknown');
+            if (typeof result.token_valid === 'boolean') {
+                setTelegramStatus(result.token_valid ? 'success' : 'error');
+            }
+            if (response.ok && result.success) {
+                toast.success(result.message);
+            } else {
+                toast.error(result.message || 'No se pudo activar el webhook.');
+            }
+        } catch {
+            setWebhookStatus('unknown');
+            toast.error('No se pudo consultar el servidor.');
+        } finally {
+            setActivatingWebhook(false);
+        }
+    };
+
+    const webhookStatusLabel: Record<string, string> = {
+        unchecked: 'Sin comprobar',
+        unknown: 'No se pudo verificar',
+        registered: 'Registrado en RedCliente',
+        missing: 'Sin registrar',
+        different: 'Tiene otro destino activo',
+        failed: 'Telegram rechazó el registro',
     };
 
     const testN8nConnection = async () => {
@@ -1027,13 +1071,15 @@ export default function ChannelCredentials({
                                                     value={
                                                         data.telegram_bot_token
                                                     }
-                                                    onChange={(e) =>
+                                                    onChange={(e) => {
+                                                                    setTelegramStatus('idle');
+                                                                    setWebhookStatus('unchecked');
                                                         setData(
                                                             'telegram_bot_token',
                                                             e.target.value,
                                                         )
-                                                    }
-                                                    placeholder={
+                                                    }}
+                                                            placeholder={
                                                         has_credentials
                                                             ? '••••••••••••••••'
                                                             : '1234567890:ABCdefGHIjkl...'
@@ -1068,37 +1114,19 @@ export default function ChannelCredentials({
                                                 />
                                             </div>
 
-                                            <div className="flex items-center gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={testTelegram}
-                                                    disabled={testingTelegram}
-                                                    className="gap-1.5"
-                                                >
-                                                    {testingTelegram ? (
-                                                        <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                    ) : (
-                                                        <Bot className="h-3.5 w-3.5" />
-                                                    )}
-                                                    {testingTelegram
-                                                        ? 'Probando...'
-                                                        : 'Probar Conexión'}
+                                            <div className="flex flex-wrap gap-2">
+                                                <Button type="button" variant="outline" size="sm" onClick={testTelegram}
+                                                    disabled={testingTelegram || activatingWebhook || processing}>
+                                                    {testingTelegram ? 'Probando...' : 'Probar Conexión'}
                                                 </Button>
-                                                {telegramStatus ===
-                                                    'success' && (
-                                                    <span className="flex items-center gap-1 text-xs text-emerald-600">
-                                                        <CheckCircle2 className="h-3.5 w-3.5" />
-                                                        Conectado
-                                                    </span>
-                                                )}
-                                                {telegramStatus === 'error' && (
-                                                    <span className="flex items-center gap-1 text-xs text-destructive">
-                                                        <AlertCircle className="h-3.5 w-3.5" />
-                                                        Error
-                                                    </span>
-                                                )}
+                                                <Button type="button" variant="outline" size="sm" onClick={activateTelegramWebhook}
+                                                    disabled={testingTelegram || activatingWebhook || processing || credentials?.bot_type !== 'custom' || !!data.telegram_bot_token}>
+                                                    {activatingWebhook ? 'Activando...' : 'Activar webhook'}
+                                                </Button>
+                                            </div>
+                                            <div role="status" className="grid gap-1 text-xs sm:grid-cols-2">
+                                                <p>Token: {telegramStatus === 'success' ? 'Válido' : telegramStatus === 'error' ? 'No validado' : 'Sin comprobar'}</p>
+                                                <p>Webhook: {webhookStatusLabel[webhookStatus]}</p>
                                             </div>
 
                                             {/* Botones de acción post-conexión */}

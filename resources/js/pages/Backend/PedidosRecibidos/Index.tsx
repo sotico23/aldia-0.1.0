@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, Link, router } from '@inertiajs/react';
 import {
     ShoppingBag,
@@ -81,7 +82,7 @@ export default function Index({
     const [estado, setEstado] = useState(filtros.estado || 'all');
     const [fechaDesde, setFechaDesde] = useState(filtros.fechaDesde || '');
     const [fechaHasta, setFechaHasta] = useState(filtros.fechaHasta || '');
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     // Filtros instantáneos con debounce de 500ms
     useEffect(() => {

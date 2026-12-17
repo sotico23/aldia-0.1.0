@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Pencil,
@@ -144,7 +145,7 @@ export default function Index({
     const [isViewOpen, setIsViewOpen] = useState(false);
     const [viewing, setViewing] = useState<Empleado | null>(null);
     const [fotoPreview, setFotoPreview] = useState<string | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const {
         data,

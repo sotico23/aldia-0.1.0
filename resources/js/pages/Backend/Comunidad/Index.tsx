@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, usePage, router, Link } from '@inertiajs/react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -109,7 +110,7 @@ export default function ComunidadIndex({ publicaciones }: Props) {
     );
     const [procesando, setProcesando] = useState(false);
     const [replyingTo, setReplyingTo] = useState<number | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const editImageInputRef = useRef<HTMLInputElement>(null);
 
     const handleEdit = (publicacion: Publicacion) => {

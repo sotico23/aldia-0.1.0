@@ -1,3 +1,5 @@
+import { useForm } from '@inertiajs/react';
+import { updateWhatsAppContact } from '@/actions/App/Http/Controllers/Backend/WebSettingController';
 import axios from 'axios';
 import {
     Loader2,
@@ -15,7 +17,7 @@ import {
     updateServiceSettings,
 } from '@/actions/App/Http/Controllers/Backend/GatewaySettingsController';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -93,7 +95,42 @@ function Accordion({
     );
 }
 
-export default function Gateways() {
+function WhatsAppContact({ url }: { url: string }) {
+    const form = useForm({ whatsapp_contact_url: url });
+    const contact = form.data.whatsapp_contact_url.trim();
+    const valid = /^https:\/\/wa\.me\/[1-9][0-9]{7,14}\/?$/.test(contact);
+
+    return (
+        <Card className="min-w-0">
+            <CardHeader>
+                <CardTitle>WhatsApp de contacto</CardTitle>
+                <CardDescription>Se usa en el contacto de la página de inicio y para compartir el resumen de ventas del POS.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+                <label className="block space-y-1 text-sm">
+                    <span>Enlace de WhatsApp</span>
+                    <Input type="url" placeholder="https://wa.me/56912345678"
+                        aria-invalid={!!form.errors.whatsapp_contact_url} value={form.data.whatsapp_contact_url}
+                        onChange={(event) => form.setData('whatsapp_contact_url', event.target.value)} />
+                </label>
+                {form.errors.whatsapp_contact_url && <p role="alert" className="text-sm text-destructive">{form.errors.whatsapp_contact_url}</p>}
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    {valid ? (
+                        <Button asChild variant="outline">
+                            <a href={`${contact}?text=${encodeURIComponent('Mensaje de prueba de RedCliente.')}`} target="_blank" rel="noopener noreferrer">Probar WhatsApp</a>
+                        </Button>
+                    ) : <Button type="button" variant="outline" disabled>Probar WhatsApp</Button>}
+                    <Button type="button" disabled={form.processing} onClick={() => form.patch(updateWhatsAppContact.url(), {
+                        preserveScroll: true,
+                        onSuccess: () => toast.success('WhatsApp de contacto guardado.'),
+                    })}>Guardar WhatsApp</Button>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+export default function Gateways({ whatsappContactUrl }: { whatsappContactUrl?: string }) {
     const [loading, setLoading] = useState(true);
     const [autofilling, setAutofilling] = useState(false);
     const [expanded, setExpanded] = useState<string | null>('webpay');
@@ -328,8 +365,9 @@ export default function Gateways() {
     }
 
     return (
-        <div className="space-y-4">
-            <div className="mb-4 flex items-center justify-between">
+        <div className="min-w-0 space-y-5">
+            {whatsappContactUrl !== undefined && <WhatsAppContact url={whatsappContactUrl} />}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
                     Configuración global de pasarelas de pago de la plataforma.
                 </p>
@@ -857,7 +895,7 @@ export default function Gateways() {
                 </div>
             </Accordion>
 
-            <OfficialChannels
+            {whatsappContactUrl !== undefined && <OfficialChannels
                 telegram={telegram}
                 whatsapp={whatsapp}
                 onUpdated={(channel, data) => {
@@ -873,7 +911,7 @@ export default function Gateways() {
                         }));
                     }
                 }}
-            />
+            />}
         </div>
     );
 }

@@ -8,13 +8,14 @@ use App\Models\AutomationConfig;
 use App\Models\ChannelCredential;
 use App\Models\SystemIntegration;
 use App\Models\WebSetting;
-use App\Services\N8nService;
+use App\Services\ChannelConfigService;
 use App\Services\TelegramService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,6 +27,7 @@ class ChannelCredentialController extends Controller
         $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
         $automation = AutomationConfig::where('owner_id', $ownerId)->first();
         $webSettings = WebSetting::getSettings();
+        $globalWhatsApp = app(ChannelConfigService::class)->globalWhatsApp();
         $n8nConfig = SystemIntegration::forProvider('n8n')->first();
 
         return Inertia::render('Backend/ChannelCredentials', [
@@ -33,21 +35,21 @@ class ChannelCredentialController extends Controller
                 'telegram_bot_token' => $credentials->telegram_bot_token ? '••••••••••••••••' : '',
                 'telegram_bot_username' => $credentials->telegram_bot_username ?? '',
                 'telegram_chat_id' => $credentials->telegram_chat_id ?? null,
-                'bot_type' => $credentials->bot_type ?? null,
+                'bot_type' => $credentials->bot_type ?? ($credentials->telegram_bot_token ? 'custom' : 'global'),
                 'whatsapp_phone_number_id' => $credentials->whatsapp_phone_number_id ?? '',
                 'whatsapp_access_token' => $credentials->whatsapp_access_token ? '••••••••••••••••' : '',
                 'whatsapp_business_id' => $credentials->whatsapp_business_id ?? '',
                 'whatsapp_api_version' => $credentials->whatsapp_api_version ?? 'v22.0',
             ] : null,
             'has_credentials' => $credentials !== null,
-            'global_telegram_bot_username' => $webSettings->global_telegram_bot_username ?? null,
-            'global_whatsapp' => $n8nConfig ? [
-                'phone_number_id' => $n8nConfig->whatsapp_phone_number_id,
-                'access_token' => $n8nConfig->whatsapp_access_token,
-                'business_id' => $n8nConfig->whatsapp_business_id,
-                'api_version' => $n8nConfig->whatsapp_api_version ?? 'v22.0',
-                'is_active' => $n8nConfig->is_active,
-            ] : null,
+            'global_telegram_bot_username' => app(ChannelConfigService::class)->globalTelegram()['bot_username'],
+            'global_whatsapp' => [
+                'phone_number_id' => $globalWhatsApp['phone_number_id'],
+                'access_token' => filled($globalWhatsApp['access_token']),
+                'business_id' => $globalWhatsApp['business_id'],
+                'api_version' => $globalWhatsApp['api_version'] ?? 'v22.0',
+                'is_active' => $globalWhatsApp['is_active'],
+            ],
             'global_n8n' => [
                 'base_url' => $n8nConfig?->base_url ?? null,
                 'webhook_url' => $n8nConfig?->webhook_url ?? null,
@@ -91,85 +93,90 @@ class ChannelCredentialController extends Controller
 
         $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
 
-        if ($credentials) {
-            $fillable = $credentials->getFillable();
-            $updateData = array_intersect_key($validated, array_flip($fillable));
-
-            if ($request->filled('telegram_bot_token') && $request->input('telegram_bot_token') !== '••••••••••••••••') {
-                $updateData['telegram_bot_token'] = $request->input('telegram_bot_token');
-            } elseif (! $request->filled('telegram_bot_token') || $request->input('telegram_bot_token') === '••••••••••••••••') {
-                unset($updateData['telegram_bot_token']);
+        foreach (['telegram_bot_token', 'whatsapp_access_token'] as $field) {
+            if (($validated[$field] ?? null) === '••••••••••••••••') {
+                unset($validated[$field]);
             }
-
-            if ($request->filled('whatsapp_access_token') && $request->input('whatsapp_access_token') !== '••••••••••••••••') {
-                $updateData['whatsapp_access_token'] = $request->input('whatsapp_access_token');
-            } elseif (! $request->filled('whatsapp_access_token') || $request->input('whatsapp_access_token') === '••••••••••••••••') {
-                unset($updateData['whatsapp_access_token']);
-            }
-
-            $credentials->update($updateData);
-        } else {
-            $data = array_merge($validated, ['owner_id' => $ownerId]);
-            ChannelCredential::create($data);
         }
 
-        if ($credentials?->telegram_bot_token) {
-            $telegramService = new TelegramService;
-            $telegramService->forOwner($ownerId);
-            $telegramService->setWebhook(route('webhooks.telegram'));
+        $mode = $validated['bot_type'] ?? $credentials?->bot_type;
+        $token = $validated['telegram_bot_token'] ?? $credentials?->telegram_bot_token;
+        if ($token && ($mode === 'custom' || isset($validated['telegram_bot_token']))) {
+            app(TelegramService::class)->assertBotAvailable($token, 'custom', $ownerId, 'telegram_bot_token');
         }
 
-        event(new ChannelConfigurationUpdated($ownerId, Auth::id(), 'custom'));
+        if ($credentials?->telegram_bot_token && isset($validated['telegram_bot_token'])
+            && Str::before($credentials->telegram_bot_token, ':') !== Str::before($token, ':')) {
+            $validated['telegram_bot_id'] = null;
+            $validated['telegram_webhook_key'] = null;
+            $validated['telegram_webhook_secret'] = null;
+        }
+
+        if (isset($validated['bot_type'])) {
+            $validated['telegram_mode'] = $validated['bot_type'];
+        }
+
+        ChannelCredential::updateOrCreate(['owner_id' => $ownerId], $validated);
+
+        if ($mode === 'custom') {
+            event(new ChannelConfigurationUpdated($ownerId, Auth::id(), 'custom'));
+        }
 
         return redirect()->route('channel-credentials.index')
             ->with('success', 'Credenciales guardadas correctamente.');
     }
 
-    public function testTelegram(Request $request): JsonResponse
+    public function testTelegram(Request $request, TelegramService $service): JsonResponse
     {
-        $ownerId = Auth::user()->getOwnerId();
-
-        $token = $request->input('telegram_bot_token');
-
-        if (! $token) {
-            $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
-
-            if (! $credentials || ! $credentials->telegram_bot_token) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No hay un Token de Bot de Telegram configurado. Ingresa un token o guárdalo primero.',
-                ]);
-            }
-
-            $token = $credentials->telegram_bot_token;
+        $data = $request->validate(['telegram_bot_token' => 'nullable|string|max:255']);
+        $ownerId = $request->user()->getOwnerId();
+        $credential = ChannelCredential::where('owner_id', $ownerId)->first();
+        $token = $data['telegram_bot_token'] ?? $credential?->telegram_bot_token;
+        if ($token === '••••••••••••••••') {
+            $token = $credential?->telegram_bot_token;
         }
 
-        $service = new TelegramService;
+        if ($token) {
+            $service->assertBotAvailable($token, 'custom', $ownerId, 'telegram_bot_token');
+        }
         $result = $service->validateCredentials($token);
-
-        if (! ($result['success'] ?? false)) {
-            return response()->json($result);
-        }
-
-        $webhookUrl = route('webhooks.telegram');
-        $service->setWebhook($webhookUrl);
-
-        $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
-        $n8nResult = (new N8nService)->testTenantConnection(
-            $credentials?->n8n_telegram_proxy_webhook_url,
-            $credentials?->n8n_base_url,
-            $credentials?->n8n_api_key,
-        );
+        $expectedUrl = $credential?->telegram_webhook_key
+            ? route('webhooks.telegram.tenant', ['key' => $credential->telegram_webhook_key])
+            : null;
 
         return response()->json([
-            'success' => $n8nResult['success'],
-            'message' => ($result['message'] ?? 'Credenciales de Telegram válidas.')
-                .' '
-                .$n8nResult['message'],
-            'bot_username' => $result['bot_username'] ?? null,
-            'bot_id' => $result['bot_id'] ?? null,
-            'bot_name' => $result['bot_name'] ?? null,
+            ...$result,
+            'token_valid' => $result['success'],
+            ...($result['success'] ? $service->webhookStatus($token, $expectedUrl) : ['webhook_status' => 'unknown']),
         ]);
+    }
+
+    public function activateTelegramWebhook(Request $request, TelegramService $service, ChannelConfigService $channels): JsonResponse
+    {
+        $ownerId = $request->user()->getOwnerId();
+        $credential = ChannelCredential::where('owner_id', $ownerId)->first();
+        if (! $channels->isCustomTelegram($credential)) {
+            return response()->json(['success' => false, 'message' => 'Guarda primero las credenciales en Mi Bot Personalizado.'], 422);
+        }
+
+        $token = $credential->telegram_bot_token;
+        $service->assertBotAvailable($token, 'custom', $ownerId, 'telegram_bot_token');
+        $identity = $service->validateCredentials($token);
+        if (! $identity['success']) {
+            return response()->json([...$identity, 'token_valid' => false], 422);
+        }
+
+        $key = $channels->ensureWebhookKey($credential, 'telegram_webhook_key');
+        $credential->telegram_webhook_secret ??= Str::random(48);
+        $credential->telegram_bot_id = (string) $identity['bot_id'];
+        $credential->save();
+
+        $result = $service->withToken($token)->setWebhook(
+            route('webhooks.telegram.tenant', ['key' => $key]),
+            $credential->telegram_webhook_secret,
+        );
+
+        return response()->json([...$result, 'token_valid' => true], $result['success'] ? 200 : 422);
     }
 
     public function sendTestMessage(Request $request): JsonResponse

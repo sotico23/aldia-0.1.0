@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, usePage } from '@inertiajs/react';
 import { useForm } from '@inertiajs/react';
 import {
@@ -93,7 +94,7 @@ export default function TareasIndex({
     const canEdit = hasPermission('general.tareas.edit');
     const canDelete = hasPermission('general.tareas.delete');
     const [isOpen, setIsOpen] = useState(false);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('cards');
+    const [viewMode, setViewMode] = useViewMode('cards');
 
     const {
         data,

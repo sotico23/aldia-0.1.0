@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Check,
@@ -110,7 +111,7 @@ export default function Index({
     const [isViewOpen, setIsViewOpen] = useState(false);
     const [editando, setEditando] = useState<Cliente | null>(null);
     const [viendo, setViendo] = useState<Cliente | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
     const [categoriaFilter, setCategoriaFilter] = useState(

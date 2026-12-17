@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, router, useForm } from '@inertiajs/react';
 import { FileSpreadsheet, Download, Upload } from 'lucide-react';
 import {
@@ -143,7 +144,7 @@ export default function Index({
     const [isViewOpen, setIsViewOpen] = useState(false);
     const [editando, setEditando] = useState<Almacen | null>(null);
     const [viendo, setViendo] = useState<Almacen | null>(null);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const {
         data,

@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Backend\ShopAuthSettingsRequest;
+use App\Models\WebSetting;
+use App\Services\TelegramService;
 use App\Support\ApkBranding;
 use App\Support\ShopAuthSettings;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,7 +33,14 @@ class ShopAuthSettingsController extends Controller
             ];
         }
 
+        $web = WebSetting::getSettings();
+
         return Inertia::render('Backend/ConfiguracionWeb/ShopAuth', [
+            'telegramLogin' => [
+                'bot_name' => $web->telegram_login_bot_name ?? '',
+                'has_token' => filled($web->telegram_login_bot_token),
+                'redirect_uri' => $web->telegram_login_redirect_uri ?? '',
+            ],
             'settings' => $values,
             'providers' => $providers,
             'bootstrap' => ShopAuthSettings::publicConfig(),
@@ -51,6 +61,31 @@ class ShopAuthSettingsController extends Controller
         ShopAuthSettings::applyOAuth();
 
         return back()->with('success', 'Configuración guardada.');
+    }
+
+    public function updateTelegram(Request $request, TelegramService $telegram): RedirectResponse
+    {
+        $data = $request->validate([
+            'bot_name' => ['required', 'string', 'max:255', 'regex:/^@?[a-zA-Z0-9_]+$/'],
+            'bot_token' => ['nullable', 'string', 'max:255'],
+            'redirect_uri' => ['required', 'url:https', 'max:255'],
+        ]);
+
+        $settings = WebSetting::getSettings();
+        $token = $data['bot_token'] ?? $settings->telegram_login_bot_token;
+        if (! $token) {
+            throw ValidationException::withMessages(['bot_token' => 'Ingresa el token del bot.']);
+        }
+        $telegram->assertBotAvailable($token, 'login');
+
+        $settings->update([
+            'telegram_login_bot_name' => ltrim($data['bot_name'], '@'),
+            'telegram_login_bot_token' => $token,
+            'telegram_login_redirect_uri' => $data['redirect_uri'],
+        ]);
+        WebSetting::clearCache();
+
+        return back()->with('success', 'Telegram Login guardado.');
     }
 
     public function updateBranding(Request $request): RedirectResponse

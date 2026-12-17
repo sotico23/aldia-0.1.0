@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
 import {
@@ -196,7 +197,7 @@ export default function RafflesIndex({ raffles }: Props) {
         null,
     );
     const [prizesEdit, setPrizesEdit] = useState<any[]>([]);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const {
         data: createData,

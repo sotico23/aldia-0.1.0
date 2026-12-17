@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Deferred, Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
 import {
@@ -20,7 +21,6 @@ import { index as maintenanceIndex } from '@/actions/App/Http/Controllers/Backen
 import {
     update as updateWebSettings,
     updatePages,
-    updateWhatsAppContact,
 } from '@/actions/App/Http/Controllers/Backend/WebSettingController';
 import { sounds as soundSettings } from '@/routes/configuracion-web';
 import ErrorBoundary from '@/components/error-boundary';
@@ -158,10 +158,7 @@ interface WebSetting {
     web_contacto_label?: string;
     web_contacto_subtitle?: string;
     web_contacto_content?: string;
-    telegram_login_bot_name?: string;
     whatsapp_contact_url?: string | null;
-    telegram_login_bot_token?: string;
-    telegram_login_redirect_uri?: string;
     apk_download_visible?: boolean;
     apk_east_title?: string;
     apk_east_subtitle?: string;
@@ -250,9 +247,6 @@ interface FormFields {
         contacto_subtitle: string;
         contacto_content: string;
     };
-    telegram_login_bot_name: string;
-    telegram_login_bot_token: string;
-    telegram_login_redirect_uri: string;
     apk: {
         download_visible: boolean;
         east: {
@@ -673,12 +667,6 @@ export default function Index({
         'admin.web-settings.viewAny',
         'admin.web-settings.edit',
     ]);
-    const whatsappForm = useForm({
-        whatsapp_contact_url: settings.whatsapp_contact_url ?? '',
-    });
-    const whatsappContact = whatsappForm.data.whatsapp_contact_url.trim();
-    const whatsappContactIsValid =
-        /^https:\/\/wa\.me\/[1-9][0-9]{7,14}\/?$/.test(whatsappContact);
     const { data, setData, post, processing, transform, errors } = useForm<FormFields>({
         _method: 'PUT',
         app_name: settings.app_name || '',
@@ -753,16 +741,10 @@ export default function Index({
             contacto_subtitle: settings.web_contacto_subtitle || '',
             contacto_content: settings.web_contacto_content || '',
         },
-        telegram_login_bot_name: settings.telegram_login_bot_name || '',
-        telegram_login_bot_token: settings.telegram_login_bot_token || '',
-        telegram_login_redirect_uri: settings.telegram_login_redirect_uri || '',
         apk: buildApkForm(settings),
     });
 
     const [activeSection, setActiveSection] = useState('general');
-    const [testingTelegramLogin, setTestingTelegramLogin] = useState(false);
-    const [disconnectingTelegramLogin, setDisconnectingTelegramLogin] =
-        useState(false);
 
     const [n8nConfig, setN8nConfig] = useState({
         provider: 'n8n',
@@ -773,7 +755,7 @@ export default function Index({
         is_active: true,
     });
     const [n8nLoaded, setN8nLoaded] = useState(false);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const [testingN8n, setTestingN8n] = useState(false);
     const [savingN8n, setSavingN8n] = useState(false);
 
@@ -798,75 +780,6 @@ export default function Index({
                 });
         }
     }, [activeSection, n8nLoaded]);
-
-    const testTelegramLoginConnection = async () => {
-        setTestingTelegramLogin(true);
-
-        if (!data.telegram_login_bot_token || !data.telegram_login_bot_name) {
-            toast.error(
-                'Completa el token y el username del bot de Telegram Login antes de probar.',
-            );
-            setTestingTelegramLogin(false);
-            return;
-        }
-
-        try {
-            const response = await axios.post(
-                '/web-settings/telegram-login/test',
-                {
-                    bot_token: data.telegram_login_bot_token,
-                    bot_username: data.telegram_login_bot_name,
-                },
-            );
-
-            if (response.data.success) {
-                toast.success(response.data.message);
-            } else {
-                toast.error(response.data.message);
-            }
-        } catch (error: any) {
-            const msg =
-                error.response?.data?.message ||
-                'Error al conectar con Telegram';
-            toast.error(msg);
-        } finally {
-            setTestingTelegramLogin(false);
-        }
-    };
-
-    const disconnectTelegramLogin = async () => {
-        if (
-            !window.confirm(
-                '¿Estás seguro de que deseas desvincular el bot de Telegram Login? Se eliminarán las credenciales guardadas y se desactivará el inicio de sesión con Telegram.',
-            )
-        ) {
-            return;
-        }
-
-        setDisconnectingTelegramLogin(true);
-
-        try {
-            const response = await axios.post(
-                '/web-settings/telegram-login/disconnect',
-            );
-
-            if (response.data.success) {
-                setData('telegram_login_bot_name', '');
-                setData('telegram_login_bot_token', '');
-                setData('telegram_login_redirect_uri', '');
-                toast.success(response.data.message);
-            } else {
-                toast.error(response.data.message);
-            }
-        } catch (error: any) {
-            const msg =
-                error.response?.data?.message ||
-                'Error al desvincular el bot de Telegram';
-            toast.error(msg);
-        } finally {
-            setDisconnectingTelegramLogin(false);
-        }
-    };
 
     const addCaracteristica = () => {
         setData('caracteristicas', [
@@ -2151,7 +2064,7 @@ export default function Index({
                                     </Card>
                                 }
                             >
-                                <Gateways />
+                                <Gateways whatsappContactUrl={isMaster ? settings.whatsapp_contact_url ?? '' : undefined} />
                             </Suspense>
                         )}
 
@@ -3128,250 +3041,21 @@ export default function Index({
                         )}
 
                         {activeSection === 'social' && (
-                            <div>
-                                <div className="grid gap-6 md:grid-cols-2">
-                                    {isMaster && (
-                                        <Card className="md:col-span-2">
-                                            <CardHeader>
-                                                <CardTitle>
-                                                    WhatsApp de contacto
-                                                </CardTitle>
-                                                <CardDescription>
-                                                    Se usa en el contacto de la
-                                                    página de inicio y para
-                                                    compartir el resumen de
-                                                    ventas del POS.
-                                                </CardDescription>
-                                            </CardHeader>
-                                            <CardContent className="space-y-2">
-                                                <Label htmlFor="whatsapp-contact-url">
-                                                    Enlace de WhatsApp
-                                                </Label>
-                                                <Input
-                                                    id="whatsapp-contact-url"
-                                                    type="url"
-                                                    placeholder="https://wa.me/56912345678"
-                                                    value={
-                                                        whatsappForm.data
-                                                            .whatsapp_contact_url
-                                                    }
-                                                    aria-invalid={
-                                                        !!whatsappForm.errors
-                                                            .whatsapp_contact_url
-                                                    }
-                                                    onChange={(event) =>
-                                                        whatsappForm.setData(
-                                                            'whatsapp_contact_url',
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                />
-                                                {whatsappForm.errors
-                                                    .whatsapp_contact_url && (
-                                                    <p
-                                                        className="text-sm text-destructive"
-                                                        role="alert"
-                                                    >
-                                                        {
-                                                            whatsappForm.errors
-                                                                .whatsapp_contact_url
-                                                        }
-                                                    </p>
-                                                )}
-                                                <div className="flex flex-wrap gap-2 pt-2">
-                                                    {whatsappContactIsValid ? (
-                                                        <Button
-                                                            asChild
-                                                            variant="outline"
-                                                        >
-                                                            <a
-                                                                href={`${whatsappContact}?text=${encodeURIComponent('Mensaje de prueba de RedCliente.')}`}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                            >
-                                                                Probar WhatsApp
-                                                            </a>
-                                                        </Button>
-                                                    ) : (
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            disabled
-                                                        >
-                                                            Probar WhatsApp
-                                                        </Button>
-                                                    )}
-                                                    <Button
-                                                        type="button"
-                                                        disabled={
-                                                            whatsappForm.processing
-                                                        }
-                                                        onClick={() =>
-                                                            whatsappForm.patch(
-                                                                updateWhatsAppContact.url(),
-                                                                {
-                                                                    preserveScroll: true,
-                                                                    onSuccess:
-                                                                        () =>
-                                                                            toast.success(
-                                                                                'WhatsApp de contacto guardado.',
-                                                                            ),
-                                                                },
-                                                            )
-                                                        }
-                                                    >
-                                                        Guardar WhatsApp
-                                                    </Button>
-                                                </div>
-                                            </CardContent>
-                                        </Card>
-                                    )}
-                                    <Card>
-                                        <CardHeader>
-                                            <CardTitle>
-                                                Google y Facebook
-                                            </CardTitle>
-                                            <CardDescription>
-                                                Los accesos de Google y Facebook
-                                                se administran en Login y APK
-                                                con el rol Master.
-                                            </CardDescription>
-                                        </CardHeader>
-                                    </Card>
-                                    <Card>
-                                        <CardHeader>
-                                            <CardTitle className="flex items-center gap-2">
-                                                <span>✈️ Telegram Login</span>
-                                            </CardTitle>
-                                            <CardDescription>
-                                                Credenciales del bot para el
-                                                inicio de sesión con Telegram.
-                                                Crea el bot en @BotFather y
-                                                ejecuta{' '}
-                                                <code className="rounded bg-muted px-1">
-                                                    /setdomain
-                                                </code>{' '}
-                                                con el dominio de la app
-                                                (requiere HTTPS).
-                                            </CardDescription>
-                                        </CardHeader>
-                                        <CardContent className="space-y-4">
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="telegram_login_bot_name">
-                                                    Bot Username
-                                                </Label>
-                                                <Input
-                                                    id="telegram_login_bot_name"
-                                                    value={
-                                                        data.telegram_login_bot_name
-                                                    }
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            'telegram_login_bot_name',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="mi_plataforma_bot"
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="telegram_login_bot_token">
-                                                    Bot Token
-                                                </Label>
-                                                <Input
-                                                    id="telegram_login_bot_token"
-                                                    type="password"
-                                                    value={
-                                                        data.telegram_login_bot_token
-                                                    }
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            'telegram_login_bot_token',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="123456789:AA..."
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="telegram_login_redirect_uri">
-                                                    Redirect URI
-                                                </Label>
-                                                <Input
-                                                    id="telegram_login_redirect_uri"
-                                                    value={
-                                                        data.telegram_login_redirect_uri
-                                                    }
-                                                    onChange={(e) =>
-                                                        setData(
-                                                            'telegram_login_redirect_uri',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="https://tu-dominio.cl/auth/telegram/callback"
-                                                />
-                                            </div>
-                                            <div className="flex flex-col gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    onClick={
-                                                        testTelegramLoginConnection
-                                                    }
-                                                    disabled={
-                                                        testingTelegramLogin
-                                                    }
-                                                    className="w-full gap-2"
-                                                >
-                                                    {testingTelegramLogin ? (
-                                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                    ) : (
-                                                        <RefreshCw className="h-4 w-4" />
-                                                    )}
-                                                    {testingTelegramLogin
-                                                        ? 'Probando conexión...'
-                                                        : 'Probar Conexión'}
-                                                </Button>
-                                                <Button
-                                                    type="submit"
-                                                    form="config-form"
-                                                    disabled={processing}
-                                                    className="w-full gap-2"
-                                                >
-                                                    {processing ? (
-                                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                    ) : (
-                                                        <Check className="h-4 w-4" />
-                                                    )}
-                                                    {processing
-                                                        ? 'Guardando...'
-                                                        : 'Guardar Cambios'}
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="destructive"
-                                                    onClick={
-                                                        disconnectTelegramLogin
-                                                    }
-                                                    disabled={
-                                                        disconnectingTelegramLogin
-                                                    }
-                                                    className="w-full gap-2"
-                                                >
-                                                    {disconnectingTelegramLogin ? (
-                                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                    ) : (
-                                                        <Trash2 className="h-4 w-4" />
-                                                    )}
-                                                    {disconnectingTelegramLogin
-                                                        ? 'Desvinculando...'
-                                                        : 'Desvincular Bot'}
-                                                </Button>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </div>
-                            </div>
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Login web y social</CardTitle>
+                                    <CardDescription>
+                                        Administra Google, Facebook y Telegram en Login y APK.
+                                    </CardDescription>
+                                </CardHeader>
+                                {isMaster && (
+                                    <CardContent>
+                                        <Button asChild variant="outline">
+                                            <Link href="/configuracion-web/login-y-apk">Ir a Login y APK</Link>
+                                        </Button>
+                                    </CardContent>
+                                )}
+                            </Card>
                         )}
 
                         {activeSection === 'n8n' && isN8nAllowed && (

@@ -5,10 +5,12 @@ namespace App\Console\Commands;
 use App\Models\ChannelCredential;
 use App\Models\SystemIntegration;
 use App\Services\ChannelConfigService;
+use App\Services\TelegramService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class RegisterChannelWebhooks extends Command
 {
@@ -114,7 +116,8 @@ class RegisterChannelWebhooks extends Command
             $credential->telegram_bot_token,
             $secret,
             $url,
-            "Telegram tenant {$credential->owner_id}"
+            "Telegram tenant {$credential->owner_id}",
+            (int) $credential->owner_id,
         );
     }
 
@@ -228,34 +231,23 @@ class RegisterChannelWebhooks extends Command
         }
     }
 
-    private function setTelegramWebhook(string $token, string $secret, string $url, string $label): void
+    private function setTelegramWebhook(string $token, string $secret, string $url, string $label, ?int $ownerId = null): void
     {
         try {
-            $response = Http::timeout(10)
-                ->connectTimeout(5)
-                ->withOptions(['verify' => config('services.http_verify_tls')])
-                ->post("https://api.telegram.org/bot{$token}/setWebhook", [
-                    'url' => $url,
-                    'secret_token' => $secret,
-                    'drop_pending_updates' => true,
-                ]);
-            $body = $response->json();
-
-            if ($response->successful() && ($body['ok'] ?? false)) {
-                $this->info("{$label}: webhook registrado en {$url}.");
-
-                return;
-            }
-
-            $this->failed = true;
-            $this->error("{$label}: Telegram rechazó el registro (HTTP {$response->status()}).");
-        } catch (\Throwable $exception) {
-            $this->failed = true;
-            Log::error('Channel webhook registration failed for Telegram', [
-                'channel' => $label,
-                'error' => $exception->getMessage(),
-            ]);
-            $this->error("{$label}: no se pudo registrar el webhook.");
+            $telegram = app(TelegramService::class);
+            $telegram->assertBotAvailable($token, $ownerId === null ? 'official' : 'custom', $ownerId);
+            $result = $telegram->withToken($token)->setWebhook($url, $secret);
+        } catch (ValidationException $exception) {
+            $result = ['success' => false, 'message' => $exception->getMessage()];
         }
+
+        if ($result['success']) {
+            $this->info("{$label}: webhook registrado.");
+
+            return;
+        }
+
+        $this->failed = true;
+        $this->error("{$label}: {$result['message']}");
     }
 }

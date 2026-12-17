@@ -51,7 +51,91 @@ function ApkIdentity({ app, value }: { app: keyof ApkBranding; value: ApkBrandin
     );
 }
 
-export default function ShopAuth({ settings, providers, bootstrap, branding }: {
+type TelegramLogin = { bot_name: string; has_token: boolean; redirect_uri: string };
+
+function TelegramLoginCard({ value }: { value: TelegramLogin }) {
+    const form = useForm({ bot_name: value.bot_name, bot_token: '', redirect_uri: value.redirect_uri });
+    const [status, setStatus] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [hasToken, setHasToken] = useState(value.has_token);
+    const url = path + '/telegram';
+
+    async function telegramAction(action: 'probar' | 'desvincular') {
+        if (action === 'desvincular' && !window.confirm('¿Desvincular el bot y desactivar el inicio de sesión con Telegram?')) return;
+        setBusy(true);
+        setStatus('');
+        try {
+            const { data } = await axios.post(url + '/' + action, action === 'probar' ? {
+                bot_token: form.data.bot_token || null,
+                bot_username: form.data.bot_name,
+            } : {});
+            if (data.success && action === 'desvincular') {
+                form.setData({ bot_name: '', bot_token: '', redirect_uri: '' });
+                form.clearErrors();
+                setHasToken(false);
+            }
+            const webhook = data.webhook_status === 'different' ? ' El bot tiene un webhook configurado.'
+                : data.webhook_status === 'missing' ? ' El bot no tiene webhook registrado.'
+                : data.webhook_status === 'unknown' ? ' No se pudo consultar el webhook.' : '';
+            setStatus(data.message + webhook);
+        } catch (error) {
+            setStatus(axios.isAxiosError(error) ? error.response?.data?.message || 'No se pudo completar la acción.' : 'No se pudo completar la acción.');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <form className="min-w-0 space-y-4 rounded-xl border bg-card p-4" onSubmit={(event) => {
+            event.preventDefault();
+            setStatus('');
+            form.put(url, {
+                preserveScroll: true,
+                onSuccess: () => {
+                    form.setData('bot_token', '');
+                    setHasToken(true);
+                    setStatus('Telegram Login guardado.');
+                },
+            });
+        }}>
+            <div>
+                <h2 className="text-lg font-semibold">✈️ Telegram Login</h2>
+                <p className="text-sm text-muted-foreground">Credenciales del bot para el inicio de sesión con Telegram. Crea el bot en @BotFather y ejecuta <code>/setdomain</code> con el dominio de la app (requiere HTTPS).</p>
+            </div>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <label className="min-w-0 space-y-1 text-sm">
+                    <span>Bot Username</span>
+                    <Input required value={form.data.bot_name} onChange={(event) => form.setData('bot_name', event.target.value)} />
+                    {form.errors.bot_name && <span role="alert" className="text-destructive">{form.errors.bot_name}</span>}
+                </label>
+                <label className="min-w-0 space-y-1 text-sm">
+                    <span>Bot Token</span>
+                    <Input type="password" autoComplete="new-password" required={!hasToken}
+                        placeholder={hasToken ? 'Deja vacío para conservar el token' : 'Token de BotFather'}
+                        value={form.data.bot_token} onChange={(event) => form.setData('bot_token', event.target.value)} />
+                    {form.errors.bot_token && <span role="alert" className="text-destructive">{form.errors.bot_token}</span>}
+                </label>
+                <label className="min-w-0 space-y-1 text-sm sm:col-span-2">
+                    <span>Redirect URI</span>
+                    <Input type="url" required value={form.data.redirect_uri} placeholder="https://tu-dominio.cl/auth/telegram/callback"
+                        onChange={(event) => form.setData('redirect_uri', event.target.value)} />
+                    {form.errors.redirect_uri && <span role="alert" className="text-destructive">{form.errors.redirect_uri}</span>}
+                </label>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <Button type="button" variant="outline" disabled={busy || form.processing || (!hasToken && !form.data.bot_token)}
+                    onClick={() => telegramAction('probar')}>Probar Conexión</Button>
+                <Button type="submit" disabled={busy || form.processing}>Guardar Cambios</Button>
+                <Button type="button" variant="destructive" disabled={busy || form.processing || !hasToken}
+                    onClick={() => telegramAction('desvincular')}>Desvincular Bot</Button>
+            </div>
+            {status && <p role="status" className="break-words text-sm">{status}</p>}
+        </form>
+    );
+}
+
+export default function ShopAuth({ settings, providers, bootstrap, branding, telegramLogin }: {
+    telegramLogin: TelegramLogin;
     branding: ApkBranding;
     settings: Record<string, Value>;
     providers: Record<Provider, { hasSecret: boolean; callback: string }>;
@@ -229,6 +313,7 @@ export default function ShopAuth({ settings, providers, bootstrap, branding }: {
                     {tab !== 'bootstrap' && <Button type="submit" disabled={form.processing}>Guardar cambios</Button>}
                     {status && <p role="status" className="text-sm">{status}</p>}
                 </form>
+                {tab === 'web' && <TelegramLoginCard value={telegramLogin} />}
             </main>
         </AppLayout>
     );

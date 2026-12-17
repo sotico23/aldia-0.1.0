@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -174,7 +175,7 @@ export default function Index({
             ? 'resumen'
             : 'listado',
     );
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     // Filtros de listado local
     const [filterEmpleadoId, setFilterEmpleadoId] = useState(

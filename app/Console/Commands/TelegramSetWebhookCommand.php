@@ -3,97 +3,87 @@
 namespace App\Console\Commands;
 
 use App\Models\ChannelCredential;
-use App\Models\WebSetting;
+use App\Models\SystemIntegration;
+use App\Services\ChannelConfigService;
+use App\Services\TelegramService;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class TelegramSetWebhookCommand extends Command
 {
     protected $signature = 'telegram:set-webhook
                             {--bot=global : Bot to configure (global or custom)}
                             {--owner= : Owner id for a custom bot}
-                            {--webhook= : Custom webhook URL (defaults to {app.url}/webhooks/telegram)}
+                            {--webhook= : Optional assertion of the canonical webhook URL}
                             {--info : Show getWebhookInfo instead of setting it}';
 
     protected $description = 'Configure the Telegram bot webhook so /start deep links reach Laravel and close the channel linking cycle';
 
-    public function handle(): int
+    public function handle(ChannelConfigService $channels, TelegramService $telegram): int
     {
-        $webhookUrl = $this->option('webhook') ?: route('webhooks.telegram');
-        $isInfo = (bool) $this->option('info');
+        $isCustom = $this->option('bot') === 'custom';
+        $ownerId = $isCustom ? (int) $this->option('owner') : null;
+        $credential = $isCustom
+            ? ChannelCredential::where('owner_id', $ownerId)->first()
+            : SystemIntegration::firstOrNew(['provider' => ChannelConfigService::CHANNEL_TELEGRAM]);
+        $token = $isCustom ? $credential?->telegram_bot_token : $channels->globalTelegram()['bot_token'];
 
-        if ($this->option('bot') === 'custom') {
-            $ownerId = $this->option('owner');
-            if (! $ownerId) {
-                $this->error('--owner is required when using --bot=custom');
+        if (! $token) {
+            $this->error($isCustom
+                ? 'No se encontró configuración personalizada de Telegram para el propietario.'
+                : 'No hay token de bot global configurado.');
 
-                return self::INVALID;
-            }
-
-            $credential = ChannelCredential::where('owner_id', $ownerId)->first();
-
-            if (! $credential || ! $credential->telegram_bot_token) {
-                $this->error("No se encontró configuración de Telegram para el owner {$ownerId}.");
-
-                return self::INVALID;
-            }
-
-            $botToken = $credential->telegram_bot_token;
-        } else {
-            $settings = WebSetting::getSettings();
-            $botToken = $settings->global_telegram_bot_token ?? config('services.telegram.bot_token');
-
-            if (! $botToken) {
-                $this->error('No hay token de bot global configurado en la plataforma ni en services.telegram.bot_token.');
-
-                return self::INVALID;
-            }
+            return self::INVALID;
         }
 
-        if ($isInfo) {
-            return $this->getInfo($botToken);
+        if ($this->option('info')) {
+            return $this->getInfo($token);
         }
 
-        return $this->set($botToken, $webhookUrl);
-    }
+        if ($isCustom && ! $channels->isCustomTelegram($credential)) {
+            $this->error('La tienda debe usar el modo Mi Bot Personalizado.');
 
-    protected function set(string $botToken, string $webhookUrl): int
-    {
-        $this->info("Configurando webhook: {$webhookUrl}");
+            return self::INVALID;
+        }
 
         try {
-            $response = Http::timeout(10)
-                ->connectTimeout(5)
-                ->withOptions(['verify' => config('services.http_verify_tls')])
-                ->post("https://api.telegram.org/bot{$botToken}/setWebhook", [
-                    'url' => $webhookUrl,
-                    'drop_pending_updates' => true,
-                ]);
+            $telegram->assertBotAvailable($token, $isCustom ? 'custom' : 'official', $ownerId);
+        } catch (ValidationException $exception) {
+            $this->error($exception->getMessage());
 
-            $body = $response->json();
-
-            if ($response->successful() && ($body['ok'] ?? false)) {
-                $this->info('Webhook configurado correctamente.');
-
-                return self::SUCCESS;
-            }
-
-            $this->error('Error al configurar el webhook: '.($body['description'] ?? 'desconocido').' (HTTP '.$response->status().')');
-
-            return self::FAILURE;
-        } catch (ConnectionException $e) {
-            Log::error('Telegram setWebhook connection error', ['error' => $e->getMessage()]);
-            $this->error('No se pudo conectar con la API de Telegram. Verifica tu conexión e inténtalo nuevamente.');
-
-            return self::FAILURE;
-        } catch (\Exception $e) {
-            Log::error('Telegram setWebhook error', ['error' => $e->getMessage()]);
-            $this->error('Error inesperado: '.$e->getMessage());
-
-            return self::FAILURE;
+            return self::INVALID;
         }
+
+        $url = $isCustom
+            ? route('webhooks.telegram.tenant', ['key' => $channels->ensureWebhookKey($credential, 'telegram_webhook_key')])
+            : route('webhooks.telegram.global');
+
+        if ($this->option('webhook') && $this->option('webhook') !== $url) {
+            $this->error('Solo se permite la URL oficial de webhook correspondiente a este bot.');
+
+            return self::INVALID;
+        }
+
+        $credential->telegram_webhook_secret ??= Str::random(48);
+        if (! $isCustom) {
+            $credential->telegram_bot_token ??= $token;
+            $credential->is_active = true;
+        }
+        $credential->save();
+
+        $result = $telegram->withToken($token)->setWebhook($url, $credential->telegram_webhook_secret);
+        if ($result['success']) {
+            $this->info($result['message']);
+
+            return self::SUCCESS;
+        }
+
+        $this->error('Error al configurar el webhook: '.$result['message']);
+
+        return self::FAILURE;
     }
 
     protected function getInfo(string $botToken): int

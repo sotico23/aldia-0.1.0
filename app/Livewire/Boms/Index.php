@@ -5,6 +5,7 @@ namespace App\Livewire\Boms;
 use App\Helpers\SearchHelper;
 use App\Http\Controllers\Backend\BomController;
 use App\Models\Bom;
+use App\Traits\RecuerdaVistaListado;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -18,7 +19,9 @@ use Livewire\WithPagination;
 #[Title('Composiciones')]
 class Index extends Component
 {
-    use WithPagination;
+    use RecuerdaVistaListado, WithPagination;
+
+    private const CLAVE_LISTADO = 'boms';
 
     public const TIPOS = [
         'bom' => ['Listas de Materiales (BOM)', 'Producto Final', 'Material'],
@@ -63,8 +66,6 @@ class Index extends Component
     public string $orden = 'nombre';
 
     public string $direccion = 'asc';
-
-    public string $vista = 'tabla';
 
     public bool $formOpen = false;
 

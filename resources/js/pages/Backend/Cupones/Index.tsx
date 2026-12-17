@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Gift,
@@ -153,7 +154,7 @@ export default function CuponesIndex({
     const searchTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
         undefined,
     );
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const [productoSearch, setProductoSearch] = useState('');
     const [showProductoDropdown, setShowProductoDropdown] = useState(false);
 

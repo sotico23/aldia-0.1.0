@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\SystemIntegration;
 use App\Models\Setting;
+use App\Models\SystemIntegration;
 use App\Models\User;
 use App\Support\SystemSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -9,6 +9,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -17,6 +18,7 @@ beforeEach(function () {
     Permission::firstOrCreate(['name' => 'admin.web-settings.edit', 'guard_name' => 'web']);
 
     $this->user = User::factory()->create();
+    $this->user->assignRole(Role::findOrCreate('Master'));
     $this->user->givePermissionTo([
         'admin.web-settings.viewAny',
         'admin.web-settings.edit',
@@ -316,6 +318,7 @@ test('telegram webhook requires a stored token', function () {
 
 test('telegram webhook registers the global callback with the secret token', function () {
     Http::fake([
+        'api.telegram.org/bot*/getWebhookInfo' => Http::response(['ok' => true, 'result' => ['url' => '']]),
         'api.telegram.org*' => Http::response([
             'ok' => true,
             'result' => true,
@@ -346,6 +349,7 @@ test('telegram webhook registers the global callback with the secret token', fun
 
 test('telegram webhook can be deleted', function () {
     Http::fake([
+        'api.telegram.org/bot*/getWebhookInfo' => Http::response(['ok' => true, 'result' => ['url' => route('webhooks.telegram.global')]]),
         'api.telegram.org*' => Http::response([
             'ok' => true,
             'result' => true,

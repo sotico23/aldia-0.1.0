@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -15,7 +16,6 @@ import {
     ArrowUpRight,
     ArrowDownRight,
 } from 'lucide-react';
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -277,7 +277,7 @@ export default function Index({
     const maxProd = Math.max(...top_productos.map((p) => p.unidades ?? 0), 1);
     const maxClient = Math.max(...top_clientes.map((c) => c.total ?? 0), 1);
     const maxPipe = Math.max(...pipeline.map((p) => p.valor), 1);
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
 
     const fmtLocal = (n: number) => fmt(n, currency.locale, currency.code);
     const fmtNumLocal = (n: number) => fmtNum(n, currency.locale);

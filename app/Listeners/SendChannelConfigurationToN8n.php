@@ -119,7 +119,7 @@ class SendChannelConfigurationToN8n implements ShouldQueue
         // Resolve webhook URL: tenant-specific URL takes priority, then the
         // global n8n integration values, then env config.
         $n8nIntegration = SystemIntegration::forProvider('n8n')->first();
-        $webhookUrl = $credentials?->n8n_telegram_proxy_webhook_url
+        $webhookUrl = ($botType === 'personal' ? $credentials?->n8n_telegram_proxy_webhook_url : null)
             ?: $n8nIntegration?->telegram_proxy_url
             ?: config('services.n8n.telegram_proxy_url');
 

@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import {
     Check,
@@ -135,7 +136,7 @@ export default function Index({
     const canEdit = hasPermission('finanzas.contabilidad.edit');
     const canDelete = hasPermission('finanzas.contabilidad.delete');
 
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('cards');
+    const [viewMode, setViewMode] = useViewMode('cards');
     const [filtros, setFiltros] = useState({
         busqueda: '',
         tipo: '',

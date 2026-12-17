@@ -1,3 +1,4 @@
+import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -112,7 +113,7 @@ export default function Index({
     const canEdit = hasPermission('inventario.proveedores.edit');
     const canDelete = hasPermission('inventario.proveedores.delete');
 
-    const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+    const [viewMode, setViewMode] = useViewMode();
     const [isOpen, setIsOpen] = useState(false);
     const [editando, setEditando] = useState<Proveedor | null>(null);
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
