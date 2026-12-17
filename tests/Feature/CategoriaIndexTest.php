@@ -5,6 +5,7 @@ use App\Models\Categoria;
 use App\Models\PublicProfile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -175,4 +176,53 @@ test('crea categorías con los tipos permitidos y rechaza tipos desconocidos', f
         'nombre' => 'Categoría inválida',
         'tipo' => 'tipo-inexistente',
     ])->assertSessionHasErrors('tipo');
+});
+
+test('muestra el menú de herramientas según permisos y filtros de exportación', function () {
+    $this->withoutVite();
+
+    Livewire::test(Index::class)
+        ->assertDontSee('Herramientas')
+        ->assertDontSee('Exportar CSV')
+        ->assertDontSee('Importar CSV o Excel');
+
+    $this->user->givePermissionTo([
+        Permission::firstOrCreate(['name' => 'comercial.categorias.export']),
+        Permission::firstOrCreate(['name' => 'comercial.categorias.import']),
+    ]);
+
+    Livewire::test(Index::class)
+        ->set('busqueda', 'abc')
+        ->set('tipo', 'servicio')
+        ->assertSee('Herramientas')
+        ->assertSee('Exportar CSV')
+        ->assertSee('Exportar Excel')
+        ->assertSee('Importar CSV o Excel')
+        ->assertSeeHtml('categorias/export?search=abc&amp;tipo=servicio');
+
+    $this->get(route('categorias.index'))
+        ->assertOk()
+        ->assertSee('x-data="dataToolsDropdown"', false)
+        ->assertSee("Alpine.data('dataToolsDropdown'", false);
+});
+
+test('importa categorías desde CSV en Livewire', function () {
+    $this->user->givePermissionTo(Permission::firstOrCreate(['name' => 'comercial.categorias.import']));
+    $archivo = UploadedFile::fake()->createWithContent('categorias.csv', implode("\n", [
+        'nombre,descripcion,tipo,activo,mostrar_en_perfil',
+        'Categoría importada,Descripción de prueba,servicio,si,no',
+    ]));
+
+    Livewire::test(Index::class)
+        ->set('archivo', $archivo)
+        ->call('importar')
+        ->assertHasNoErrors()
+        ->assertSet('mensaje', 'Importación completada.')
+        ->assertSet('archivo', null);
+
+    $this->assertDatabaseHas('categorias', [
+        'nombre' => 'Categoría importada',
+        'tipo' => 'servicio',
+        'owner_id' => $this->user->getOwnerId(),
+    ]);
 });

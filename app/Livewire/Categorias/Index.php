@@ -137,11 +137,14 @@ class Index extends Component
             'archivo' => 'required|file|mimes:csv,txt,xlsx,xls|max:12288',
         ]);
 
+        $this->mensaje = '';
+
         try {
             Excel::import(new CategoriasImport, $this->archivo);
             $this->mensaje = 'Importación completada.';
         } catch (\Throwable $exception) {
-            $this->mensaje = 'Error en la importación: '.$exception->getMessage();
+            report($exception);
+            $this->addError('archivo', 'No se pudo importar el archivo. Verifica el formato e inténtalo nuevamente.');
         }
 
         $this->reset('archivo');

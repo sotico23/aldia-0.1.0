@@ -4,6 +4,7 @@ use App\Livewire\Productos\Index;
 use App\Models\Producto;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -116,4 +117,45 @@ test('normaliza precios y cantidades sin decimales en moneda CLP', function () {
     expect((float) $producto->precio_compra)->toBe(1099.0)
         ->and((float) $producto->precio_venta)->toBe(1599.0)
         ->and((float) $producto->stock_minimo)->toBe(2.0);
+});
+
+test('muestra el menú de herramientas según permisos y filtros de exportación', function () {
+    $this->user->syncRoles([]);
+
+    Livewire::test(Index::class)
+        ->assertDontSee('Herramientas')
+        ->assertDontSee('Exportar CSV')
+        ->assertDontSee('Importar CSV o Excel');
+
+    $this->user->givePermissionTo([
+        Permission::firstOrCreate(['name' => 'comercial.productos.export']),
+        Permission::firstOrCreate(['name' => 'comercial.productos.import']),
+    ]);
+
+    Livewire::test(Index::class)
+        ->set('busqueda', 'termo')
+        ->assertSee('Herramientas')
+        ->assertSee('Exportar CSV')
+        ->assertSee('Exportar Excel')
+        ->assertSee('Importar CSV o Excel')
+        ->assertSeeHtml('productos/export?search=termo');
+});
+
+test('importa productos desde CSV en Livewire', function () {
+    $this->user->givePermissionTo(Permission::firstOrCreate(['name' => 'comercial.productos.import']));
+    $csv = "Codigo,Nombre,Descripcion,Categoria,Precio Compra,Precio Venta,Stock Minimo,Stock,Unidad Medida,Activo\n";
+    $csv .= 'P-LW-01,Producto Livewire Import,Desc,Cat Import,1000,2000,10,50,unidad,Si';
+
+    Livewire::test(Index::class)
+        ->set('archivo', UploadedFile::fake()->createWithContent('productos.csv', $csv))
+        ->call('importar')
+        ->assertHasNoErrors()
+        ->assertSet('archivo', null)
+        ->assertSet('mensaje', 'Importación completada.');
+
+    $this->assertDatabaseHas('productos', [
+        'codigo' => 'P-LW-01',
+        'nombre' => 'Producto Livewire Import',
+        'owner_id' => $this->user->getOwnerId(),
+    ]);
 });
