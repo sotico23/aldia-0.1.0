@@ -297,6 +297,61 @@ class ChannelConfigService
     }
 
     /**
+     * Devuelve el vínculo activo de Telegram para el owner. Esta es la misma
+     * fuente de verdad que consulta n8n (channel_links con revoked_at IS NULL).
+     */
+    public function activeTelegramLinkForOwner(int $ownerId, ?string $botScope = null): ?ChannelLink
+    {
+        return ChannelLink::withoutGlobalScopes()
+            ->where('owner_id', $ownerId)
+            ->where('channel', self::CHANNEL_TELEGRAM)
+            ->when($botScope !== null, fn ($query) => $query->where('bot_scope', $botScope))
+            ->whereNull('revoked_at')
+            ->orderByDesc('linked_at')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /**
+     * Estado normalizado de vinculación de Telegram para el owner.
+     *
+     * Prioriza channel_links activos y usa channel_credentials solo como
+     * respaldo cuando no existe un vínculo activo.
+     *
+     * @return array{chat_id: string, linked_at: ?string, bot_scope: ?string, linked_by_user_id: ?int, source: string}|null
+     */
+    public function telegramLinkState(int $ownerId, ?ChannelCredential $credential = null): ?array
+    {
+        $link = $this->activeTelegramLinkForOwner($ownerId);
+
+        if ($link) {
+            return [
+                'chat_id' => (string) $link->external_id,
+                'linked_at' => $link->linked_at?->toIso8601String(),
+                'bot_scope' => $link->bot_scope,
+                'linked_by_user_id' => $link->linked_by_user_id !== null
+                    ? (int) $link->linked_by_user_id
+                    : null,
+                'source' => 'channel_links',
+            ];
+        }
+
+        $credential ??= $this->tenantCredential($ownerId);
+
+        if ($credential && filled($credential->telegram_chat_id)) {
+            return [
+                'chat_id' => (string) $credential->telegram_chat_id,
+                'linked_at' => $credential->telegram_linked_at?->toIso8601String(),
+                'bot_scope' => $this->resolveBotScope($credential),
+                'linked_by_user_id' => null,
+                'source' => 'channel_credentials',
+            ];
+        }
+
+        return null;
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function activeTelegramLink(string $botScope, string $externalId): ?array

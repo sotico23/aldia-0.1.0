@@ -54,11 +54,21 @@ interface PageProps {
         telegram_bot_token: string | null;
         telegram_bot_username: string | null;
         telegram_chat_id: string | null;
+        telegram_linked_at?: string | null;
+        bot_scope?: string | null;
+        linked_by_user_id?: number | null;
         bot_type: string | null;
         whatsapp_phone_number_id: string | null;
         whatsapp_access_token: string | null;
         whatsapp_business_id: string | null;
         whatsapp_api_version: string | null;
+    } | null;
+    telegram_link?: {
+        chat_id: string;
+        linked_at: string | null;
+        bot_scope: string | null;
+        linked_by_user_id: number | null;
+        source: string;
     } | null;
     has_credentials: boolean;
     global_telegram_bot_username?: string | null;
@@ -99,6 +109,7 @@ const sanitizeTelegramUsername = (
 
 export default function ChannelCredentials({
     credentials,
+    telegram_link,
     has_credentials,
     global_telegram_bot_username,
     global_whatsapp,
@@ -125,7 +136,7 @@ export default function ChannelCredentials({
     const [activatingWebhook, setActivatingWebhook] = useState(false);
     const [sendingTestMessage, setSendingTestMessage] = useState(false);
     const [linkingStatus, setLinkingStatus] = useState<
-        'idle' | 'pending' | 'success' | 'error' | 'expired'
+        'idle' | 'generating' | 'pending' | 'success' | 'error' | 'expired'
     >('idle');
     const [linkingLink, setLinkingLink] = useState('');
     const [linkingToken, setLinkingToken] = useState('');
@@ -173,7 +184,8 @@ export default function ChannelCredentials({
 
     const isGlobalMode = activeTab === 'global';
     const isWhatsappGlobalMode = whatsappActiveTab === 'global';
-    const credentialsChatId = credentials?.telegram_chat_id ?? null;
+    const credentialsChatId =
+        credentials?.telegram_chat_id ?? telegram_link?.chat_id ?? null;
     // El override local permite actualizar el badge al instante (poll de
     // vinculación, desvincular) sin esperar a que Inertia recargue la prop.
     const linkedChatId =
@@ -225,7 +237,7 @@ export default function ChannelCredentials({
                 setWebhookStatus('unchecked');
                 setTelegramStatus('idle');
                 toast.success('Credenciales guardadas correctamente.');
-                router.reload({ only: ['credentials', 'has_credentials'] });
+                router.reload({ only: ['credentials', 'has_credentials', 'telegram_link'] });
             },
             onError: () => {
                 toast.error(
@@ -509,8 +521,13 @@ export default function ChannelCredentials({
     const generateLinking = async (
         type: 'global' | 'custom',
     ): Promise<string | null> => {
-        setLinkingStatus('pending');
+        stopLinkingPoll();
+        setLinkingStatus('generating');
         setLinkingLink('');
+        setLinkingToken('');
+
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 15000);
 
         try {
             const resp = await fetch('/canales/telegram/generate-link', {
@@ -521,16 +538,22 @@ export default function ChannelCredentials({
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({ type }),
+                signal: controller.signal,
             });
 
             if (!resp.ok) {
                 const errData = await resp.json().catch(() => null);
                 throw new Error(
-                    errData?.message ?? `HTTP error: ${resp.status}`,
+                    errData?.message ??
+                        `No se pudo generar el enlace (HTTP ${resp.status}).`,
                 );
             }
 
-            const result = await resp.json();
+            const result = await resp.json().catch(() => null);
+
+            if (!result) {
+                throw new Error('El servidor devolvió una respuesta inválida.');
+            }
 
             if (result.success) {
                 const token = result.token ?? '';
@@ -542,7 +565,16 @@ export default function ChannelCredentials({
                         ? `https://t.me/${cleanUsername}?start=${token}`
                         : (result.telegram_url ?? null);
 
-                setLinkingLink(telegramUrl ?? '');
+                if (!telegramUrl) {
+                    setLinkingStatus('error');
+                    toast.error(
+                        'El servidor no devolvió un enlace de vinculación válido.',
+                    );
+
+                    return null;
+                }
+
+                setLinkingLink(telegramUrl);
                 setLinkingToken(token);
                 setLinkingStatus('pending');
                 toast.success(
@@ -557,9 +589,16 @@ export default function ChannelCredentials({
             toast.error(
                 result.message ?? 'Error al generar el enlace de vinculación.',
             );
-        } catch {
+        } catch (error) {
             setLinkingStatus('error');
-            toast.error('Error de conexión con el servidor.');
+            const err = error as { name?: string; message?: string } | null;
+            const message =
+                err?.name === 'AbortError'
+                    ? 'El servidor tardó demasiado en generar el enlace. Intenta de nuevo.'
+                    : err?.message || 'Error de conexión con el servidor.';
+            toast.error(message);
+        } finally {
+            window.clearTimeout(timeoutId);
         }
 
         return null;
@@ -619,7 +658,11 @@ export default function ChannelCredentials({
     // o vinculó desde otra pestaña). Así el badge "Telegram No Vinculado"
     // cambia a "Telegram Vinculado" sin necesidad de recargar la página.
     useEffect(() => {
-        if (isLinked || linkingStatus === 'pending') {
+        if (
+            isLinked ||
+            linkingStatus === 'pending' ||
+            linkingStatus === 'generating'
+        ) {
             return;
         }
 
@@ -630,6 +673,7 @@ export default function ChannelCredentials({
                         Accept: 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
                     },
+                    cache: 'no-store',
                 });
 
                 if (!resp.ok) {
@@ -645,7 +689,7 @@ export default function ChannelCredentials({
                         '¡Cuenta de Telegram vinculada exitosamente!',
                     );
                     router.reload({
-                        only: ['credentials', 'has_credentials'],
+                        only: ['credentials', 'has_credentials', 'telegram_link'],
                     });
                 }
             } catch {
@@ -679,6 +723,7 @@ export default function ChannelCredentials({
                         Accept: 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
                     },
+                    cache: 'no-store',
                 });
 
                 if (!resp.ok) return;
@@ -695,7 +740,7 @@ export default function ChannelCredentials({
                         '¡Cuenta de Telegram vinculada exitosamente!',
                     );
                     router.reload({
-                        only: ['credentials', 'has_credentials'],
+                        only: ['credentials', 'has_credentials', 'telegram_link'],
                     });
                 }
             } catch {
@@ -731,7 +776,7 @@ export default function ChannelCredentials({
                         'Cuenta de Telegram desvinculada correctamente.',
                 );
                 router.reload({
-                    only: ['credentials', 'has_credentials'],
+                    only: ['credentials', 'has_credentials', 'telegram_link'],
                 });
             } else {
                 toast.error(
@@ -780,6 +825,7 @@ export default function ChannelCredentials({
                     only: [
                         'credentials',
                         'has_credentials',
+                        'telegram_link',
                         'global_telegram_bot_username',
                     ],
                 });
@@ -999,9 +1045,7 @@ export default function ChannelCredentials({
                                                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                                                         <CheckCircle2 className="h-3.5 w-3.5" />
                                                         Telegram Vinculado (ID:{' '}
-                                                        {
-                                                            credentials?.telegram_chat_id
-                                                        }
+                                                        {linkedChatId}
                                                         )
                                                     </span>
                                                 ) : (
@@ -1061,17 +1105,17 @@ export default function ChannelCredentials({
                                                         }
                                                         disabled={
                                                             linkingStatus ===
-                                                            'pending'
+                                                            'generating'
                                                         }
                                                     >
                                                         {linkingStatus ===
-                                                        'pending' ? (
+                                                        'generating' ? (
                                                             <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
                                                         ) : (
                                                             <Link className="h-3.5 w-3.5" />
                                                         )}
                                                         {linkingStatus ===
-                                                        'pending'
+                                                        'generating'
                                                             ? 'Generando enlace...'
                                                             : 'Conectar con Bot Oficial'}
                                                     </Button>
@@ -1340,9 +1384,7 @@ export default function ChannelCredentials({
                                                                     Telegram
                                                                     Vinculado
                                                                     (ID:{' '}
-                                                                    {
-                                                                        credentials?.telegram_chat_id
-                                                                    }
+                                                                    {linkedChatId}
                                                                     )
                                                                 </span>
                                                             )}
@@ -1375,17 +1417,17 @@ export default function ChannelCredentials({
                                                                     }
                                                                     disabled={
                                                                         linkingStatus ===
-                                                                        'pending'
+                                                                        'generating'
                                                                     }
                                                                 >
                                                                     {linkingStatus ===
-                                                                    'pending' ? (
+                                                                    'generating' ? (
                                                                         <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
                                                                     ) : (
                                                                         <Link className="h-3.5 w-3.5" />
                                                                     )}
                                                                     {linkingStatus ===
-                                                                    'pending'
+                                                                    'generating'
                                                                         ? 'Generando enlace...'
                                                                         : 'Generar Enlace de Vinculación'}
                                                                 </Button>

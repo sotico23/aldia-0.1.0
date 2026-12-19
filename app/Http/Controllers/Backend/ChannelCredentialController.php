@@ -24,25 +24,37 @@ class ChannelCredentialController extends Controller
     public function index(): Response
     {
         $ownerId = Auth::user()->getOwnerId();
+        $channelConfig = app(ChannelConfigService::class);
         $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
         $automation = AutomationConfig::where('owner_id', $ownerId)->first();
         $webSettings = WebSetting::getSettings();
-        $globalWhatsApp = app(ChannelConfigService::class)->globalWhatsApp();
+        $globalWhatsApp = $channelConfig->globalWhatsApp();
         $n8nConfig = SystemIntegration::forProvider('n8n')->first();
+        $telegramLink = $channelConfig->telegramLinkState($ownerId, $credentials);
+
+        $credentialsPayload = null;
+
+        if ($credentials || $telegramLink) {
+            $credentialsPayload = [
+                'telegram_bot_token' => $credentials?->telegram_bot_token ? '••••••••••••••••' : '',
+                'telegram_bot_username' => $credentials?->telegram_bot_username ?? '',
+                'telegram_chat_id' => $telegramLink['chat_id'] ?? null,
+                'telegram_linked_at' => $telegramLink['linked_at'] ?? null,
+                'bot_scope' => $telegramLink['bot_scope'] ?? null,
+                'linked_by_user_id' => $telegramLink['linked_by_user_id'] ?? null,
+                'bot_type' => $credentials?->bot_type ?? ($credentials?->telegram_bot_token ? 'custom' : 'global'),
+                'whatsapp_phone_number_id' => $credentials?->whatsapp_phone_number_id ?? '',
+                'whatsapp_access_token' => $credentials?->whatsapp_access_token ? '••••••••••••••••' : '',
+                'whatsapp_business_id' => $credentials?->whatsapp_business_id ?? '',
+                'whatsapp_api_version' => $credentials?->whatsapp_api_version ?? 'v22.0',
+            ];
+        }
 
         return Inertia::render('Backend/ChannelCredentials', [
-            'credentials' => $credentials ? [
-                'telegram_bot_token' => $credentials->telegram_bot_token ? '••••••••••••••••' : '',
-                'telegram_bot_username' => $credentials->telegram_bot_username ?? '',
-                'telegram_chat_id' => $credentials->telegram_chat_id ?? null,
-                'bot_type' => $credentials->bot_type ?? ($credentials->telegram_bot_token ? 'custom' : 'global'),
-                'whatsapp_phone_number_id' => $credentials->whatsapp_phone_number_id ?? '',
-                'whatsapp_access_token' => $credentials->whatsapp_access_token ? '••••••••••••••••' : '',
-                'whatsapp_business_id' => $credentials->whatsapp_business_id ?? '',
-                'whatsapp_api_version' => $credentials->whatsapp_api_version ?? 'v22.0',
-            ] : null,
+            'credentials' => $credentialsPayload,
+            'telegram_link' => $telegramLink,
             'has_credentials' => $credentials !== null,
-            'global_telegram_bot_username' => app(ChannelConfigService::class)->globalTelegram()['bot_username'],
+            'global_telegram_bot_username' => $channelConfig->globalTelegram()['bot_username'],
             'global_whatsapp' => [
                 'phone_number_id' => $globalWhatsApp['phone_number_id'],
                 'access_token' => filled($globalWhatsApp['access_token']),
@@ -192,7 +204,9 @@ class ChannelCredentialController extends Controller
             ]);
         }
 
-        if (! $credentials->telegram_chat_id) {
+        $telegramLink = app(ChannelConfigService::class)->telegramLinkState($ownerId, $credentials);
+
+        if (! $telegramLink) {
             return response()->json([
                 'success' => false,
                 'message' => 'No se ha vinculado una cuenta de Telegram. Primero abre el chat del bot y presiona "Iniciar" (/start) o usa el widget de inicio de sesión de Telegram.',
@@ -201,7 +215,7 @@ class ChannelCredentialController extends Controller
 
         $service = new TelegramService;
         $service->forOwner($ownerId);
-        $result = $service->sendMessage($credentials->telegram_chat_id, '🤖 Mensaje de prueba desde Aldia');
+        $result = $service->sendMessage($telegramLink['chat_id'], '🤖 Mensaje de prueba desde Aldia');
 
         return response()->json($result);
     }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ChannelCredential;
+use App\Models\ChannelLink;
 use App\Models\User;
 use App\Models\WebSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,6 +53,103 @@ test('index does not expose tokens in response', function () {
     $response->assertInertia(fn ($page) => $page
         ->where('credentials.telegram_bot_token', '••••••••••••••••')
         ->where('credentials.whatsapp_access_token', '••••••••••••••••')
+    );
+});
+
+test('index derives telegram link state from active channel_links even without credentials', function () {
+    $linkedAt = now()->subMinutes(5);
+
+    ChannelLink::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '5301396120',
+        'linked_by_user_id' => $this->user->id,
+        'linked_at' => $linkedAt,
+    ]);
+
+    $response = $this->actingAs($this->user)->get(route('channel-credentials.index'));
+
+    $response->assertSuccessful();
+    $response->assertInertia(fn ($page) => $page
+        ->where('credentials.telegram_chat_id', '5301396120')
+        ->where('credentials.telegram_linked_at', $linkedAt->toIso8601String())
+        ->where('credentials.bot_scope', 'global')
+        ->where('credentials.linked_by_user_id', $this->user->id)
+        ->where('telegram_link.chat_id', '5301396120')
+        ->where('telegram_link.bot_scope', 'global')
+        ->where('telegram_link.linked_by_user_id', $this->user->id)
+        ->where('telegram_link.source', 'channel_links')
+        ->where('has_credentials', false)
+    );
+});
+
+test('index prefers active channel_link over stale credentials', function () {
+    ChannelCredential::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'telegram_chat_id' => '111111111',
+        'telegram_linked_at' => now()->subDay(),
+    ]);
+
+    ChannelLink::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '5301396120',
+        'linked_by_user_id' => $this->user->id,
+        'linked_at' => now(),
+    ]);
+
+    $response = $this->actingAs($this->user)->get(route('channel-credentials.index'));
+
+    $response->assertInertia(fn ($page) => $page
+        ->where('credentials.telegram_chat_id', '5301396120')
+        ->where('telegram_link.chat_id', '5301396120')
+        ->where('telegram_link.source', 'channel_links')
+    );
+});
+
+test('index ignores revoked telegram links and falls back to credentials', function () {
+    ChannelCredential::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'telegram_chat_id' => '5301396120',
+        'telegram_linked_at' => now(),
+    ]);
+
+    ChannelLink::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '999999999',
+        'linked_at' => now(),
+        'revoked_at' => now(),
+    ]);
+
+    $response = $this->actingAs($this->user)->get(route('channel-credentials.index'));
+
+    $response->assertInertia(fn ($page) => $page
+        ->where('credentials.telegram_chat_id', '5301396120')
+        ->where('telegram_link.chat_id', '5301396120')
+        ->where('telegram_link.source', 'channel_credentials')
+    );
+});
+
+test('index returns unlinked state when only a revoked link exists', function () {
+    ChannelLink::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '5301396120',
+        'linked_at' => now(),
+        'revoked_at' => now(),
+    ]);
+
+    $response = $this->actingAs($this->user)->get(route('channel-credentials.index'));
+
+    $response->assertInertia(fn ($page) => $page
+        ->where('credentials', null)
+        ->where('telegram_link', null)
+        ->where('has_credentials', false)
     );
 });
 

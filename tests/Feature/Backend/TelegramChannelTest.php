@@ -72,6 +72,34 @@ test('send-test-message sends message successfully when chat_id is stored', func
     ]);
 });
 
+test('send-test-message uses the active channel_link chat id when credentials have none', function () {
+    ChannelCredential::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'telegram_bot_token' => 'test:token',
+        'telegram_bot_username' => 'test_bot',
+    ]);
+
+    ChannelLink::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '5301396120',
+        'linked_at' => now(),
+    ]);
+
+    Http::fake([
+        'api.telegram.org/bottest:token/sendMessage' => Http::response([
+            'ok' => true,
+            'result' => ['message_id' => 77],
+        ], 200),
+    ]);
+
+    $this->actingAs($this->user)->postJson(route('channel-credentials.send-test-message'))
+        ->assertJson(['success' => true, 'message_id' => 77]);
+
+    Http::assertSent(fn ($request) => $request['chat_id'] === '5301396120');
+});
+
 test('send-test-message uses stored token when no token in request body', function () {
     ChannelCredential::create([
         'owner_id' => $this->user->getOwnerId(),
@@ -1167,6 +1195,91 @@ test('generate-link keeps previously used tokens untouched', function () {
     expect($usedToken->used_at)->not->toBeNull();
     expect($usedToken->telegram_chat_id)->toBe('123456789');
 });
+
+test('status derives linked state from active channel_links without credentials', function () {
+    ChannelLink::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '5301396120',
+        'linked_by_user_id' => $this->user->id,
+        'linked_at' => now(),
+    ]);
+
+    $this->actingAs($this->user)->getJson(route('telegram.status'))
+        ->assertOk()
+        ->assertJson([
+            'linked' => true,
+            'chat_id' => '5301396120',
+            'bot_scope' => 'global',
+            'linked_by_user_id' => $this->user->id,
+            'source' => 'channel_links',
+        ]);
+});
+
+test('unlink revokes active channel_links even when credentials are missing', function () {
+    $link = ChannelLink::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '5301396120',
+        'linked_at' => now(),
+    ]);
+
+    $this->actingAs($this->user)->postJson(route('telegram.unlink'))
+        ->assertOk()
+        ->assertJson([
+            'success' => true,
+            'was_linked' => true,
+            'revoked_links' => 1,
+        ]);
+
+    expect($link->fresh()->revoked_at)->not->toBeNull();
+});
+
+test('unlink with bot_type only revokes links of that scope and resyncs credentials', function (string $botType) {
+    $ownerId = $this->user->getOwnerId();
+    $globalLink = ChannelLink::create([
+        'owner_id' => $ownerId,
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '5301396120',
+        'linked_at' => now(),
+    ]);
+    $tenantLink = ChannelLink::create([
+        'owner_id' => $ownerId,
+        'channel' => 'telegram',
+        'bot_scope' => 'tenant:'.$ownerId,
+        'external_id' => '5301396121',
+        'linked_at' => now()->subMinute(),
+    ]);
+
+    $target = $botType === 'global' ? $globalLink : $tenantLink;
+    $remaining = $botType === 'global' ? $tenantLink : $globalLink;
+
+    ChannelCredential::create([
+        'owner_id' => $ownerId,
+        'telegram_chat_id' => $target->external_id,
+        'telegram_linked_at' => now(),
+    ]);
+
+    $this->actingAs($this->user)->postJson(route('telegram.unlink'), [
+        'bot_type' => $botType,
+    ])->assertOk()->assertJson([
+        'success' => true,
+        'was_linked' => true,
+        'revoked_links' => 1,
+    ]);
+
+    expect($target->fresh()->revoked_at)->not->toBeNull()
+        ->and($remaining->fresh()->revoked_at)->toBeNull();
+
+    $credential = ChannelCredential::withoutGlobalScopes()
+        ->where('owner_id', $ownerId)
+        ->first();
+
+    expect($credential->telegram_chat_id)->toBe($remaining->external_id);
+})->with(['global', 'custom']);
 
 test('unlink clears telegram_chat_id and telegram_linked_at', function () {
     ChannelCredential::create([

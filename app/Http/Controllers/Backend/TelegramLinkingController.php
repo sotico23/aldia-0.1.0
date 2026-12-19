@@ -92,44 +92,71 @@ class TelegramLinkingController extends Controller
     public function status(): JsonResponse
     {
         $ownerId = Auth::user()->getOwnerId();
-        $credential = ChannelCredential::where('owner_id', $ownerId)->first();
-        $chatId = $credential?->telegram_chat_id;
+        $channelConfig = app(ChannelConfigService::class);
+        $credential = ChannelCredential::withoutGlobalScopes()->where('owner_id', $ownerId)->first();
+        $telegramLink = $channelConfig->telegramLinkState($ownerId, $credential);
 
         return response()->json([
-            'linked' => filled($chatId),
-            'chat_id' => $chatId ?? null,
-            'linked_at' => $credential?->telegram_linked_at?->toIso8601String(),
+            'linked' => $telegramLink !== null,
+            'chat_id' => $telegramLink['chat_id'] ?? null,
+            'linked_at' => $telegramLink['linked_at'] ?? null,
+            'bot_scope' => $telegramLink['bot_scope'] ?? null,
+            'linked_by_user_id' => $telegramLink['linked_by_user_id'] ?? null,
+            'source' => $telegramLink['source'] ?? null,
             'bot_type' => $credential?->bot_type,
             'bot_username' => $credential?->telegram_bot_username,
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     /**
-     * Desvincula la cuenta de Telegram del owner: limpia el chat_id vinculado
-     * en ChannelCredential. Los tokens existentes del owner se invalidan para
-     * que ningún /start pendiente vuelva a vincular la cuenta.
+     * Desvincula la cuenta de Telegram del owner: revoca los vínculos activos
+     * de channel_links (en el alcance solicitado o en todos si no se indica) y
+     * limpia el chat_id en ChannelCredential. Los tokens existentes del owner
+     * se invalidan para que ningún /start pendiente vuelva a vincular la cuenta.
      */
-    public function unlinkTelegram(): JsonResponse
+    public function unlinkTelegram(Request $request): JsonResponse
     {
         $ownerId = Auth::user()->getOwnerId();
+        $channelConfig = app(ChannelConfigService::class);
+        $credentials = ChannelCredential::withoutGlobalScopes()->where('owner_id', $ownerId)->first();
+        $scope = $this->resolveTelegramUnlinkScope($request, $ownerId);
 
-        $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
-        $wasLinked = filled($credentials?->telegram_chat_id);
-
-        if ($credentials) {
-            $credentials->update([
-                'telegram_chat_id' => null,
-                'telegram_linked_at' => null,
-            ]);
-        }
-
-        // Revoca los vínculos activos del owner en cualquier bot (oficial y
-        // personalizado) para que el bot deje de reconocer el chat.
-        $revokedLinks = ChannelLink::withoutGlobalScopes()
+        $allActiveLinks = ChannelLink::withoutGlobalScopes()
             ->where('owner_id', $ownerId)
             ->where('channel', ChannelConfigService::CHANNEL_TELEGRAM)
-            ->whereNull('revoked_at')
-            ->update(['revoked_at' => now()]);
+            ->whereNull('revoked_at');
+
+        $matchingLinks = (clone $allActiveLinks)
+            ->when($scope !== null, fn ($query) => $query->where('bot_scope', $scope))
+            ->get();
+
+        $hasAnyActiveLinks = (clone $allActiveLinks)->exists();
+
+        $wasLinked = $matchingLinks->isNotEmpty()
+            || (! $hasAnyActiveLinks && filled($credentials?->telegram_chat_id));
+
+        $revokedLinks = $matchingLinks->isNotEmpty()
+            ? ChannelLink::withoutGlobalScopes()
+                ->whereIn('id', $matchingLinks->pluck('id'))
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()])
+            : 0;
+
+        // Mantiene channel_credentials sincronizada con el vínculo activo que
+        // quede (si se desvinculó solo un alcance) o limpia el chat vinculado.
+        $remainingLink = $channelConfig->activeTelegramLinkForOwner($ownerId);
+
+        if ($credentials) {
+            $credentials->update($remainingLink
+                ? [
+                    'telegram_chat_id' => (string) $remainingLink->external_id,
+                    'telegram_linked_at' => $remainingLink->linked_at,
+                ]
+                : [
+                    'telegram_chat_id' => null,
+                    'telegram_linked_at' => null,
+                ]);
+        }
 
         // Invalidar cualquier token activo pendiente del owner.
         $invalidated = TelegramLinkingToken::withoutGlobalScopes()
@@ -140,6 +167,7 @@ class TelegramLinkingController extends Controller
 
         Log::info('Telegram account unlinked', [
             'owner_id' => $ownerId,
+            'bot_scope' => $scope,
             'was_linked' => $wasLinked,
             'revoked_links' => $revokedLinks,
             'invalidated_tokens' => $invalidated,
@@ -148,10 +176,38 @@ class TelegramLinkingController extends Controller
         return response()->json([
             'success' => true,
             'was_linked' => $wasLinked,
+            'revoked_links' => $revokedLinks,
+            'bot_scope' => $scope,
             'message' => $wasLinked
                 ? 'Cuenta de Telegram desvinculada correctamente.'
                 : 'No había una cuenta de Telegram vinculada.',
         ]);
+    }
+
+    private function resolveTelegramUnlinkScope(Request $request, int $ownerId): ?string
+    {
+        $botScope = $request->input('bot_scope');
+
+        if (is_string($botScope) && $botScope !== '') {
+            if ($botScope === ChannelConfigService::SCOPE_GLOBAL
+                || $botScope === app(ChannelConfigService::class)->botScopeForOwner($ownerId)) {
+                return $botScope;
+            }
+
+            return null;
+        }
+
+        $botType = $request->input('bot_type', $request->input('type'));
+
+        if ($botType === 'global' || $botType === 'oficial') {
+            return ChannelConfigService::SCOPE_GLOBAL;
+        }
+
+        if ($botType === 'custom') {
+            return app(ChannelConfigService::class)->botScopeForOwner($ownerId);
+        }
+
+        return null;
     }
 
     /**
