@@ -994,8 +994,8 @@ export default function ChannelCredentials({
                                             </div>
 
                                             {/* Connection status */}
-                                            {isLinked ? (
-                                                <div className="flex flex-wrap items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {isLinked ? (
                                                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                                                         <CheckCircle2 className="h-3.5 w-3.5" />
                                                         Telegram Vinculado (ID:{' '}
@@ -1004,27 +1004,27 @@ export default function ChannelCredentials({
                                                         }
                                                         )
                                                     </span>
-                                                    <Button
-                                                        type="button"
-                                     
-                                                        size="sm"
-                                                        className="h-7 gap-1.5 px-2 text-xs text-destructive hover:text-destructive"
-                                                        onClick={() =>
-                                                            setConfirmUnlinkOpen(
-                                                                true,
-                                                            )
-                                                        }
-                                                    >
-                                                        <Unlink className="h-3.5 w-3.5" />
-                                                        Desvincular
-                                                    </Button>
-                                                </div>
-                                            ) : (
-                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                                                    <AlertCircle className="h-3.5 w-3.5" />
-                                                    Telegram No Vinculado
-                                                </span>
-                                            )}
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                                                        <AlertCircle className="h-3.5 w-3.5" />
+                                                        Telegram No Vinculado
+                                                    </span>
+                                                )}
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-7 gap-1.5 px-2 text-xs text-destructive hover:text-destructive"
+                                                    onClick={() =>
+                                                        setConfirmUnlinkOpen(
+                                                            true,
+                                                        )
+                                                    }
+                                                >
+                                                    <Unlink className="h-3.5 w-3.5" />
+                                                    Desvincular
+                                                </Button>
+                                            </div>
 
                                             {/* Action buttons for global mode */}
                                             {global_telegram_bot_username && (
@@ -1333,8 +1333,8 @@ export default function ChannelCredentials({
                                             {/* Multi-tenant linking section */}
                                             {canLinkCustomTelegram && (
                                                     <div className="space-y-2 border-t pt-2">
-                                                        {isLinked ? (
-                                                            <div className="flex flex-wrap items-center gap-2">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            {isLinked && (
                                                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                                                                     <CheckCircle2 className="h-3.5 w-3.5" />
                                                                     Telegram
@@ -1345,22 +1345,23 @@ export default function ChannelCredentials({
                                                                     }
                                                                     )
                                                                 </span>
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    className="h-7 gap-1.5 px-2 text-xs text-destructive hover:text-destructive"
-                                                                    onClick={() =>
-                                                                        setConfirmUnlinkOpen(
-                                                                            true,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <Unlink className="h-3.5 w-3.5" />
-                                                                    Desvincular
-                                                                </Button>
-                                                            </div>
-                                                        ) : (
+                                                            )}
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className="h-7 gap-1.5 px-2 text-xs text-destructive hover:text-destructive"
+                                                                onClick={() =>
+                                                                    setConfirmUnlinkOpen(
+                                                                        true,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Unlink className="h-3.5 w-3.5" />
+                                                                Desvincular
+                                                            </Button>
+                                                        </div>
+                                                        {!isLinked && (
                                                             <>
                                                                 <Button
                                                                     type="button"
