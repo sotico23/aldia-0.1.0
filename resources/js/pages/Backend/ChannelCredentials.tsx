@@ -3,7 +3,6 @@ import {
     MessageCircle,
     Send,
     Save,
-    Bot,
     Phone,
     ShieldCheck,
     ExternalLink,
@@ -25,7 +24,7 @@ import {
     Zap,
     Unlink,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import ErrorBoundary from '@/components/error-boundary';
 import { Button } from '@/components/ui/button';
@@ -36,6 +35,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
@@ -128,6 +128,11 @@ export default function ChannelCredentials({
     >('idle');
     const [linkingLink, setLinkingLink] = useState('');
     const [linkingToken, setLinkingToken] = useState('');
+    const [confirmUnlinkOpen, setConfirmUnlinkOpen] = useState(false);
+    const [unlinkingTelegram, setUnlinkingTelegram] = useState(false);
+    const linkingPollRef = useRef<ReturnType<typeof setInterval> | null>(
+        null,
+    );
     const [activeTab, setActiveTab] = useState<'global' | 'custom'>(
         credentials?.bot_type === 'custom' ? 'custom' : 'global',
     );
@@ -163,6 +168,12 @@ export default function ChannelCredentials({
     const isLinked =
         credentials?.telegram_chat_id !== null &&
         credentials?.telegram_chat_id !== undefined;
+    // En modo personalizado el estado de vinculación debe sobrevivir a una
+    // recarga de página: no depender solo del resultado efímero de la prueba
+    // de conexión (telegramStatus).
+    const canLinkCustomTelegram =
+        (telegramStatus === 'success' || has_credentials || isLinked) &&
+        Boolean(botUsername);
     const isWhatsappGlobalConfigured =
         global_whatsapp?.phone_number_id &&
         global_whatsapp?.access_token &&
@@ -569,36 +580,48 @@ export default function ChannelCredentials({
         }
     };
 
-    const startLinkingPoll = () => {
-        let attempts = 0;
-        const maxAttempts = 30;
-        let cleared = false;
+    const stopLinkingPoll = () => {
+        if (linkingPollRef.current !== null) {
+            clearInterval(linkingPollRef.current);
+            linkingPollRef.current = null;
+        }
+    };
 
-        const poll = setInterval(async () => {
+    useEffect(() => {
+        return () => stopLinkingPoll();
+    }, []);
+
+    const startLinkingPoll = () => {
+        stopLinkingPoll();
+
+        let attempts = 0;
+        const maxAttempts = 45;
+
+        linkingPollRef.current = setInterval(async () => {
             attempts++;
 
-            if (attempts >= maxAttempts || cleared) {
-                clearInterval(poll);
-                if (!cleared && linkingStatus === 'pending') {
-                    setLinkingStatus('expired');
-                }
+            if (attempts > maxAttempts) {
+                stopLinkingPoll();
+                setLinkingStatus('expired');
                 return;
             }
 
             try {
-                const resp = await fetch('/canales', {
+                // Endpoint JSON dedicado: no usar /canales porque Inertia
+                // devuelve HTML sin la cabecera X-Inertia y rompe resp.json().
+                const resp = await fetch('/canales/telegram/status', {
                     headers: {
                         Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
                     },
                 });
 
                 if (!resp.ok) return;
 
-                const data = await resp.json();
+                const result = await resp.json();
 
-                if (data.credentials?.telegram_chat_id) {
-                    cleared = true;
-                    clearInterval(poll);
+                if (result?.linked) {
+                    stopLinkingPoll();
                     setLinkingStatus('success');
                     setLinkingLink('');
                     setLinkingToken('');
@@ -607,11 +630,6 @@ export default function ChannelCredentials({
                     );
                     router.reload({
                         only: ['credentials', 'has_credentials'],
-                        onSuccess: () => {
-                            toast.success(
-                                '¡Cuenta de Telegram vinculada exitosamente!',
-                            );
-                        },
                     });
                 }
             } catch {
@@ -621,6 +639,8 @@ export default function ChannelCredentials({
     };
 
     const unlinkTelegram = async () => {
+        setUnlinkingTelegram(true);
+
         try {
             const resp = await fetch('/canales/telegram/unlink', {
                 method: 'POST',
@@ -634,7 +654,11 @@ export default function ChannelCredentials({
             const result = await resp.json().catch(() => null);
 
             if (resp.ok && result?.success) {
+                stopLinkingPoll();
+                setConfirmUnlinkOpen(false);
                 setLinkingStatus('idle');
+                setLinkingLink('');
+                setLinkingToken('');
                 toast.success(
                     result.message ??
                         'Cuenta de Telegram desvinculada correctamente.',
@@ -649,6 +673,8 @@ export default function ChannelCredentials({
             }
         } catch {
             toast.error('Error de conexión con el servidor.');
+        } finally {
+            setUnlinkingTelegram(false);
         }
     };
 
@@ -866,7 +892,11 @@ export default function ChannelCredentials({
                                                         variant="ghost"
                                                         size="sm"
                                                         className="h-7 gap-1.5 px-2 text-xs text-destructive hover:text-destructive"
-                                                        onClick={unlinkTelegram}
+                                                        onClick={() =>
+                                                            setConfirmUnlinkOpen(
+                                                                true,
+                                                            )
+                                                        }
                                                     >
                                                         <Unlink className="h-3.5 w-3.5" />
                                                         Desvincular
@@ -900,25 +930,7 @@ export default function ChannelCredentials({
                                             )}
 
                                             {/* Linking section for global mode */}
-                                            {isLinked ? (
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                                                        <CheckCircle2 className="h-3.5 w-3.5" />
-                                                        ¡Cuenta de Telegram
-                                                        vinculada exitosamente!
-                                                    </span>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        className="h-7 gap-1.5 px-2 text-xs text-destructive hover:text-destructive"
-                                                        onClick={unlinkTelegram}
-                                                    >
-                                                        <Unlink className="h-3.5 w-3.5" />
-                                                        Desvincular
-                                                    </Button>
-                                                </div>
-                                            ) : (
+                                            {!isLinked && (
                                                 <div className="space-y-2 border-t pt-2">
                                                     <Button
                                                         type="button"
@@ -1130,8 +1142,7 @@ export default function ChannelCredentials({
                                             </div>
 
                                             {/* Botones de acción post-conexión */}
-                                            {telegramStatus === 'success' &&
-                                                botUsername && (
+                                            {canLinkCustomTelegram && (
                                                     <div className="space-y-2 border-t pt-2">
                                                         <Button
                                                             type="button"
@@ -1186,10 +1197,9 @@ export default function ChannelCredentials({
                                                 )}
 
                                             {/* Multi-tenant linking section */}
-                                            {telegramStatus === 'success' &&
-                                                botUsername && (
+                                            {canLinkCustomTelegram && (
                                                     <div className="space-y-2 border-t pt-2">
-                                                        {credentials?.telegram_chat_id ? (
+                                                        {isLinked ? (
                                                             <div className="flex flex-wrap items-center gap-2">
                                                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                                                                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1197,7 +1207,7 @@ export default function ChannelCredentials({
                                                                     Vinculado
                                                                     (ID:{' '}
                                                                     {
-                                                                        credentials.telegram_chat_id
+                                                                        credentials?.telegram_chat_id
                                                                     }
                                                                     )
                                                                 </span>
@@ -1206,8 +1216,10 @@ export default function ChannelCredentials({
                                                                     variant="ghost"
                                                                     size="sm"
                                                                     className="h-7 gap-1.5 px-2 text-xs text-destructive hover:text-destructive"
-                                                                    onClick={
-                                                                        unlinkTelegram
+                                                                    onClick={() =>
+                                                                        setConfirmUnlinkOpen(
+                                                                            true,
+                                                                        )
                                                                     }
                                                                 >
                                                                     <Unlink className="h-3.5 w-3.5" />
@@ -2090,6 +2102,17 @@ export default function ChannelCredentials({
                         </CardContent>
                     </Card>
                 </div>
+
+                <ConfirmDialog
+                    open={confirmUnlinkOpen}
+                    onOpenChange={setConfirmUnlinkOpen}
+                    title="¿Desvincular tu cuenta de Telegram?"
+                    description="El bot dejará de reconocer este chat y no recibirás mensajes ni notificaciones hasta que vincules una cuenta nuevamente. La configuración de tu bot no se elimina, así que podrás conectar otra cuenta cuando quieras."
+                    confirmLabel="Desvincular"
+                    cancelLabel="Cancelar"
+                    processing={unlinkingTelegram}
+                    onConfirm={unlinkTelegram}
+                />
             </AppLayout>
         </ErrorBoundary>
     );

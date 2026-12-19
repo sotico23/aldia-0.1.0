@@ -4,6 +4,7 @@ use App\Http\Controllers\Backend\TelegramCallbackController;
 use App\Http\Controllers\Webhooks\TelegramWebhookController;
 use App\Models\ChannelCredential;
 use App\Models\ChannelLink;
+use App\Models\SystemIntegration;
 use App\Models\TelegramLinkingToken;
 use App\Models\User;
 use App\Models\WebSetting;
@@ -1223,7 +1224,120 @@ test('unlink succeeds when no credentials exist', function () {
     $response = $this->actingAs($this->user)->postJson(route('telegram.unlink'));
 
     $response->assertOk()
-        ->assertJson(['success' => true]);
+        ->assertJson(['success' => true, 'was_linked' => false]);
+});
+
+test('unlink revokes tenant-scoped links and reports was_linked', function () {
+    ChannelCredential::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'telegram_bot_token' => 'test:token',
+        'telegram_bot_username' => 'test_bot',
+        'telegram_chat_id' => '123456789',
+        'telegram_linked_at' => now(),
+    ]);
+    $link = ChannelLink::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'tenant:'.$this->user->getOwnerId(),
+        'external_id' => '123456789',
+        'linked_at' => now(),
+    ]);
+
+    $this->actingAs($this->user)->postJson(route('telegram.unlink'))
+        ->assertOk()
+        ->assertJson(['success' => true, 'was_linked' => true]);
+
+    expect($link->fresh()->revoked_at)->not->toBeNull();
+});
+
+test('status returns linked false when there is no telegram chat linked', function () {
+    $this->actingAs($this->user)->getJson(route('telegram.status'))
+        ->assertOk()
+        ->assertJson([
+            'linked' => false,
+            'chat_id' => null,
+        ]);
+});
+
+test('status returns linked true when a chat id is stored', function () {
+    ChannelCredential::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'telegram_bot_username' => 'test_bot',
+        'telegram_chat_id' => '246813579',
+        'telegram_linked_at' => now(),
+    ]);
+
+    $this->actingAs($this->user)->getJson(route('telegram.status'))
+        ->assertOk()
+        ->assertJson([
+            'linked' => true,
+            'chat_id' => '246813579',
+        ]);
+});
+
+test('status does not expose another owner telegram chat id', function () {
+    $other = User::factory()->create();
+
+    ChannelCredential::create([
+        'owner_id' => $other->getOwnerId(),
+        'telegram_bot_username' => 'other_bot',
+        'telegram_chat_id' => '555444333',
+    ]);
+
+    $this->actingAs($this->user)->getJson(route('telegram.status'))
+        ->assertOk()
+        ->assertJson([
+            'linked' => false,
+            'chat_id' => null,
+        ]);
+});
+
+test('status reports linked true after the global bot completes the /start linking cycle', function () {
+    WebSetting::create([
+        'app_name' => 'Aldia',
+        'global_telegram_bot_username' => 'aldia_global_bot',
+    ]);
+    SystemIntegration::create([
+        'provider' => 'telegram',
+        'telegram_bot_token' => 'global-token',
+        'telegram_webhook_secret' => 'global-secret',
+        'is_active' => true,
+    ]);
+
+    Http::fake();
+
+    $linkResponse = $this->actingAs($this->user)->postJson(route('telegram.generate-link'), [
+        'type' => 'global',
+    ])->assertJson(['success' => true]);
+
+    $token = $linkResponse->json('token');
+
+    // El webhook llega sin sesión autenticada, igual que en producción.
+    Auth::logout();
+
+    $this->postJson(route('webhooks.telegram.global'), [
+        'message' => [
+            'chat' => ['id' => 777888999],
+            'text' => '/start '.$token,
+        ],
+    ], [
+        'X-Telegram-Bot-Api-Secret-Token' => 'global-secret',
+    ])->assertSuccessful();
+
+    $this->actingAs($this->user)->getJson(route('telegram.status'))
+        ->assertOk()
+        ->assertJson([
+            'linked' => true,
+            'chat_id' => '777888999',
+        ]);
+
+    $this->assertDatabaseHas('channel_links', [
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '777888999',
+        'revoked_at' => null,
+    ]);
 });
 
 test('web linking page redirects to canales with success flash when token is valid', function () {

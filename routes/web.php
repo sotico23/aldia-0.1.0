@@ -164,6 +164,8 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('telegram/login-callback', [TelegramCallbackController::class, 'handle'])
             ->name('telegram.login-callback');
+        Route::get('canales/telegram/status', [TelegramLinkingController::class, 'status'])
+            ->name('telegram.status');
         Route::post('canales/telegram/generate-link', [TelegramLinkingController::class, 'generateLink'])
             ->name('telegram.generate-link');
         Route::post('canales/telegram/unlink', [TelegramLinkingController::class, 'unlinkTelegram'])
