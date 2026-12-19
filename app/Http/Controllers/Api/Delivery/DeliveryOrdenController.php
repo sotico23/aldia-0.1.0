@@ -179,53 +179,17 @@ class DeliveryOrdenController extends Controller
         ) {
             $poolQuery = Pedido::query()
                 ->withoutGlobalScope(OwnerScope::class)
-                ->disponibleEnPool()
+                ->poolPara($repartidor)
                 ->with(['items.producto', 'entrega', 'pickupStore', 'ownerStore']);
 
             if ($config?->modo === 'manual') {
-                $poolQuery->whereHas('entrega', fn ($entrega) => $entrega
-                    ->withoutGlobalScope(OwnerScope::class)
-                    ->whereColumn('entregas.owner_id', 'pedidos.owner_id')
-                    ->where('estado_asignacion', 'libre')
-                    ->where('estado', 'pendiente')
-                    ->whereNull('repartidor_id')
-                    ->whereNull('conductor_id'));
-            }
-
-            if ($repartidor->isFreelancer()) {
-                // Freelancer: ve pedidos del marketplace global + pedidos de su propia empresa
-                $poolQuery->where(function ($q) use ($repartidor) {
-                    $q->where('dispatch_mode', Pedido::DISPATCH_MARKETPLACE)
-                        ->orWhere(function ($sub) use ($repartidor) {
-                            $sub->where('owner_id', $repartidor->owner_id)
-                                ->where(fn ($w) => $w->whereNull('dispatch_mode')->orWhere('dispatch_mode', Pedido::DISPATCH_INTERNAL));
-                        });
-                });
-            } else {
-                // Empleado: solo pedidos de su empresa
-                $poolQuery->where('owner_id', $repartidor->owner_id);
+                $poolQuery->ofertaLibre();
             }
 
             $pool = $poolQuery->orderByRaw('COALESCE(pool_visible_at, pool_entrada_at, created_at) DESC')
                 ->orderByDesc('id')
                 ->get()
-                ->filter(function (Pedido $pedido) use ($repartidor) {
-                    if ($pedido->destino_lat === null || $pedido->destino_lng === null) {
-                        // Sin coordenadas de destino: no se puede filtrar por distancia.
-                        // Para empleados la consulta ya filtra por owner_id; para
-                        // freelancers se acepta si es de su empresa o del marketplace.
-                        if ($repartidor->isFreelancer()) {
-                            return (int) $pedido->owner_id === (int) $repartidor->owner_id
-                                || $pedido->dispatch_mode === Pedido::DISPATCH_MARKETPLACE;
-                        }
-
-                        return true;
-                    }
-
-                    $distancia = $repartidor->distanciaA((float) $pedido->destino_lat, (float) $pedido->destino_lng);
-
-                    return $distancia !== null && $distancia <= (float) $repartidor->radio_km;
-                })
+                ->filter(fn (Pedido $pedido) => $pedido->dentroDeRadioPool($repartidor))
                 ->values()
                 ->map(fn (Pedido $pedido) => $this->pedidoResource($pedido, $repartidor))
                 ->all();
@@ -287,9 +251,8 @@ class DeliveryOrdenController extends Controller
                 return 'no_disponible';
             }
 
-            // Si el pedido es interno, solo repartidores vinculados a la empresa pueden tomarlo
-            if ($bloqueado->isInternal() && (int) $bloqueado->owner_id !== (int) $repartidor->owner_id) {
-                return 'no_autorizado_internal';
+            if (! $bloqueado->puedeTomarOferta($repartidor)) {
+                return $bloqueado->isInternal() && $bloqueado->pool_entrada_at === null ? 'no_autorizado_internal' : 'fuera_de_radio';
             }
 
             $repartidorLleno = $this->repartidorCapacidadLlena((int) $request->user()->id, (int) $bloqueado->owner_id);
@@ -317,10 +280,10 @@ class DeliveryOrdenController extends Controller
             return 'ok';
         });
 
-        if ($resultado === 'no_autorizado_internal') {
+        if (in_array($resultado, ['no_autorizado_internal', 'fuera_de_radio'], true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Este pedido está reservado para la flota interna de la empresa.',
+                'message' => $resultado === 'no_autorizado_internal' ? 'Este pedido está reservado para la flota interna de la empresa.' : 'Esta oferta no está disponible para tu perfil o radio de reparto.',
             ], 403);
         }
 
@@ -662,11 +625,7 @@ class DeliveryOrdenController extends Controller
 
     private function pedidoResource(Pedido $pedido, ?Repartidor $repartidor = null): array
     {
-        $distancia = null;
-
-        if ($repartidor && $pedido->destino_lat !== null && $pedido->destino_lng !== null) {
-            $distancia = $repartidor->distanciaA((float) $pedido->destino_lat, (float) $pedido->destino_lng);
-        }
+        $distancia = $repartidor ? $pedido->distanciaPool($repartidor) : null;
 
         // Calcular ganancia estimada para el repartidor (comisión sobre costo de envío)
         $costoEnvio = $pedido->costoEnvioEfectivo();

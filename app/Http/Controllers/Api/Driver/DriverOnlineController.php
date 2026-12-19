@@ -162,25 +162,10 @@ class DriverOnlineController extends Controller
 
         $pedidosQuery = Pedido::query()
             ->withoutGlobalScope(OwnerScope::class)
-            ->disponibleEnPool()
-            ->whereNotNull('destino_lat')
-            ->whereNotNull('destino_lng');
+            ->poolPara($repartidor)
+            ->with(['pickupStore', 'ownerStore']);
 
-        if ($repartidor->isFreelancer()) {
-            // Freelancer: ve pedidos marketplace de cualquier empresa + pedidos de su propia empresa
-            $pedidosQuery->where(function ($q) use ($repartidor) {
-                $q->where('dispatch_mode', Pedido::DISPATCH_MARKETPLACE)
-                    ->orWhere(function ($sub) use ($repartidor) {
-                        $sub->where('owner_id', $repartidor->owner_id)
-                            ->where(fn ($w) => $w->whereNull('dispatch_mode')->orWhere('dispatch_mode', Pedido::DISPATCH_INTERNAL));
-                    });
-            });
-        } else {
-            // Empleado: solo pedidos de su empresa
-            $pedidosQuery->where('owner_id', $repartidor->owner_id);
-        }
-
-        $pedidos = $pedidosQuery->orderBy('created_at')
+        $pedidos = $pedidosQuery->orderByRaw('COALESCE(pool_visible_at, pool_entrada_at, created_at) DESC')->orderByDesc('id')
             ->limit(25)
             ->get();
 
@@ -189,10 +174,7 @@ class DriverOnlineController extends Controller
                 break;
             }
 
-            $distancia = $repartidor->distanciaA(
-                (float) $pedido->destino_lat,
-                (float) $pedido->destino_lng
-            );
+            $distancia = $pedido->distanciaPool($repartidor);
 
             if ($distancia === null || $distancia > (float) $repartidor->radio_km) {
                 continue;
@@ -294,11 +276,10 @@ class DriverOnlineController extends Controller
                 ], 409);
             }
 
-            // Si el pedido es interno, validar que el repartidor pertenezca a la empresa
-            if ($pedido->isInternal() && (int) $pedido->owner_id !== (int) $repartidor->owner_id) {
+            if (! $pedido->puedeTomarOferta($repartidor)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Este pedido está reservado para la flota interna de la empresa.',
+                    'message' => 'Esta oferta no está disponible para tu perfil o radio de reparto.',
                 ], 403);
             }
 

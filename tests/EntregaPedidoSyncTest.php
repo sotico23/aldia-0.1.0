@@ -44,6 +44,12 @@ beforeEach(function () {
     config()->set('database.connections.sqlite.database', ':memory:');
     DB::purge('sqlite');
 
+    Schema::create('master_app_configs', function (Blueprint $table): void {
+        $table->id();
+        $table->decimal('default_commission_pct');
+    });
+    DB::table('master_app_configs')->insert(['default_commission_pct' => 80]);
+
     Schema::create('users', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
@@ -330,7 +336,7 @@ test('la API muestra la entrega manual sin GPS solo a su empresa', function () {
     $unlinked->numero_pedido = 'SIN-ENTREGA';
     $unlinked->save();
 
-    foreach ([10 => 1, 20 => 0] as $ownerId => $expected) {
+    foreach ([10 => 2, 20 => 0] as $ownerId => $expected) {
         $request = Request::create('/api/v1/delivery/orders');
         $request->setUserResolver(fn () => new User(['id' => 99]));
         $request->attributes->set('delivery.repartidor', new Repartidor([
@@ -341,7 +347,9 @@ test('la API muestra la entrega manual sin GPS solo a su empresa', function () {
         $data = $controller->orders($request)->getData(true);
         expect($data['pool'])->toHaveCount($expected);
         if ($expected) {
-            expect($data['pool'][0]['id'])->toBe($pedido->id);
+            $ids = collect($data['pool'])->pluck('id')->all();
+            expect($ids)->toContain($pedido->id)
+                ->and($ids)->toContain($unlinked->id);
         }
     }
 });
@@ -413,7 +421,7 @@ function deliveryWithPhoto(): Pedido
     $entrega->save();
     $pedido = app(EntregaPedidoService::class)->sync($entrega);
     Repartidor::create(['owner_id' => 10, 'user_id' => 99, 'estado' => 'ocupado', 'comision_pct' => 80]);
-    $pedido->update(['estado' => 'enviado', 'repartidor_id' => 99]);
+    $pedido->update(['estado' => 'enviado', 'repartidor_id' => 99, 'hora_recogido' => now()]);
 
     return $pedido;
 }

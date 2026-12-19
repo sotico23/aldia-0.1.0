@@ -1,9 +1,12 @@
 <?php
 
 use App\Models\DriverOrderOffer;
+use App\Models\Entrega;
 use App\Models\Pedido;
+use App\Models\PublicProfile;
 use App\Models\Repartidor;
 use App\Models\User;
+use App\Services\DeliveryPushService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
@@ -108,3 +111,22 @@ test('tomar un pedido del pool cancela las ofertas pendientes de otras empresas'
 
         expect($oferta->fresh()->status)->toBe(DriverOrderOffer::STATUS_CANCELLED);
     });
+
+test('una oferta libre de otra empresa llega al empleado cercano y conserva su pago', function () {
+    $this->driver->update(['driver_type' => Repartidor::TYPE_EMPLOYEE]);
+    $this->pedido->update(['public_profile_id' => null, 'dispatch_mode' => Pedido::DISPATCH_INTERNAL, 'pool_entrada_at' => now(), 'ganancia_repartidor' => 9500, 'destino_lat' => null, 'destino_lng' => null]);
+    PublicProfile::factory()->create(['user_id' => $this->seller->id, 'owner_id' => $this->seller->id, 'pickup_lat' => -33.451, 'pickup_lng' => -70.66]);
+    Sanctum::actingAs($this->driverUser);
+    $url = "/api/v1/delivery/orders/{$this->pedido->id}/accept";
+    $this->getJson('/api/v1/delivery/orders')->assertJsonCount(0, 'pool');
+    $this->postJson($url)->assertForbidden();
+    Entrega::create(['owner_id' => $this->seller->id, 'pedido_id' => $this->pedido->id, 'estado_asignacion' => 'libre', 'estado' => 'pendiente', 'cliente' => 'Test', 'direccion' => 'Calle 1']);
+    $this->driver->update(['lat' => -35.0]);
+    $this->getJson('/api/v1/delivery/orders')->assertJsonCount(0, 'pool');
+    $this->postJson($url)->assertForbidden();
+    $this->driver->update(['lat' => -33.45]);
+    $this->getJson('/api/v1/delivery/orders')->assertOk()->assertJsonPath('pool.0.id', $this->pedido->id)->assertJsonPath('pool.0.ganancia_estimada', 9500);
+    expect(app(DeliveryPushService::class)->canReceive($this->pedido->fresh(), $this->driver, 'pool'))->toBeTrue();
+    $this->postJson($url)->assertOk();
+    $this->getJson('/api/v1/delivery/orders')->assertJsonCount(0, 'pool')->assertJsonPath('pedidos_activos.0.id', $this->pedido->id);
+});

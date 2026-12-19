@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\Enums\PaymentStatus;
 use App\Scopes\OwnerScope;
+use App\Services\DeliveryStoreService;
 use App\Traits\BelongsToOwner;
 use App\Traits\LogsPaymentStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -222,6 +224,80 @@ class Pedido extends Model
                 $query->whereNull('pool_visible_at')
                     ->orWhere('pool_visible_at', '<=', now());
             });
+    }
+
+    public function scopeOfertaLibre(Builder $query): void
+    {
+        $query->whereHas('entrega', fn ($delivery) => $delivery
+            ->withoutGlobalScope(OwnerScope::class)
+            ->whereColumn('entregas.owner_id', 'pedidos.owner_id')
+            ->where('estado_asignacion', 'libre')
+            ->where('estado', 'pendiente')
+            ->whereNull('repartidor_id')
+            ->whereNull('conductor_id'));
+    }
+
+    public function scopePoolPara(Builder $query, Repartidor $driver): void
+    {
+        $query->disponibleEnPool()->visibleParaRepartidor($driver);
+    }
+
+    public function scopeVisibleParaRepartidor(Builder $query, Repartidor $driver): void
+    {
+        $query->where(fn (Builder $visible) => $visible
+            ->where('owner_id', $driver->owner_id)
+            ->when($driver->isFreelancer(), fn (Builder $q) => $q->orWhere('dispatch_mode', self::DISPATCH_MARKETPLACE))
+            ->orWhere(fn (Builder $published) => $published->whereNotNull('pool_entrada_at')->ofertaLibre()));
+    }
+
+    public function distanciaPool(Repartidor $driver): ?float
+    {
+        if ($this->destino_lat !== null && $this->destino_lng !== null) {
+            return $driver->distanciaA($this->destino_lat, $this->destino_lng);
+        }
+
+        $this->loadMissing(['pickupStore', 'ownerStore']);
+        $store = app(DeliveryStoreService::class)->pickup($this);
+
+        return isset($store['lat'], $store['lng']) ? $driver->distanciaA($store['lat'], $store['lng']) : null;
+    }
+
+    public function dentroDeRadioPool(Repartidor $driver): bool
+    {
+        if ((int) $this->owner_id === (int) $driver->owner_id && ($this->destino_lat === null || $this->destino_lng === null)) {
+            return true;
+        }
+
+        $distance = $this->distanciaPool($driver);
+
+        return $distance !== null && $distance <= (float) $driver->radio_km;
+    }
+
+    public function puedeTomarOferta(Repartidor $driver): bool
+    {
+        if (! $driver->isApproved() || ! $driver->is_online || ! $driver->isDisponible()) {
+            return false;
+        }
+
+        $query = self::withoutGlobalScope(OwnerScope::class)->whereKey($this->id)->poolPara($driver);
+        if (DeliveryConfig::withoutGlobalScope(OwnerScope::class)->where('owner_id', $driver->owner_id)->value('modo') === 'manual') {
+            $query->ofertaLibre();
+        }
+
+        if (! $query->exists()) {
+            return false;
+        }
+
+        $esPropio = (int) $this->owner_id === (int) $driver->owner_id;
+
+        // Los pedidos propios no publicados como oferta en el pool conservan el
+        // comportamiento previo: la empresa puede tomarlos aunque el destino
+        // quede fuera del radio del repartidor.
+        if ($esPropio && $this->pool_entrada_at === null) {
+            return true;
+        }
+
+        return $this->dentroDeRadioPool($driver);
     }
 
     public function scopeMarketplace($query)

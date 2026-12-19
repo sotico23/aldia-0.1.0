@@ -89,19 +89,20 @@ class DeliveryPushService
             || (! $ignoreVisibleUntil && $pedido->pool_visible_at?->isFuture())) {
             return false;
         }
+        $query = Pedido::withoutGlobalScope(OwnerScope::class)->whereKey($pedido->id);
         if (DeliveryConfig::withoutGlobalScope(OwnerScope::class)->where('owner_id', $driver->owner_id)->value('modo') === 'manual') {
-            return false;
+            $query->ofertaLibre();
         }
-        $sameOwner = (int) $pedido->owner_id === (int) $driver->owner_id;
-        if (! $sameOwner && ! ($driver->isFreelancer() && $pedido->dispatch_mode === Pedido::DISPATCH_MARKETPLACE)) {
-            return false;
+        if ((int) $pedido->owner_id !== (int) $driver->owner_id) {
+            return $query->visibleParaRepartidor($driver)->exists()
+                && $pedido->dentroDeRadioPool($driver);
         }
-        if ($pedido->destino_lat === null || $pedido->destino_lng === null) {
-            return $sameOwner && $pedido->entrega()->withoutGlobalScope(OwnerScope::class)->where('owner_id', $driver->owner_id)->exists();
-        }
-        $distance = $driver->distanciaA((float) $pedido->destino_lat, (float) $pedido->destino_lng);
 
-        return $distance !== null && $distance <= (float) $driver->radio_km;
+        if ($pedido->destino_lat === null || $pedido->destino_lng === null) {
+            $query->ofertaLibre();
+        }
+
+        return $query->exists() && $pedido->dentroDeRadioPool($driver);
     }
 
     public function send(PushDevice $device, Pedido $pedido, string $type, string $key): bool
