@@ -20,6 +20,7 @@ use App\Scopes\OwnerScope;
 use App\Services\DeliveryHistoryService;
 use App\Services\DeliveryStatsService;
 use App\Services\EntregaPedidoService;
+use App\Services\PedidoPoolService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -89,7 +90,8 @@ class EntregaController extends Controller implements HasMiddleware
 
         return Inertia::render('Backend/Entregas/Index', [
             'entregas' => $entregas,
-            'initial_tab' => $request->routeIs('entregas.registro') ? 'history' : 'deliveries',
+            'initial_tab' => $request->routeIs('entregas.registro') ? 'history' : ($request->input('tab') === 'pool' ? 'pool' : 'deliveries'),
+            'pool_offers' => fn () => app(PedidoPoolService::class)->offersForOwner($ownerId, (string) $request->string('pool_search')->trim()->substr(0, 120)),
             'delivery_history' => fn () => app(DeliveryHistoryService::class)->paginateForOwner($ownerId),
             'delivery_rates' => DeliveryRate::where('owner_id', $ownerId)
                 ->orderByDesc('id')
@@ -401,7 +403,7 @@ class EntregaController extends Controller implements HasMiddleware
 
         // Emitir evento de entrega disponible en el pool (Bolsa de Ofertas)
         // cuando se cambia a modo libre en una actualización
-        if ($request->filled('estado_asignacion') && $validated['estado_asignacion'] === 'libre') {
+        if ($request->filled('estado_asignacion') && $validated['estado_asignacion'] === 'libre' && $entrega->pedido()->disponibleEnPool()->exists()) {
             $entrega->refresh();
             broadcast(new EntregaDisponiblePool($entrega, 'liberado'));
         }

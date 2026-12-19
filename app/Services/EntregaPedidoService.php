@@ -60,7 +60,9 @@ class EntregaPedidoService
                 'notas' => $entrega->notas,
                 'estado' => $estado,
                 'repartidor_id' => $libre ? null : $repartidor?->user_id,
-                'pool_bloqueado' => ! $libre && ! $repartidor,
+                'pool_bloqueado' => $libre
+                    ? ($pedido->pool_entrada_at !== null && $pedido->pool_bloqueado)
+                    : ! $repartidor,
             ]);
 
             if ($libre) {
@@ -72,7 +74,7 @@ class EntregaPedidoService
                     'hora_aceptado' => null,
                     'hora_recogido' => null,
                     'hora_entregado' => null,
-                    'pool_visible_at' => null,
+                    'pool_visible_at' => $pedido->pool_entrada_at !== null ? $pedido->pool_visible_at : null,
                     'pool_entrada_at' => $pedido->pool_entrada_at ?? now(),
                 ]);
             } elseif ($repartidor) {

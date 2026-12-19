@@ -9,6 +9,7 @@ use App\Models\InventoryMovement;
 use App\Models\Producto;
 use App\Models\SystemIntegration;
 use App\Models\User;
+use App\Services\TelegramInventoryCommands;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -69,6 +70,27 @@ test('el webhook oficial mantiene el comando y separa chats conocidos de chats s
     $event = Queue::pushed(ProcessTelegramSalesEvent::class)->sole()->event;
     expect($event)->toMatchArray(['store_id' => $actor->getOwnerId(), 'user_id' => $actor->id,
         'action' => 'inventory', 'query' => '/stock@RedClienteBot Café']);
+});
+
+test('los listados de Telegram leen el catálogo actual de la tienda vinculada', function () {
+    $actor = officialInventoryActor(101, false);
+    $other = officialInventoryActor(202, false);
+    $commands = app(TelegramInventoryCommands::class);
+    $product = Producto::factory()->create(['owner_id' => $actor->getOwnerId(), 'nombre' => 'Producto inicial']);
+    $foreign = Producto::factory()->create(['owner_id' => $other->getOwnerId()]);
+    $category = Categoria::factory()->create(['owner_id' => $actor->getOwnerId(), 'tipo' => 'producto']);
+
+    expect($commands->run(['query' => '/productos'], $actor))->toContain('Producto inicial')->not->toContain($foreign->codigo);
+    $product->update(['nombre' => 'Producto actualizado']);
+    expect($commands->run(['query' => '/productos'], $actor))->toContain('Producto actualizado')->not->toContain('Producto inicial');
+    expect($commands->run(['query' => '/categorias'], $actor))->toContain($category->nombre);
+});
+
+test('un producto creado desde Telegram aparece en el listado', function () {
+    $actor = officialInventoryActor(101);
+    $commands = app(TelegramInventoryCommands::class);
+    $commands->run(['query' => '/producto crear TG123 | Producto nuevo | 2500 | 0', 'id' => (string) Str::ulid(), 'bot_id' => '555', 'chat_id' => '101', 'store_id' => $actor->getOwnerId(), 'user_id' => $actor->id], $actor);
+    expect($commands->run(['query' => '/productos'], $actor))->toContain('TG123');
 });
 
 test('el circuito oficial ejecuta CRUD y ajustes bajo el contexto ligado sin cruzar tiendas', function () {

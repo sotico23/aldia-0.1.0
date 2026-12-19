@@ -10,6 +10,7 @@ use App\Models\Pedido;
 use App\Models\PedidoStatusLog;
 use App\Models\Repartidor;
 use App\Models\User;
+use App\Models\Venta;
 use App\Notifications\ActualizacionEstadoPedidoNotification;
 use App\Notifications\DeliveryPedidoAceptadoNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -600,4 +602,36 @@ test('road reports store rechaza coordenadas invalidas', function () {
         'lat' => 999,
         'lng' => -70.6693,
     ])->assertStatus(422);
+});
+
+test('la oferta de venta se retira, mejora y queda protegida al aceptarla desde la apk', function () {
+    foreach (['viewAny', 'create', 'edit', 'delete'] as $action) {
+        $this->owner->givePermissionTo(Permission::findOrCreate('flota.entregas.'.$action));
+    }
+    $this->actingAs($this->owner);
+    $venta = Venta::factory()->for($this->owner, 'user')->create(['owner_id' => $this->owner->id, 'estado' => 'pendiente']);
+    $this->post(route('entregas.store'), ['venta_id' => $venta->id, 'estado_asignacion' => 'libre', 'estado' => 'pendiente', 'direccion' => 'Calle 1', 'ganancia_repartidor' => 1800])->assertSessionHasNoErrors();
+    $pedido = Entrega::where('venta_id', $venta->id)->sole()->pedido;
+    $url = route('entregas.pool.resend', $pedido->id);
+    $this->patch(route('entregas.pool.update', $pedido->id), ['direccion' => 'Calle 2'])->assertSessionHasNoErrors();
+    expect($pedido->fresh()->direccion_cliente)->toBe('Calle 2');
+    $this->post($url, ['ganancia_repartidor' => 1800])->assertSessionHasErrors('ganancia_repartidor');
+    $this->delete(route('entregas.pool.destroy', $pedido->id))->assertRedirect();
+    $this->patch(route('entregas.update', $pedido->entrega), ['estado' => 'pendiente', 'notas' => 'Portón verde', 'estado_asignacion' => 'libre'])->assertSessionHasNoErrors();
+    expect($pedido->fresh()->pool_bloqueado)->toBeTruthy();
+    ($this->actingAsRepartidor)();
+    $this->getJson('/api/v1/delivery/orders')->assertOk()->assertJsonMissing(['numero_pedido' => $pedido->numero_pedido]);
+    $this->actingAs($this->owner, 'web');
+    Event::fake([DeliveryOrderPoolUpdated::class]);
+    $this->post($url, ['ganancia_repartidor' => 2400])->assertSessionHasNoErrors();
+    Event::assertDispatched(DeliveryOrderPoolUpdated::class);
+    expect((int) $pedido->fresh()->ganancia_repartidor)->toBe(2400);
+    $this->get(route('entregas.index', ['tab' => 'pool', 'pool_search' => $venta->numero]))->assertInertia(fn ($page) => $page->where('pool_offers.data.0.estado', 'En espera')->where('pool_offers.data.0.pago', 2400));
+    ($this->actingAsRepartidor)();
+    $this->getJson('/api/v1/delivery/orders')->assertOk()->assertJsonFragment(['numero_pedido' => $pedido->numero_pedido, 'ganancia_estimada' => 2400]);
+    $this->postJson("/api/v1/delivery/orders/{$pedido->id}/accept")->assertOk();
+    $this->actingAs($this->owner, 'web');
+    $this->get(route('entregas.index'))->assertInertia(fn ($page) => $page->where('pool_offers.data.0.estado', 'Aceptada')->where('pool_offers.data.0.editable', false));
+    $this->post($url, ['ganancia_repartidor' => 3000])->assertSessionHasErrors('oferta');
+    $this->delete(route('entregas.pool.destroy', $pedido->id))->assertSessionHasErrors('oferta');
 });

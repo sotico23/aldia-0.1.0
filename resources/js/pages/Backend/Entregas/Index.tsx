@@ -58,6 +58,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { store as storeEntrega } from '@/routes/entregas';
 import type { BreadcrumbItem } from '@/types';
+import PoolOffersTab, { type PoolPage } from './PoolOffersTab';
 import DeliveryHistoryTab, { type DeliveryHistory } from './DeliveryHistoryTab';
 import DriverPayoutsTab from './DriverPayoutsTab';
 import DeliveryRatesTab, { type DeliveryRate } from './DeliveryRatesTab';
@@ -201,6 +202,7 @@ export default function Index({
     filters,
     grupos_trabajo = [],
     delivery_rates = [],
+    pool_offers,
     delivery_history = { data: [], links: [], total: 0 },
     initial_tab = 'deliveries',
     venta_inicial_id = null,
@@ -215,18 +217,19 @@ export default function Index({
     filters: any;
     grupos_trabajo?: GrupoTrabajo[];
     delivery_rates?: DeliveryRate[];
+    pool_offers: PoolPage;
     delivery_history?: DeliveryHistory;
     venta_inicial_id?: number | null;
-    initial_tab?: 'deliveries' | 'history';
+    initial_tab?: 'deliveries' | 'pool' | 'history';
 }) {
     const { currency } = useCountry();
     const { hasPermission } = usePermissions();
     const canCreate = hasPermission('flota.entregas.create');
     const canEdit = hasPermission('flota.entregas.edit');
     const canDelete = hasPermission('flota.entregas.delete');
-    usePoll(10000, { only: ['entregas', 'delivery_history', 'stats'] });
+    usePoll(10000, { only: ['entregas', 'delivery_history', 'stats', 'pool_offers'] });
     const [activeTab, setActiveTab] = useState<
-        'deliveries' | 'rates' | 'history' | 'payouts'
+        'deliveries' | 'rates' | 'pool' | 'history' | 'payouts'
     >(initial_tab);
 
     const ventaInicial = canCreate
@@ -456,7 +459,7 @@ export default function Index({
             vehiculo_id: '',
             conductor_id: '',
             repartidor_id: '',
-            estado_asignacion: 'asignado',
+            estado_asignacion: activeTab === 'pool' ? 'libre' : 'asignado',
             ganancia_repartidor: '',
             cliente: '',
             direccion: '',
@@ -557,6 +560,18 @@ export default function Index({
                         <button
                             type="button"
                             role="tab"
+                            aria-selected={activeTab === 'pool'}
+                            onClick={() => setActiveTab('pool')}
+                            className={`flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium ${activeTab === 'pool' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+                        >
+                            Pool de repartidores
+                            <Badge variant="secondary">
+                                {pool_offers.total}
+                            </Badge>
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
                             aria-selected={activeTab === 'history'}
                             onClick={() => setActiveTab('history')}
                             className={`flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium ${activeTab === 'history' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
@@ -584,6 +599,9 @@ export default function Index({
                             canEdit={canEdit}
                             canDelete={canDelete}
                         />
+                    )}
+                    {activeTab === 'pool' && (
+                        <PoolOffersTab page={pool_offers} create={canCreate ? handleNew : undefined} canEdit={canEdit} canDelete={canDelete} />
                     )}
                     {activeTab === 'history' && (
                         <DeliveryHistoryTab history={delivery_history} />

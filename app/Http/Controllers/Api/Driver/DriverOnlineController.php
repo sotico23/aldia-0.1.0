@@ -11,6 +11,7 @@ use App\Models\Repartidor;
 use App\Scopes\OwnerScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Controlador para el toggle Online/Offline del repartidor (modelo Uber).
@@ -50,21 +51,21 @@ class DriverOnlineController extends Controller
                 'success' => false,
                 'message' => match ($repartidor->approval_status) {
                     'pending_approval' => 'Tu perfil está pendiente de aprobación.',
-                    'rejected'         => 'Tu perfil fue rechazado. ' . ($repartidor->rejected_reason ?? ''),
-                    default            => 'No puedes conectarte en este momento.',
+                    'rejected' => 'Tu perfil fue rechazado. '.($repartidor->rejected_reason ?? ''),
+                    default => 'No puedes conectarte en este momento.',
                 },
                 'approval_status' => $repartidor->approval_status,
             ], 403);
         }
 
         $isOnline = (bool) $validated['is_online'];
-        $updates  = [
+        $updates = [
             'is_online' => $isOnline,
         ];
 
         if ($isOnline) {
             // Al conectarse: pasar a disponible y registrar timestamp
-            $updates['estado']        = 'disponible';
+            $updates['estado'] = 'disponible';
             $updates['last_online_at'] = now();
         } else {
             // Al desconectarse: cancelar ofertas pendientes y poner offline
@@ -75,10 +76,10 @@ class DriverOnlineController extends Controller
         $repartidor->update($updates);
 
         return response()->json([
-            'success'    => true,
-            'message'    => $isOnline ? '¡Estás en línea! Comenzarás a recibir pedidos.' : 'Te has desconectado.',
-            'is_online'  => $repartidor->is_online,
-            'estado'     => $repartidor->estado,
+            'success' => true,
+            'message' => $isOnline ? '¡Estás en línea! Comenzarás a recibir pedidos.' : 'Te has desconectado.',
+            'is_online' => $repartidor->is_online,
+            'estado' => $repartidor->estado,
             'last_online_at' => $repartidor->last_online_at?->toISOString(),
         ]);
     }
@@ -96,7 +97,7 @@ class DriverOnlineController extends Controller
         if (! $repartidor || ! $repartidor->isApproved() || ! $repartidor->is_online) {
             return response()->json([
                 'success' => true,
-                'offers'  => [],
+                'offers' => [],
             ]);
         }
 
@@ -120,7 +121,7 @@ class DriverOnlineController extends Controller
 
         return response()->json([
             'success' => true,
-            'offers'  => $offers,
+            'offers' => $offers,
         ]);
     }
 
@@ -250,104 +251,105 @@ class DriverOnlineController extends Controller
             ], 403);
         }
 
-        if (! $oferta->isPending()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Esta oferta ya no está disponible.',
-            ], 409);
-        }
+        return DB::transaction(function () use ($oferta, $repartidor, $request, $validated): JsonResponse {
+            $pedido = Pedido::withoutGlobalScope(OwnerScope::class)->lockForUpdate()->find($oferta->pedido_id);
+            $oferta = DriverOrderOffer::withoutGlobalScope(OwnerScope::class)
+                ->where('repartidor_id', $repartidor->id)->lockForUpdate()->findOrFail($oferta->id);
 
-        if ($validated['action'] === 'reject') {
-            $oferta->update([
-                'status'       => DriverOrderOffer::STATUS_REJECTED,
-                'responded_at' => now(),
-                'reject_reason' => $validated['reason'] ?? null,
+            if (! $oferta->isPending()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Esta oferta ya no está disponible.',
+                ], 409);
+            }
+
+            if ($validated['action'] === 'reject') {
+                $oferta->update([
+                    'status' => DriverOrderOffer::STATUS_REJECTED,
+                    'responded_at' => now(),
+                    'reject_reason' => $validated['reason'] ?? null,
+                ]);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Oferta rechazada.',
+                ]);
+            }
+
+            if (! $pedido
+                || ! in_array($pedido->estado, ['preparando', 'pendiente'], true)
+                || $pedido->repartidor_id !== null
+                || $pedido->hora_aceptado !== null
+                || $pedido->pool_visible_at?->isFuture()
+                || $pedido->pool_bloqueado
+            ) {
+                $oferta->update([
+                    'status' => DriverOrderOffer::STATUS_EXPIRED,
+                    'responded_at' => now(),
+                ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El pedido ya no está disponible.',
+                ], 409);
+            }
+
+            // Si el pedido es interno, validar que el repartidor pertenezca a la empresa
+            if ($pedido->isInternal() && (int) $pedido->owner_id !== (int) $repartidor->owner_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Este pedido está reservado para la flota interna de la empresa.',
+                ], 403);
+            }
+
+            // Asignar el pedido al repartidor
+            $pedido->update([
+                'repartidor_id' => $request->user()->id,
+                'hora_aceptado' => now(),
             ]);
+
+            // Registrar en asignaciones y emitir broadcast
+            DeliveryAsignacion::registrar(
+                $pedido,
+                (int) $request->user()->id,
+                null,
+                (int) $request->user()->id,
+                'aceptado_oferta'
+            );
+
+            DB::afterCommit(fn () => broadcast(new DeliveryOrderPoolUpdated($pedido, 'aceptado')));
+
+            // Cancelar otras ofertas pendientes para este pedido
+            DriverOrderOffer::withoutGlobalScope(OwnerScope::class)
+                ->where('pedido_id', $oferta->pedido_id)
+                ->where('id', '!=', $oferta->id)
+                ->where('status', DriverOrderOffer::STATUS_PENDING)
+                ->update(['status' => DriverOrderOffer::STATUS_CANCELLED]);
+
+            $oferta->update([
+                'status' => DriverOrderOffer::STATUS_ACCEPTED,
+                'responded_at' => now(),
+            ]);
+
+            $repartidor->update(['estado' => 'disponible']);
 
             return response()->json([
                 'success' => true,
-                'message' => 'Oferta rechazada.',
+                'message' => '¡Pedido aceptado!',
+                'pedido' => [
+                    'id' => $pedido->id,
+                    'numero_pedido' => $pedido->numero_pedido,
+                    'nombre_cliente' => $pedido->nombre_cliente,
+                    'direccion_cliente' => $pedido->direccion_cliente,
+                    'destino_lat' => $pedido->destino_lat,
+                    'destino_lng' => $pedido->destino_lng,
+                    'total' => (float) $pedido->total,
+                    'distancia_km' => $oferta->distancia_km ?? $pedido->distancia_km,
+                    'ganancia_estimada' => $oferta->ganancia_estimada
+                        ?? $pedido->gananciaPara($repartidor),
+                ],
             ]);
-        }
-
-        // Acción: aceptar → se delega al flujo de accept existente en DeliveryOrdenController
-        // Verificamos que el pedido siga disponible
-        $pedido = Pedido::query()
-            ->withoutGlobalScope(OwnerScope::class)
-            ->lockForUpdate()
-            ->find($oferta->pedido_id);
-
-        if (! $pedido
-            || ! in_array($pedido->estado, ['preparando', 'pendiente'], true)
-            || $pedido->repartidor_id !== null
-            || $pedido->pool_bloqueado
-        ) {
-            $oferta->update([
-                'status'       => DriverOrderOffer::STATUS_EXPIRED,
-                'responded_at' => now(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'El pedido ya no está disponible.',
-            ], 409);
-        }
-
-        // Si el pedido es interno, validar que el repartidor pertenezca a la empresa
-        if ($pedido->isInternal() && (int) $pedido->owner_id !== (int) $repartidor->owner_id) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Este pedido está reservado para la flota interna de la empresa.',
-            ], 403);
-        }
-
-        // Asignar el pedido al repartidor
-        $pedido->update([
-            'repartidor_id' => $request->user()->id,
-            'hora_aceptado' => now(),
-        ]);
-
-        // Registrar en asignaciones y emitir broadcast
-        DeliveryAsignacion::registrar(
-            $pedido,
-            (int) $request->user()->id,
-            null,
-            (int) $request->user()->id,
-            'aceptado_oferta'
-        );
-
-        broadcast(new DeliveryOrderPoolUpdated($pedido, 'aceptado'));
-
-        // Cancelar otras ofertas pendientes para este pedido
-        DriverOrderOffer::withoutGlobalScope(OwnerScope::class)
-            ->where('pedido_id', $oferta->pedido_id)
-            ->where('id', '!=', $oferta->id)
-            ->where('status', DriverOrderOffer::STATUS_PENDING)
-            ->update(['status' => DriverOrderOffer::STATUS_CANCELLED]);
-
-        $oferta->update([
-            'status'       => DriverOrderOffer::STATUS_ACCEPTED,
-            'responded_at' => now(),
-        ]);
-
-        $repartidor->update(['estado' => 'disponible']);
-
-        return response()->json([
-            'success' => true,
-            'message' => '¡Pedido aceptado!',
-            'pedido'  => [
-                'id'               => $pedido->id,
-                'numero_pedido'    => $pedido->numero_pedido,
-                'nombre_cliente'   => $pedido->nombre_cliente,
-                'direccion_cliente' => $pedido->direccion_cliente,
-                'destino_lat'      => $pedido->destino_lat,
-                'destino_lng'      => $pedido->destino_lng,
-                'total'            => (float) $pedido->total,
-                'distancia_km'     => $oferta->distancia_km ?? $pedido->distancia_km,
-                'ganancia_estimada' => $oferta->ganancia_estimada
-                    ?? $pedido->gananciaPara($repartidor),
-            ],
-        ]);
+        }, 3);
     }
 
     // ─── Helpers privados ─────────────────────────────────────────────────────
@@ -368,7 +370,7 @@ class DriverOnlineController extends Controller
             ->where('repartidor_id', $repartidor->id)
             ->where('status', DriverOrderOffer::STATUS_PENDING)
             ->update([
-                'status'       => DriverOrderOffer::STATUS_CANCELLED,
+                'status' => DriverOrderOffer::STATUS_CANCELLED,
                 'responded_at' => now(),
             ]);
     }
@@ -383,22 +385,22 @@ class DriverOnlineController extends Controller
         }
 
         return [
-            'offer_id'         => $offer->id,
-            'pedido_id'        => $offer->pedido_id,
-            'numero_pedido'    => $pedido?->numero_pedido,
-            'nombre_cliente'   => $pedido?->nombre_cliente,
+            'offer_id' => $offer->id,
+            'pedido_id' => $offer->pedido_id,
+            'numero_pedido' => $pedido?->numero_pedido,
+            'nombre_cliente' => $pedido?->nombre_cliente,
             'direccion_cliente' => $pedido?->direccion_cliente,
-            'destino_lat'      => $pedido?->destino_lat,
-            'destino_lng'      => $pedido?->destino_lng,
-            'total'            => (float) ($pedido?->total ?? 0),
-            'metodo_pago'      => $pedido?->metodo_pago,
-            'distancia_km'     => $offer->distancia_km,
+            'destino_lat' => $pedido?->destino_lat,
+            'destino_lng' => $pedido?->destino_lng,
+            'total' => (float) ($pedido?->total ?? 0),
+            'metodo_pago' => $pedido?->metodo_pago,
+            'distancia_km' => $offer->distancia_km,
             'ganancia_estimada' => $ganancia,
-            'expires_at'       => $offer->expires_at?->toISOString(),
+            'expires_at' => $offer->expires_at?->toISOString(),
             'segundos_restantes' => $offer->expires_at
                 ? max(0, (int) now()->diffInSeconds($offer->expires_at, false))
                 : null,
-            'items_count'      => $pedido?->items?->count() ?? 0,
+            'items_count' => $pedido?->items?->count() ?? 0,
         ];
     }
 }

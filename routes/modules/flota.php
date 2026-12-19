@@ -8,6 +8,7 @@ use App\Http\Controllers\Backend\EntregaController;
 use App\Http\Controllers\Backend\GrupoTrabajoController;
 use App\Http\Controllers\Backend\GrupoTrabajoRendimientoController;
 use App\Http\Controllers\Backend\ListaPendientesController;
+use App\Http\Controllers\Backend\PoolOfertaController;
 use App\Http\Controllers\Backend\VehiculoController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,6 +36,9 @@ Route::middleware(['permission:flota.conductores.viewAny'])->group(function () {
 Route::middleware(['permission:flota.entregas.viewAny'])->group(function () {
     Route::get('entregas/solicitudes-de-pago', [DriverPayoutController::class, 'index'])->name('entregas.payouts.index');
     Route::patch('entregas/solicitudes-de-pago/{payout}', [DriverPayoutController::class, 'update'])->whereNumber('payout')->name('entregas.payouts.update');
+    Route::patch('entregas/pool/{pedido}', [PoolOfertaController::class, 'update'])->whereNumber('pedido')->middleware('permission:flota.entregas.edit')->name('entregas.pool.update');
+    Route::post('entregas/pool/{pedido}/reenviar', [PoolOfertaController::class, 'resend'])->whereNumber('pedido')->middleware('permission:flota.entregas.edit')->name('entregas.pool.resend');
+    Route::delete('entregas/pool/{pedido}', [PoolOfertaController::class, 'destroy'])->whereNumber('pedido')->middleware('permission:flota.entregas.delete')->name('entregas.pool.destroy');
     Route::get('entregas/registro', [EntregaController::class, 'deliveryHistory'])->name('entregas.registro');
     Route::get('entregas/{entrega}/evidencia', [EntregaController::class, 'evidencePhoto'])
         ->middleware('ownership:entrega')->name('entregas.evidencia');

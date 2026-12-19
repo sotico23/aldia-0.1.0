@@ -84,14 +84,6 @@ Broadcast::channel('notifications.{userId}', function ($user, $userId) {
 });
 
 Broadcast::channel('delivery.driver.{driverId}', function ($user, $driverId) {
-    // La app movil suscribe con el id del repartidor (repartidores.id), mientras
-    // que algunos eventos publican con el id del usuario vinculado. Aceptar
-    // ambos mantiene las suscripciones validas sin relajar el aislamiento:
-    // el repartidor debe pertenecer al mismo tenant del usuario autenticado.
-    if ((int) $user->id === (int) $driverId) {
-        return true;
-    }
-
     $repartidor = Repartidor::withoutGlobalScope(OwnerScope::class)
         ->whereKey($driverId)
         ->first();
@@ -127,6 +119,7 @@ Broadcast::channel('delivery.pool.{ownerId}', function ($user, $ownerId) {
     if ($user->hasRole('Repartidor') || ($user->driver_type ?? null) === 'freelancer') {
         return true;
     }
+
     return false;
 });
 

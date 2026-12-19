@@ -7,9 +7,61 @@ use App\Models\DeliveryConfig;
 use App\Models\Pedido;
 use App\Models\PedidoStatusLog;
 use App\Scopes\OwnerScope;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class PedidoPoolService
 {
+    public static function canManageOffer(Pedido $order): bool
+    {
+        return $order->pool_entrada_at !== null && in_array($order->estado, ['pendiente', 'preparando'], true)
+            && $order->repartidor_id === null && $order->hora_aceptado === null
+            && $order->hora_recogido === null && $order->hora_entregado === null;
+    }
+
+    public static function offerAmount(Pedido $order): int
+    {
+        return (int) round($order->ganancia_repartidor ?? $order->costoEnvioEfectivo());
+    }
+
+    public function offersForOwner(int $ownerId, string $search): LengthAwarePaginator
+    {
+        $term = '%'.$search.'%';
+
+        return Pedido::query()->where('owner_id', $ownerId)
+            ->where(fn ($q) => $q->whereNotNull('pool_entrada_at')
+                ->orWhere(fn ($q) => $q->whereNotNull('repartidor_id')->whereHas('entrega', fn ($e) => $e->where('owner_id', $ownerId))))
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('numero_pedido', 'like', $term)
+                ->orWhere('nombre_cliente', 'like', $term)
+                ->orWhereHas('entrega.venta', fn ($v) => $v->where('owner_id', $ownerId)->where('numero', 'like', $term))
+                ->orWhereHas('repartidor', fn ($r) => $r->where('name', 'like', $term))))
+            ->with(['entrega' => fn ($q) => $q->where('owner_id', $ownerId)->with('venta:id,numero'), 'repartidor:id,name', 'items:id,pedido_id,nombre_producto,cantidad'])
+            ->orderByRaw('COALESCE(pool_entrada_at,hora_aceptado,created_at) DESC')->orderByDesc('id')
+            ->paginate(15, ['*'], 'pool_page')->withQueryString()
+            ->through(function (Pedido $order): array {
+                $direct = $order->pool_entrada_at === null;
+                $status = match (true) {
+                    $order->estado === 'cancelado' => 'Cancelada',
+                    $order->estado === 'entregado' || $order->hora_entregado !== null => 'Entregada',
+                    $order->hora_recogido !== null => 'En ruta',
+                    $order->repartidor_id !== null || $order->hora_aceptado !== null => $direct ? 'Asignada' : 'Aceptada',
+                    $order->pool_bloqueado => 'Retirada',
+                    $order->pool_visible_at?->isFuture() === true => 'En pausa',
+                    self::canManageOffer($order) => 'En espera',
+                    default => 'Cerrada',
+                };
+
+                return [
+                    'id' => $order->id, 'numero' => $order->numero_pedido, 'venta' => $order->entrega?->venta?->numero,
+                    'cliente' => $order->nombre_cliente, 'direccion' => $order->direccion_cliente, 'notas' => $order->notas,
+                    'estado' => $status, 'directa' => $direct, 'editable' => self::canManageOffer($order),
+                    'repartidor' => $order->repartidor?->name, 'pago' => self::offerAmount($order), 'variable' => $order->ganancia_repartidor === null,
+                    'publicada' => $order->pool_entrada_at?->toISOString(), 'aceptada' => $order->hora_aceptado?->toISOString(),
+                    'visible' => $order->pool_visible_at?->toISOString(), 'reenvios' => (int) $order->pool_reenvios,
+                    'items' => $order->items->map(fn ($item): array => ['nombre' => $item->nombre_producto, 'cantidad' => (float) $item->cantidad]),
+                ];
+            });
+    }
+
     /**
      * Pone un pedido en el pool cuando el vendedor lo pasa a preparando:
      * registra la entrada, resetea bloqueos del ciclo anterior y emite broadcast.

@@ -40,7 +40,7 @@ test('una venta pendiente se puede asignar a un repartidor sin cambiar su pago',
 
     $entrega = Entrega::where('venta_id', $venta->id)->sole();
     expect($entrega->pedido->repartidor_id)->toBe($repartidor->user_id);
-    Event::assertDispatched(EntregaAsignadaRepartidor::class);
+    Event::assertDispatched(EntregaAsignadaRepartidor::class, fn ($event) => $event->getChannel() === 'delivery.driver.'.$repartidor->id);
 
     $this->post(route('entregas.store'), $payload)->assertSessionHasErrors('venta_id');
     $this->patch(route('entregas.update', $entrega), ['estado' => 'en_ruta'])

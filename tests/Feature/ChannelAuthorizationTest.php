@@ -59,8 +59,8 @@ class ChannelAuthorizationTest extends TestCase
 
         $callback = $this->channelCallback('delivery.driver.{driverId}');
 
-        $this->assertTrue((bool) $callback($user, $repartidor->user_id));
-        $this->assertFalse((bool) $callback($user, $otherRepartidor->user_id));
+        $this->assertTrue((bool) $callback($user, $repartidor->id));
+        $this->assertFalse((bool) $callback($user, $otherRepartidor->id));
     }
 
     public function test_delivery_driver_channel_authorization_accepts_repartidor_id(): void
@@ -75,6 +75,7 @@ class ChannelAuthorizationTest extends TestCase
 
         $callback = $this->channelCallback('delivery.driver.{driverId}');
 
+        $this->assertFalse((bool) $callback($owner, $repartidor->id));
         $this->assertTrue((bool) $callback($driverUser, $repartidor->id));
         $this->assertFalse((bool) $callback($driverUser, $otroRepartidor->id));
     }

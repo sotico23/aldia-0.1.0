@@ -223,7 +223,14 @@ MENU;
     private function defaults(User $actor, string $entity): array
     {
         return match ($entity) {
-            'producto' => ['activo' => true, 'precio_compra' => 0, 'stock_minimo' => 0, 'unidad_medida' => 'unidad'],
+            'producto' => [
+                'activo' => true,
+                'precio_compra' => 0,
+                'stock_minimo' => 0,
+                'unidad_medida' => 'unidad',
+                'peso_base' => 0,
+                'contenido_por_unidad' => 0,
+            ],
             'categoria' => ['tipo' => 'producto', 'activo' => true, 'public_profile_id' => PublicProfile::where('user_id', $actor->getOwnerId())->value('id')],
             'almacen' => ['tipo' => 'principal', 'activo' => true, 'codigo' => 'TG-'.Str::upper(Str::random(16))],
         };

@@ -25,12 +25,12 @@ class EntregaAsignadaRepartidor implements ShouldBroadcast, ShouldDispatchAfterC
     ) {}
 
     /**
-     * Canal privado: delivery.driver.{driverId} donde driverId es el user_id del repartidor.
+     * Canal privado: delivery.driver.{driverId} donde driverId es el id de la ficha del repartidor.
      */
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('delivery.driver.'.$this->entrega->repartidor->user_id),
+            new PrivateChannel('delivery.driver.'.$this->entrega->repartidor_id),
         ];
     }
 
@@ -72,6 +72,6 @@ class EntregaAsignadaRepartidor implements ShouldBroadcast, ShouldDispatchAfterC
      */
     public function getChannel(): string
     {
-        return 'delivery.driver.'.$this->entrega->repartidor->user_id;
+        return 'delivery.driver.'.$this->entrega->repartidor_id;
     }
 }
