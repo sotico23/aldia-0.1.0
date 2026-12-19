@@ -170,6 +170,9 @@ Route::middleware(['auth'])->group(function () {
             ->name('telegram.generate-link');
         Route::post('canales/telegram/unlink', [TelegramLinkingController::class, 'unlinkTelegram'])
             ->name('telegram.unlink');
+        Route::post('canales/telegram/disconnect-bot', [TelegramLinkingController::class, 'disconnectBot'])
+            ->name('telegram.disconnect-bot')
+            ->middleware('throttle:10,1');
     });
 
     Route::middleware(['permission:sistema.integraciones.viewAny'])->group(function () {

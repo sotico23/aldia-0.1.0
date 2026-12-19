@@ -1250,6 +1250,107 @@ test('unlink revokes tenant-scoped links and reports was_linked', function () {
     expect($link->fresh()->revoked_at)->not->toBeNull();
 });
 
+test('disconnect bot clears custom bot credentials and falls back to global', function () {
+    Http::fake();
+
+    ChannelCredential::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'telegram_bot_token' => '123456:ABC-token',
+        'telegram_bot_username' => 'mi_bot',
+        'telegram_bot_id' => 123456,
+        'telegram_webhook_secret' => 'secret',
+        'telegram_webhook_key' => 'webhook-key',
+        'telegram_chat_id' => '123456789',
+        'telegram_linked_at' => now(),
+        'bot_type' => 'custom',
+        'telegram_mode' => 'custom',
+    ]);
+
+    $this->actingAs($this->user)
+        ->postJson(route('telegram.disconnect-bot'))
+        ->assertOk()
+        ->assertJson([
+            'success' => true,
+            'was_connected' => true,
+        ]);
+
+    $credentials = ChannelCredential::where('owner_id', $this->user->getOwnerId())->first();
+
+    expect($credentials->telegram_bot_token)->toBeNull()
+        ->and($credentials->telegram_bot_username)->toBeNull()
+        ->and($credentials->telegram_bot_id)->toBeNull()
+        ->and($credentials->telegram_webhook_secret)->toBeNull()
+        ->and($credentials->telegram_webhook_key)->toBeNull()
+        ->and($credentials->telegram_chat_id)->toBeNull()
+        ->and($credentials->telegram_linked_at)->toBeNull()
+        ->and($credentials->bot_type)->toBe('global')
+        ->and($credentials->telegram_mode)->toBe('global');
+});
+
+test('disconnect bot deletes the telegram webhook', function () {
+    Http::fake([
+        'api.telegram.org/bot123456:ABC-token/deleteWebhook' => Http::response(['ok' => true], 200),
+    ]);
+
+    ChannelCredential::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'telegram_bot_token' => '123456:ABC-token',
+        'telegram_bot_username' => 'mi_bot',
+        'bot_type' => 'custom',
+    ]);
+
+    $this->actingAs($this->user)
+        ->postJson(route('telegram.disconnect-bot'))
+        ->assertOk();
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'bot123456:ABC-token/deleteWebhook'));
+});
+
+test('disconnect bot revokes links and invalidates pending tokens', function () {
+    Http::fake();
+
+    ChannelCredential::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'telegram_bot_token' => '123456:ABC-token',
+        'telegram_bot_username' => 'mi_bot',
+        'telegram_chat_id' => '123456789',
+        'bot_type' => 'custom',
+    ]);
+
+    $link = ChannelLink::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'tenant:'.$this->user->getOwnerId(),
+        'external_id' => '123456789',
+        'linked_at' => now(),
+    ]);
+
+    $pendingToken = TelegramLinkingToken::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'user_id' => $this->user->id,
+        'token' => 'pending_token_disconnect',
+        'bot_type' => 'custom',
+        'expires_at' => now()->addMinutes(10),
+    ]);
+
+    $this->actingAs($this->user)
+        ->postJson(route('telegram.disconnect-bot'))
+        ->assertOk();
+
+    expect($link->fresh()->revoked_at)->not->toBeNull()
+        ->and($pendingToken->fresh()->isExpired())->toBeTrue();
+});
+
+test('disconnect bot succeeds when no credentials exist', function () {
+    $this->actingAs($this->user)
+        ->postJson(route('telegram.disconnect-bot'))
+        ->assertOk()
+        ->assertJson([
+            'success' => true,
+            'was_connected' => false,
+        ]);
+});
+
 test('status returns linked false when there is no telegram chat linked', function () {
     $this->actingAs($this->user)->getJson(route('telegram.status'))
         ->assertOk()

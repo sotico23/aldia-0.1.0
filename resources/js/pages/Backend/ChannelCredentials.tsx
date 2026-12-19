@@ -23,8 +23,9 @@ import {
     Copy,
     Zap,
     Unlink,
+    Unplug,
 } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { toast } from 'sonner';
 import ErrorBoundary from '@/components/error-boundary';
 import { Button } from '@/components/ui/button';
@@ -130,6 +131,13 @@ export default function ChannelCredentials({
     const [linkingToken, setLinkingToken] = useState('');
     const [confirmUnlinkOpen, setConfirmUnlinkOpen] = useState(false);
     const [unlinkingTelegram, setUnlinkingTelegram] = useState(false);
+    const [confirmDisconnectBotOpen, setConfirmDisconnectBotOpen] =
+        useState(false);
+    const [disconnectingBot, setDisconnectingBot] = useState(false);
+    const [linkedChatOverride, setLinkedChatOverride] = useState<{
+        chatId: string | null;
+        propChatId: string | null;
+    } | null>(null);
     const linkingPollRef = useRef<ReturnType<typeof setInterval> | null>(
         null,
     );
@@ -165,9 +173,24 @@ export default function ChannelCredentials({
 
     const isGlobalMode = activeTab === 'global';
     const isWhatsappGlobalMode = whatsappActiveTab === 'global';
-    const isLinked =
-        credentials?.telegram_chat_id !== null &&
-        credentials?.telegram_chat_id !== undefined;
+    const credentialsChatId = credentials?.telegram_chat_id ?? null;
+    // El override local permite actualizar el badge al instante (poll de
+    // vinculación, desvincular) sin esperar a que Inertia recargue la prop.
+    const linkedChatId =
+        linkedChatOverride &&
+        linkedChatOverride.propChatId === credentialsChatId
+            ? linkedChatOverride.chatId
+            : credentialsChatId;
+    const setLinkedChatId = useCallback(
+        (chatId: string | null) => {
+            setLinkedChatOverride({ chatId, propChatId: credentialsChatId });
+        },
+        [credentialsChatId],
+    );
+    const isLinked = linkedChatId !== null;
+    const hasCustomBot =
+        Boolean(credentials?.telegram_bot_token) ||
+        credentials?.bot_type === 'custom';
     // En modo personalizado el estado de vinculación debe sobrevivir a una
     // recarga de página: no depender solo del resultado efímero de la prueba
     // de conexión (telegramStatus).
@@ -591,6 +614,48 @@ export default function ChannelCredentials({
         return () => stopLinkingPoll();
     }, []);
 
+    // Vigila el estado de vinculación aunque el usuario no haya generado un
+    // enlace desde esta pantalla (p. ej. abrió el chat del bot y envió /start,
+    // o vinculó desde otra pestaña). Así el badge "Telegram No Vinculado"
+    // cambia a "Telegram Vinculado" sin necesidad de recargar la página.
+    useEffect(() => {
+        if (isLinked || linkingStatus === 'pending') {
+            return;
+        }
+
+        const interval = setInterval(async () => {
+            try {
+                const resp = await fetch('/canales/telegram/status', {
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+
+                if (!resp.ok) {
+                    return;
+                }
+
+                const result = await resp.json();
+
+                if (result?.linked) {
+                    setLinkedChatId(result.chat_id ?? 'linked');
+                    setLinkingStatus('success');
+                    toast.success(
+                        '¡Cuenta de Telegram vinculada exitosamente!',
+                    );
+                    router.reload({
+                        only: ['credentials', 'has_credentials'],
+                    });
+                }
+            } catch {
+                // Silently ignore poll errors
+            }
+        }, 5000);
+
+        return () => clearInterval(interval);
+    }, [isLinked, linkingStatus, setLinkedChatId]);
+
     const startLinkingPoll = () => {
         stopLinkingPoll();
 
@@ -623,6 +688,7 @@ export default function ChannelCredentials({
                 if (result?.linked) {
                     stopLinkingPoll();
                     setLinkingStatus('success');
+                    setLinkedChatId(result.chat_id ?? 'linked');
                     setLinkingLink('');
                     setLinkingToken('');
                     toast.success(
@@ -656,6 +722,7 @@ export default function ChannelCredentials({
             if (resp.ok && result?.success) {
                 stopLinkingPoll();
                 setConfirmUnlinkOpen(false);
+                setLinkedChatId(null);
                 setLinkingStatus('idle');
                 setLinkingLink('');
                 setLinkingToken('');
@@ -675,6 +742,56 @@ export default function ChannelCredentials({
             toast.error('Error de conexión con el servidor.');
         } finally {
             setUnlinkingTelegram(false);
+        }
+    };
+
+    const disconnectBot = async () => {
+        setDisconnectingBot(true);
+
+        try {
+            const resp = await fetch('/canales/telegram/disconnect-bot', {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                },
+            });
+
+            const result = await resp.json().catch(() => null);
+
+            if (resp.ok && result?.success) {
+                stopLinkingPoll();
+                setConfirmDisconnectBotOpen(false);
+                setActiveTab('global');
+                setLinkedChatId(null);
+                setLinkingStatus('idle');
+                setLinkingLink('');
+                setLinkingToken('');
+                setTelegramStatus('idle');
+                setWebhookStatus('unchecked');
+                setBotUsername('');
+                setData('telegram_bot_token', '');
+                setData('telegram_bot_username', '');
+                toast.success(
+                    result.message ?? 'Bot personalizado desconectado.',
+                );
+                router.reload({
+                    only: [
+                        'credentials',
+                        'has_credentials',
+                        'global_telegram_bot_username',
+                    ],
+                });
+            } else {
+                toast.error(
+                    result?.message ?? 'Error al desconectar el bot.',
+                );
+            }
+        } catch {
+            toast.error('Error de conexión con el servidor.');
+        } finally {
+            setDisconnectingBot(false);
         }
     };
 
@@ -1140,6 +1257,23 @@ export default function ChannelCredentials({
                                                 <p>Token: {telegramStatus === 'success' ? 'Válido' : telegramStatus === 'error' ? 'No validado' : 'Sin comprobar'}</p>
                                                 <p>Webhook: {webhookStatusLabel[webhookStatus]}</p>
                                             </div>
+
+                                            {hasCustomBot && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="w-full gap-2 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                    onClick={() =>
+                                                        setConfirmDisconnectBotOpen(
+                                                            true,
+                                                        )
+                                                    }
+                                                >
+                                                    <Unplug className="h-3.5 w-3.5" />
+                                                    Desconectar bot
+                                                </Button>
+                                            )}
 
                                             {/* Botones de acción post-conexión */}
                                             {canLinkCustomTelegram && (
@@ -2112,6 +2246,17 @@ export default function ChannelCredentials({
                     cancelLabel="Cancelar"
                     processing={unlinkingTelegram}
                     onConfirm={unlinkTelegram}
+                />
+
+                <ConfirmDialog
+                    open={confirmDisconnectBotOpen}
+                    onOpenChange={setConfirmDisconnectBotOpen}
+                    title="¿Desconectar tu bot personalizado?"
+                    description="Se eliminarán el token y el username del bot, se desactivará su webhook y se desvinculará el chat actual. Tu cuenta volverá a usar el Bot Oficial y podrás conectar otro bot cuando quieras."
+                    confirmLabel="Desconectar bot"
+                    cancelLabel="Cancelar"
+                    processing={disconnectingBot}
+                    onConfirm={disconnectBot}
                 />
             </AppLayout>
         </ErrorBoundary>

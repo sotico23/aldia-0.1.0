@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Backend;
 
+use App\Events\ChannelConfigurationUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\ChannelCredential;
 use App\Models\ChannelLink;
@@ -12,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class TelegramLinkingController extends Controller
@@ -149,6 +151,85 @@ class TelegramLinkingController extends Controller
             'message' => $wasLinked
                 ? 'Cuenta de Telegram desvinculada correctamente.'
                 : 'No había una cuenta de Telegram vinculada.',
+        ]);
+    }
+
+    /**
+     * Desconecta el bot personalizado del owner: elimina el webhook en
+     * Telegram, limpia token/username y deja la cuenta usando el bot oficial.
+     * También desvincula el chat y revoca los enlaces activos.
+     */
+    public function disconnectBot(TelegramService $telegramService): JsonResponse
+    {
+        $ownerId = Auth::user()->getOwnerId();
+        $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
+        $wasConnected = filled($credentials?->telegram_bot_token)
+            || filled($credentials?->telegram_bot_username);
+
+        if (! $credentials) {
+            return response()->json([
+                'success' => true,
+                'was_connected' => false,
+                'message' => 'No había un bot personalizado conectado.',
+            ]);
+        }
+
+        if (filled($credentials->telegram_bot_token)) {
+            $result = $telegramService->deleteWebhook($credentials->telegram_bot_token);
+
+            if (! ($result['success'] ?? false)) {
+                Log::warning('Telegram custom bot webhook could not be deleted', [
+                    'owner_id' => $ownerId,
+                    'message' => $result['message'] ?? null,
+                ]);
+            }
+        }
+
+        $revokedLinks = 0;
+        $invalidated = 0;
+
+        DB::transaction(function () use ($credentials, $ownerId, &$revokedLinks, &$invalidated): void {
+            $credentials->update([
+                'telegram_bot_token' => null,
+                'telegram_bot_username' => null,
+                'telegram_bot_id' => null,
+                'telegram_webhook_secret' => null,
+                'telegram_webhook_key' => null,
+                'telegram_chat_id' => null,
+                'telegram_linked_at' => null,
+                'bot_type' => 'global',
+                'telegram_mode' => 'global',
+            ]);
+
+            $revokedLinks = ChannelLink::withoutGlobalScopes()
+                ->where('owner_id', $ownerId)
+                ->where('channel', ChannelConfigService::CHANNEL_TELEGRAM)
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
+
+            $invalidated = TelegramLinkingToken::withoutGlobalScopes()
+                ->where('owner_id', $ownerId)
+                ->whereNull('used_at')
+                ->where('expires_at', '>', now())
+                ->update(['expires_at' => now()->subSecond()]);
+        });
+
+        // Avisa a n8n para que el tenant vuelva a operar con el bot oficial.
+        event(new ChannelConfigurationUpdated($ownerId, Auth::id(), 'global'));
+
+        Log::info('Telegram custom bot disconnected', [
+            'owner_id' => $ownerId,
+            'was_connected' => $wasConnected,
+            'revoked_links' => $revokedLinks,
+            'invalidated_tokens' => $invalidated,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'was_connected' => $wasConnected,
+            'message' => $wasConnected
+                ? 'Bot personalizado desconectado. Ahora usas el Bot Oficial.'
+                : 'No había un bot personalizado conectado.',
         ]);
     }
 }

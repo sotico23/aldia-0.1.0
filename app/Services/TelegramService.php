@@ -246,6 +246,49 @@ class TelegramService
     }
 
     /**
+     * Elimina el webhook del bot en Telegram (best-effort).
+     *
+     * @return array{success: bool, message?: string}
+     */
+    public function deleteWebhook(string $token): array
+    {
+        if (! $token) {
+            return [
+                'success' => false,
+                'message' => 'No hay token de bot configurado.',
+            ];
+        }
+
+        try {
+            $response = Http::timeout(10)
+                ->connectTimeout(5)
+                ->withOptions(['verify' => config('services.http_verify_tls')])
+                ->post("https://api.telegram.org/bot{$token}/deleteWebhook");
+
+            $result = $response->json();
+
+            if ($response->successful() && ($result['ok'] ?? false)) {
+                Log::info('Telegram webhook deleted successfully');
+
+                return [
+                    'success' => true,
+                    'message' => 'Webhook eliminado correctamente.',
+                ];
+            }
+
+            return [
+                'success' => false,
+                'message' => $result['description'] ?? 'Error al eliminar el webhook.',
+            ];
+        } catch (\Exception) {
+            return [
+                'success' => false,
+                'message' => 'Error de conexión al eliminar el webhook.',
+            ];
+        }
+    }
+
+    /**
      * Genera un token de vinculación de 15 minutos para el owner, invalidando
      * cualquier token previo activo (no usado y no expirado) del mismo owner.
      *
