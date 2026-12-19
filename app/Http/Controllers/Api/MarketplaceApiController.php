@@ -510,6 +510,7 @@ class MarketplaceApiController extends Controller
             }
 
             $order = Pedido::create([
+                'pool_bloqueado' => true,
                 'ganancia_repartidor' => $quote['costo_envio'] ?? null,
                 'distancia_km' => $quote['distancia_km'] ?? null,
                 'destino_lat' => $validated['destino_lat'] ?? null,

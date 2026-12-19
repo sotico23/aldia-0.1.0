@@ -124,7 +124,8 @@ class EntregaController extends Controller implements HasMiddleware
         $repartidoresInternos = Repartidor::where('owner_id', $ownerId)
             ->where('driver_type', Repartidor::TYPE_EMPLOYEE)
             ->where('estado', 'disponible')
-            ->whereHas('user.empleado', fn ($q) => $q->where('cargo', 'repartidor'))
+            ->where('approval_status', Repartidor::APPROVAL_APPROVED)
+            ->whereHas('user', fn ($q) => $q->where('is_active', true)->whereNull('banned_at'))
             ->with('user:id,name')
             ->get()
             ->map(fn ($r) => [
@@ -257,6 +258,10 @@ class EntregaController extends Controller implements HasMiddleware
                     throw ValidationException::withMessages(['reparto' => 'El pedido ya está asignado, tiene una entrega o no está disponible para reparto.']);
                 }
 
+                if ($validated['estado_asignacion'] === 'asignado') {
+                    $amount = $pedido->despachoSugerido()['monto'];
+                    $pedido->update(['ganancia_repartidor' => $amount > 0 ? $amount : null]);
+                }
                 $validated['pedido_id'] = $pedido->id;
                 $validated['venta_id'] = $ventaId;
                 $validated['telefono'] = $pedido->telefono_cliente;

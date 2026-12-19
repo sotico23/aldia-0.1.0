@@ -332,6 +332,31 @@ class Pedido extends Model
             ->first();
     }
 
+    /** @return array{monto:int, origen:string} */
+    public function despachoSugerido(): array
+    {
+        $comuna = trim(Str::afterLast((string) $this->direccion_cliente, ','));
+        $key = static fn (?string $value): string => Str::lower(Str::ascii(Str::squish(str_replace('_', ' ', $value ?? ''))));
+        if ($comuna !== '') {
+            $rate = DeliveryRate::query()->where('owner_id', $this->owner_id)
+                ->where('is_active', true)->where('calculation_type', 'comuna')
+                ->latest('id')->get(['commune', 'cost'])->first(fn (DeliveryRate $rate): bool => $key($rate->commune) === $key($comuna));
+            if ($rate) {
+                return ['monto' => (int) round($rate->cost), 'origen' => 'Tarifa de despacho · '.$rate->commune];
+            }
+        }
+
+        if ((float) $this->costo_envio > 0) {
+            return ['monto' => (int) round($this->costo_envio), 'origen' => 'Envío del pedido'];
+        }
+
+        $cost = Producto::query()->where('owner_id', $this->owner_id)
+            ->whereIn('id', $this->items()->select('producto_id'))->get()
+            ->max(fn (Producto $product): int => $product->costoEnvioPara($comuna));
+
+        return ['monto' => (int) $cost, 'origen' => 'Envío de productos'];
+    }
+
     /**
      * Costo de envío efectivo del pedido.
      *

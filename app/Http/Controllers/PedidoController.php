@@ -98,6 +98,7 @@ class PedidoController extends Controller
                 }
 
                 $pedido = Pedido::create([
+                    'pool_bloqueado' => true,
                     'user_id' => $publicProfile->user_id,
                     'owner_id' => $publicProfile->owner_id,
                     'public_profile_id' => $validated['public_profile_id'],

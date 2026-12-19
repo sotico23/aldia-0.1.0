@@ -7,12 +7,10 @@ use App\Exceptions\StockInsufficientException;
 use App\Helpers\NotificationHelper;
 use App\Helpers\SearchHelper;
 use App\Http\Controllers\Controller;
-use App\Jobs\AsignacionAutomaticaJob;
 use App\Models\Entrega;
 use App\Models\Pedido;
 use App\Models\User;
 use App\Notifications\ActualizacionEstadoPedidoNotification;
-use App\Services\PedidoPoolService;
 use App\Traits\ErpSyncTrait;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +18,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -97,6 +94,7 @@ class PedidoRecibidoController extends Controller
             'puedeGenerarVenta' => $actor->can('generarVenta', $pedido),
             'reparto' => [
                 'permitido' => $canDispatch,
+                'despacho' => $canDispatch ? $pedido->despachoSugerido() : null,
                 'registrado' => $pedido->repartidor_id !== null || $pedido->hora_aceptado !== null
                     || Entrega::query()->where('owner_id', $pedido->owner_id)->where('pedido_id', $pedido->id)->exists()
                     || ($venta !== null && (int) $venta->owner_id === (int) $pedido->owner_id && $venta->entrega()->exists()),
@@ -196,21 +194,15 @@ class PedidoRecibidoController extends Controller
 
         $validated = $request->validate([
             'estado' => 'required|in:pendiente,confirmado,preparando,enviado,entregado,cancelado',
-            'ganancia_repartidor' => 'exclude_unless:estado,preparando|nullable|integer|min:1|max:99999999',
+            'ganancia_repartidor' => 'prohibited',
         ]);
 
         $estadoAnterior = DB::transaction(function () use ($pedido, $validated): string {
             $pedido->setRawAttributes(Pedido::query()->lockForUpdate()->findOrFail($pedido->id)->getAttributes(), true);
             $estadoAnterior = $pedido->estado;
 
-            if (isset($validated['ganancia_repartidor'])) {
-                if ($estadoAnterior === 'preparando' || $pedido->repartidor_id !== null || $pedido->hora_aceptado !== null) {
-                    throw ValidationException::withMessages([
-                        'ganancia_repartidor' => 'El pago solo se puede establecer antes de publicar la oferta y asignar el pedido.',
-                    ]);
-                }
-
-                $pedido->ganancia_repartidor = $validated['ganancia_repartidor'];
+            if ($pedido->pool_entrada_at === null && $pedido->repartidor_id === null && $pedido->hora_aceptado === null) {
+                $pedido->pool_bloqueado = true;
             }
 
             $pedido->estado = $validated['estado'];
@@ -221,13 +213,6 @@ class PedidoRecibidoController extends Controller
 
         // Disparar evento para notificaciones y side effects
         event(new OrderStatusChanged($pedido, $estadoAnterior, $validated['estado']));
-
-        // Al pasar a preparando, el pedido entra al pool de reparto y se
-        // dispara la asignacion automatica por cola (sin esperar el tick)
-        if ($validated['estado'] === 'preparando') {
-            app(PedidoPoolService::class)->ingresarAlPool($pedido);
-            AsignacionAutomaticaJob::dispatch($pedido->id);
-        }
 
         // Notificar al cliente sobre el cambio de estado
         $cliente = User::find($pedido->cliente_id);

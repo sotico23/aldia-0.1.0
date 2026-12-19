@@ -2,6 +2,7 @@
 
 use App\Models\Almacen;
 use App\Models\Categoria;
+use App\Models\DeliveryRate;
 use App\Models\Entrega;
 use App\Models\Inventario;
 use App\Models\Pedido;
@@ -57,10 +58,19 @@ test('el vendedor publica el pedido original en el pool desde su detalle', funct
     $pedido = Pedido::factory()->create([
         'owner_id' => $this->owner->getOwnerId(), 'user_id' => $this->owner->id, 'estado' => 'confirmado',
     ]);
+    $pedido->update(['costo_envio' => 0, 'direccion_cliente' => 'Avenida Central 123, Quilicura']);
+    $this->producto->update(['precio_envio' => 3100, 'envio_gratis' => false]);
+    PedidoItem::create([
+        'pedido_id' => $pedido->id, 'producto_id' => $this->producto->id,
+        'nombre_producto' => $this->producto->nombre, 'precio_unitario' => 20000,
+        'cantidad' => 2, 'subtotal' => 40000, 'owner_id' => $pedido->owner_id,
+    ]);
     $this->actingAs($this->owner)->get(route('pedidos-recibidos.show', $pedido))
         ->assertInertia(fn (Assert $page) => $page->component('Backend/PedidosRecibidos/Show')
-            ->where('puedeGenerarVenta', true)->where('reparto.permitido', true)->where('reparto.registrado', false));
+            ->where('puedeGenerarVenta', true)->where('reparto.permitido', true)->where('reparto.registrado', false)
+            ->where('reparto.despacho.monto', 3100));
 
+    $this->put(route('pedidos-recibidos.estado', $pedido), ['estado' => 'preparando'])->assertSessionHasNoErrors();
     $payload = ['estado_asignacion' => 'libre', 'ganancia_repartidor' => 1500, 'direccion' => 'Avenida Central 123',
         'fecha_entrega' => now()->toDateString(), 'estado' => 'pendiente'];
     $route = route('pedidos-recibidos.reparto', $pedido);
@@ -69,7 +79,8 @@ test('el vendedor publica el pedido original en el pool desde su detalle', funct
     $this->post($route, $payload)->assertSessionHasErrors('reparto');
     expect(Entrega::where('pedido_id', $pedido->id)->sole()->estado_asignacion)->toBe('libre')
         ->and($pedido->fresh()->estado)->toBe('preparando')
-        ->and((float) $pedido->fresh()->ganancia_repartidor)->toBe(1500.0);
+        ->and((float) $pedido->fresh()->ganancia_repartidor)->toBe(1500.0)
+        ->and($pedido->fresh()->pool_bloqueado)->toBeFalse();
 });
 
 test('el reparto directo solo admite repartidores disponibles del mismo negocio', function () {
@@ -77,8 +88,10 @@ test('el reparto directo solo admite repartidores disponibles del mismo negocio'
     $pedido = Pedido::factory()->create([
         'owner_id' => $this->owner->getOwnerId(), 'user_id' => $this->owner->id, 'estado' => 'confirmado',
     ]);
+    $pedido->update(['direccion_cliente' => 'Calle 1, penaflor', 'costo_envio' => 1200, 'pool_bloqueado' => true]);
+    DeliveryRate::create(['owner_id' => $pedido->owner_id, 'calculation_type' => 'comuna', 'commune' => 'Peñaflor', 'cost' => 4000, 'is_active' => true]);
     $propio = Repartidor::factory()->create([
-        'owner_id' => $this->owner->getOwnerId(), 'driver_type' => Repartidor::TYPE_FREELANCER, 'estado' => 'disponible',
+        'owner_id' => $this->owner->getOwnerId(), 'driver_type' => Repartidor::TYPE_EMPLOYEE, 'approval_status' => Repartidor::APPROVAL_APPROVED, 'estado' => 'disponible',
     ]);
     $ajeno = Repartidor::factory()->create(['owner_id' => User::factory()->create()->getOwnerId()]);
     $payload = ['estado_asignacion' => 'asignado', 'repartidor_id' => $ajeno->id, 'direccion' => 'Avenida Central 123',
@@ -86,7 +99,9 @@ test('el reparto directo solo admite repartidores disponibles del mismo negocio'
     $route = route('pedidos-recibidos.reparto', $pedido);
     $this->actingAs($this->owner)->post($route, $payload)->assertSessionHasErrors('repartidor_id');
     $this->post($route, [...$payload, 'repartidor_id' => $propio->id])->assertRedirect();
-    expect($pedido->fresh()->repartidor_id)->toBe($propio->user_id);
+    expect($pedido->fresh()->repartidor_id)->toBe($propio->user_id)
+        ->and((int) $pedido->fresh()->ganancia_repartidor)->toBe(4000)
+        ->and($pedido->fresh()->pool_entrada_at)->toBeNull();
 });
 
 test('puede convertir un pedido de marketplace confirmado en venta', function () {

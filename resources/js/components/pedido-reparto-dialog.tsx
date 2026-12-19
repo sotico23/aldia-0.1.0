@@ -20,7 +20,8 @@ export type RepartoConfig = {
     permitido: boolean;
     registrado: boolean;
     fecha: string;
-    repartidores: { id: number; nombre: string }[];
+    despacho: { monto: number; origen: string } | null;
+    repartidores: { id: number; nombre: string; tipo: string }[];
 };
 
 export function RepartoDialog({
@@ -41,11 +42,9 @@ export function RepartoDialog({
         cliente: pedido.nombre_cliente,
         direccion: pedido.direccion_cliente ?? '',
         fecha_entrega: config.fecha,
-        estado_asignacion: 'asignado',
+        estado_asignacion: config.repartidores.length ? 'asignado' : 'libre',
         repartidor_id: '',
-        ganancia_repartidor: pedido.ganancia_repartidor
-            ? String(Math.trunc(Number(pedido.ganancia_repartidor)))
-            : '',
+        ganancia_repartidor: config.despacho?.monto ? String(config.despacho.monto) : '',
         notas: pedido.notas ?? '',
         estado: 'pendiente',
     });
@@ -127,13 +126,19 @@ export function RepartoDialog({
                             }
                         >
                             <option value="asignado">
-                                Asignar un repartidor
+                                Repartidor de la empresa
                             </option>
                             <option value="libre">
                                 Publicar en la bolsa de ofertas
                             </option>
                         </select>
                     </label>
+                    {config.despacho && (
+                        <p className="rounded-lg bg-muted p-3 text-sm">
+                            {config.despacho.origen} · {config.despacho.monto.toLocaleString('es-CL', { style: 'currency', currency: 'CLP' })}
+                            {esPool ? ' · Puedes modificar la oferta sin cambiar el total del cliente.' : config.despacho.monto > 0 ? ' · Se aplicará al reparto privado.' : ' · Se aplicará la comisión configurada.'}
+                        </p>
+                    )}
                     {esPool ? (
                         <div className="grid gap-1 rounded-md border p-3">
                             <Label htmlFor="reparto-pago">
@@ -180,7 +185,7 @@ export function RepartoDialog({
                                         key={repartidor.id}
                                         value={repartidor.id}
                                     >
-                                        {repartidor.nombre}
+                                        {repartidor.nombre} · {repartidor.tipo === 'interno' ? 'Privado' : 'Independiente'}
                                     </option>
                                 ))}
                             </select>

@@ -137,13 +137,7 @@ export default function Show({ pedido, auth, ventaRegistrada, puedeGenerarVenta,
 
     const estadoForm = useForm({
         estado: pedido.estado,
-        ganancia_repartidor: '',
     });
-    const mostrarPagoRepartidor =
-        estadoForm.data.estado === 'preparando' &&
-        pedido.estado !== 'preparando' &&
-        pedido.repartidor_id == null &&
-        pedido.hora_aceptado == null;
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Pedidos Recibidos', href: '/pedidos-recibidos' },
@@ -179,12 +173,6 @@ export default function Show({ pedido, auth, ventaRegistrada, puedeGenerarVenta,
 
     const handleActualizarEstado = (e: React.FormEvent) => {
         e.preventDefault();
-        estadoForm.transform((data) => ({
-            ...data,
-            ganancia_repartidor: mostrarPagoRepartidor
-                ? data.ganancia_repartidor
-                : null,
-        }));
         estadoForm.put(actualizarEstado.url(pedido.id));
     };
 
@@ -619,47 +607,6 @@ export default function Show({ pedido, auth, ventaRegistrada, puedeGenerarVenta,
                                 >
                                     Actualizar
                                 </Button>
-                                {mostrarPagoRepartidor && (
-                                    <div className="w-full space-y-1 rounded-md border p-3">
-                                        <label
-                                            htmlFor="pago-repartidor-pedido"
-                                            className="block text-sm font-medium"
-                                        >
-                                            Pago al repartidor
-                                        </label>
-                                        <Input
-                                            id="pago-repartidor-pedido"
-                                            type="number"
-                                            inputMode="numeric"
-                                            min={1}
-                                            max={99999999}
-                                            step={1}
-                                            value={
-                                                estadoForm.data
-                                                    .ganancia_repartidor
-                                            }
-                                            onChange={(event) =>
-                                                estadoForm.setData(
-                                                    'ganancia_repartidor',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            required
-                                        />
-                                        <p className="text-xs text-muted-foreground">
-                                            Importe que recibirá quien acepte el
-                                            pedido en el pool.
-                                        </p>
-                                    </div>
-                                )}
-                                {estadoForm.errors.ganancia_repartidor && (
-                                    <p
-                                        role="alert"
-                                        className="w-full text-sm text-destructive"
-                                    >
-                                        {estadoForm.errors.ganancia_repartidor}
-                                    </p>
-                                )}
                             </form>
                         )}
 
