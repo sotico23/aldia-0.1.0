@@ -209,6 +209,94 @@ class ChannelConfigService
     }
 
     /**
+     * Revoca los vínculos activos duplicados de Telegram para un mismo chat,
+     * conservando un único vínculo canónico (el más reciente que coincida con
+     * la credencial del owner). Evita que n8n reciba múltiples matches para
+     * el mismo chat y responda con el error de "múltiples vinculaciones".
+     *
+     * @return int Cantidad de vínculos revocados.
+     */
+    public function revokeDuplicateTelegramLinks(): int
+    {
+        $duplicatedChatIds = ChannelLink::withoutGlobalScopes()
+            ->where('channel', self::CHANNEL_TELEGRAM)
+            ->whereNull('revoked_at')
+            ->select('external_id')
+            ->groupBy('external_id')
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('external_id');
+
+        $revoked = 0;
+
+        foreach ($duplicatedChatIds as $chatId) {
+            $links = ChannelLink::withoutGlobalScopes()
+                ->where('channel', self::CHANNEL_TELEGRAM)
+                ->where('external_id', $chatId)
+                ->whereNull('revoked_at')
+                ->get();
+
+            if ($links->count() < 2) {
+                continue;
+            }
+
+            $credentials = ChannelCredential::withoutGlobalScopes()
+                ->whereIn('owner_id', $links->pluck('owner_id')->unique()->all())
+                ->get()
+                ->keyBy('owner_id');
+
+            $canonical = $links
+                ->sortByDesc(function (ChannelLink $link) use ($chatId, $credentials): string {
+                    $credential = $credentials->get($link->owner_id);
+                    $credentialMatches = $credential
+                        && (string) $credential->telegram_chat_id === (string) $chatId;
+
+                    return sprintf(
+                        '%d-%010d-%010d',
+                        $credentialMatches ? 1 : 0,
+                        $link->linked_at?->getTimestamp() ?? 0,
+                        $link->id,
+                    );
+                })
+                ->first();
+
+            $duplicates = $links->where('id', '!=', $canonical->id);
+
+            if ($duplicates->isEmpty()) {
+                continue;
+            }
+
+            $revoked += ChannelLink::withoutGlobalScopes()
+                ->whereIn('id', $duplicates->pluck('id'))
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
+
+            foreach ($duplicates->pluck('owner_id')->unique() as $duplicateOwnerId) {
+                if ((int) $duplicateOwnerId === (int) $canonical->owner_id) {
+                    continue;
+                }
+
+                $ownerHasActiveTelegramLink = ChannelLink::withoutGlobalScopes()
+                    ->where('owner_id', $duplicateOwnerId)
+                    ->where('channel', self::CHANNEL_TELEGRAM)
+                    ->whereNull('revoked_at')
+                    ->exists();
+
+                if (! $ownerHasActiveTelegramLink) {
+                    ChannelCredential::withoutGlobalScopes()
+                        ->where('owner_id', $duplicateOwnerId)
+                        ->where('telegram_chat_id', (string) $chatId)
+                        ->update([
+                            'telegram_chat_id' => null,
+                            'telegram_linked_at' => null,
+                        ]);
+                }
+            }
+        }
+
+        return $revoked;
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function activeTelegramLink(string $botScope, string $externalId): ?array

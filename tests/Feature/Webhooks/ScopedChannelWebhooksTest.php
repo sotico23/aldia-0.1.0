@@ -125,6 +125,157 @@ test('tenant telegram webhook links a chat only within its tenant scope', functi
     Http::assertSent(fn ($request): bool => str_contains($request->url(), 'bottenant-token/sendMessage'));
 });
 
+test('tenant telegram webhook revokes the previous global link when the same owner switches bots', function () {
+    $tenant = User::factory()->create();
+    ChannelCredential::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'telegram_mode' => 'custom',
+        'telegram_bot_token' => 'tenant-token',
+        'telegram_webhook_secret' => 'tenant-secret',
+        'telegram_webhook_key' => 'tenant-key',
+    ]);
+    $globalLink = ChannelLink::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '54321',
+        'linked_at' => now()->subMinute(),
+    ]);
+    $linkingToken = TelegramLinkingToken::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'user_id' => $tenant->id,
+        'token' => 'switch-bot-token',
+        'channel' => 'telegram',
+        'bot_scope' => 'tenant:'.$tenant->getOwnerId(),
+        'bot_type' => 'custom',
+        'expires_at' => now()->addMinutes(15),
+    ]);
+
+    Http::fake();
+
+    $this->postJson(route('webhooks.telegram.tenant', ['key' => 'tenant-key']), [
+        'message' => [
+            'chat' => ['id' => 54321],
+            'text' => '/start '.$linkingToken->token,
+        ],
+    ], [
+        'X-Telegram-Bot-Api-Secret-Token' => 'tenant-secret',
+    ])->assertSuccessful();
+
+    expect($globalLink->fresh()->revoked_at)->not->toBeNull();
+
+    $activeLinks = ChannelLink::withoutGlobalScopes()
+        ->where('owner_id', $tenant->getOwnerId())
+        ->where('channel', 'telegram')
+        ->whereNull('revoked_at')
+        ->get();
+
+    expect($activeLinks)->toHaveCount(1)
+        ->and($activeLinks->first()->bot_scope)->toBe('tenant:'.$tenant->getOwnerId())
+        ->and($activeLinks->first()->external_id)->toBe('54321');
+});
+
+test('tenant telegram webhook revokes the previous chat link when the owner links a new chat', function () {
+    $tenant = User::factory()->create();
+    ChannelCredential::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'telegram_mode' => 'custom',
+        'telegram_bot_token' => 'tenant-token',
+        'telegram_webhook_secret' => 'tenant-secret',
+        'telegram_webhook_key' => 'tenant-key',
+    ]);
+    $previousLink = ChannelLink::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'tenant:'.$tenant->getOwnerId(),
+        'external_id' => '11111',
+        'linked_at' => now()->subMinute(),
+    ]);
+    $linkingToken = TelegramLinkingToken::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'user_id' => $tenant->id,
+        'token' => 'new-chat-token',
+        'channel' => 'telegram',
+        'bot_scope' => 'tenant:'.$tenant->getOwnerId(),
+        'bot_type' => 'custom',
+        'expires_at' => now()->addMinutes(15),
+    ]);
+
+    Http::fake();
+
+    $this->postJson(route('webhooks.telegram.tenant', ['key' => 'tenant-key']), [
+        'message' => [
+            'chat' => ['id' => 54321],
+            'text' => '/start '.$linkingToken->token,
+        ],
+    ], [
+        'X-Telegram-Bot-Api-Secret-Token' => 'tenant-secret',
+    ])->assertSuccessful();
+
+    expect($previousLink->fresh()->revoked_at)->not->toBeNull();
+
+    $activeLinks = ChannelLink::withoutGlobalScopes()
+        ->where('owner_id', $tenant->getOwnerId())
+        ->where('channel', 'telegram')
+        ->whereNull('revoked_at')
+        ->get();
+
+    expect($activeLinks)->toHaveCount(1)
+        ->and($activeLinks->first()->external_id)->toBe('54321');
+});
+
+test('tenant telegram webhook rejects linking a chat owned by another tenant in any bot scope', function () {
+    $tenant = User::factory()->create();
+    $otherTenant = User::factory()->create();
+    ChannelLink::create([
+        'owner_id' => $otherTenant->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '77777',
+        'linked_at' => now(),
+    ]);
+    ChannelCredential::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'telegram_mode' => 'custom',
+        'telegram_bot_token' => 'tenant-token',
+        'telegram_webhook_secret' => 'tenant-secret',
+        'telegram_webhook_key' => 'tenant-key',
+    ]);
+    $linkingToken = TelegramLinkingToken::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'user_id' => $tenant->id,
+        'token' => 'steal-cross-scope-token',
+        'channel' => 'telegram',
+        'bot_scope' => 'tenant:'.$tenant->getOwnerId(),
+        'bot_type' => 'custom',
+        'expires_at' => now()->addMinutes(15),
+    ]);
+
+    Http::fake();
+
+    $this->postJson(route('webhooks.telegram.tenant', ['key' => 'tenant-key']), [
+        'message' => [
+            'chat' => ['id' => 77777],
+            'text' => '/start '.$linkingToken->token,
+        ],
+    ], [
+        'X-Telegram-Bot-Api-Secret-Token' => 'tenant-secret',
+    ])->assertSuccessful();
+
+    expect($linkingToken->fresh()->used_at)->toBeNull()
+        ->and(ChannelLink::withoutGlobalScopes()
+            ->where('owner_id', $tenant->getOwnerId())
+            ->where('channel', 'telegram')
+            ->whereNull('revoked_at')
+            ->exists())->toBeFalse()
+        ->and(ChannelLink::withoutGlobalScopes()
+            ->where('owner_id', $otherTenant->getOwnerId())
+            ->where('channel', 'telegram')
+            ->where('external_id', '77777')
+            ->whereNull('revoked_at')
+            ->exists())->toBeTrue();
+});
+
 test('expired global telegram linking tokens reply through the global bot', function () {
     $user = User::factory()->create();
 

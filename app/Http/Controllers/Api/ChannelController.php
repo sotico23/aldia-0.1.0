@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ChannelCredential;
 use App\Models\ChannelLink;
 use App\Services\ChannelConfigService;
 use App\Services\ChannelDataTokenService;
@@ -33,7 +34,30 @@ class ChannelController extends Controller
             ->active()
             ->orderBy('owner_id')
             ->orderBy('bot_scope')
-            ->get();
+            ->get()
+            ->filter(fn (ChannelLink $link): bool => $link->owner !== null && $link->owner->is_active);
+
+        // Telegram representa un chat = un tenant (un único vínculo activo).
+        // Si por datos históricos existen duplicados, resolver solo el
+        // canónico (el que coincide con la credencial del owner y, si empatan,
+        // el más reciente) para que n8n no reciba múltiples matches para el
+        // mismo chat.
+        if ($validated['channel'] === ChannelConfigService::CHANNEL_TELEGRAM && $links->count() > 1) {
+            $credentials = ChannelCredential::withoutGlobalScopes()
+                ->whereIn('owner_id', $links->pluck('owner_id')->unique()->all())
+                ->get()
+                ->keyBy('owner_id');
+
+            $links = $links
+                ->sortByDesc(fn (ChannelLink $link): string => sprintf(
+                    '%d-%010d-%010d',
+                    (string) $credentials->get($link->owner_id)?->telegram_chat_id === $validated['external_id'] ? 1 : 0,
+                    $link->linked_at?->getTimestamp() ?? 0,
+                    $link->id,
+                ))
+                ->take(1)
+                ->values();
+        }
 
         $matches = [];
 

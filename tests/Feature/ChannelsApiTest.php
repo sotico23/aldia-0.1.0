@@ -64,6 +64,48 @@ test('resolve only accepts the configured global n8n key', function () {
     ])->assertUnauthorized();
 });
 
+test('resolve returns only one match for telegram when legacy duplicate active links exist', function () {
+    createChannelApiGlobalKey();
+
+    $tenant = User::factory()->create(['business_name' => 'Telegram company']);
+    $ownerId = $tenant->getOwnerId();
+
+    ChannelCredential::create([
+        'owner_id' => $ownerId,
+        'telegram_mode' => 'custom',
+        'telegram_bot_token' => 'tenant-telegram-token',
+        'telegram_bot_username' => 'tenant_bot',
+        'telegram_chat_id' => '987654321',
+    ]);
+    ChannelLink::create([
+        'owner_id' => $ownerId,
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '987654321',
+        'linked_at' => now()->subMinute(),
+    ]);
+    ChannelLink::create([
+        'owner_id' => $ownerId,
+        'channel' => 'telegram',
+        'bot_scope' => 'tenant:'.$ownerId,
+        'external_id' => '987654321',
+        'linked_at' => now(),
+    ]);
+
+    $response = $this->postJson('/api/v1/channels/resolve', [
+        'channel' => 'telegram',
+        'external_id' => '987654321',
+    ], [
+        'X-API-Key' => 'channel-api-global-key',
+    ])->assertSuccessful();
+
+    $matches = $response->json('matches');
+
+    expect($matches)->toHaveCount(1)
+        ->and($matches[0]['tenant_id'])->toBe($tenant->id)
+        ->and($matches[0]['bot_scope'])->toBe('tenant:'.$ownerId);
+});
+
 test('reply validates the tenant data token and sends through the official telegram bot', function () {
     $tenant = User::factory()->create();
     $dataToken = app(ChannelDataTokenService::class)->tokenForOwner($tenant->getOwnerId());

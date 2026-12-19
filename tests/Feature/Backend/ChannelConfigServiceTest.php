@@ -10,6 +10,46 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+test('revoke duplicate telegram links keeps the canonical link and clears duplicate credentials', function () {
+    $canonicalOwner = User::factory()->create();
+    $duplicateOwner = User::factory()->create();
+
+    ChannelCredential::create([
+        'owner_id' => $canonicalOwner->getOwnerId(),
+        'telegram_chat_id' => '777888',
+    ]);
+    ChannelCredential::create([
+        'owner_id' => $duplicateOwner->getOwnerId(),
+        'telegram_chat_id' => '777888',
+    ]);
+    $canonicalLink = ChannelLink::create([
+        'owner_id' => $canonicalOwner->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'global',
+        'external_id' => '777888',
+        'linked_at' => now(),
+    ]);
+    $duplicateLink = ChannelLink::create([
+        'owner_id' => $duplicateOwner->getOwnerId(),
+        'channel' => 'telegram',
+        'bot_scope' => 'tenant:'.$duplicateOwner->getOwnerId(),
+        'external_id' => '777888',
+        'linked_at' => now()->subMinute(),
+    ]);
+
+    $revoked = app(ChannelConfigService::class)->revokeDuplicateTelegramLinks();
+
+    expect($revoked)->toBe(1)
+        ->and($canonicalLink->fresh()->revoked_at)->toBeNull()
+        ->and($duplicateLink->fresh()->revoked_at)->not->toBeNull()
+        ->and(ChannelCredential::withoutGlobalScopes()
+            ->where('owner_id', $canonicalOwner->getOwnerId())
+            ->value('telegram_chat_id'))->toBe('777888')
+        ->and(ChannelCredential::withoutGlobalScopes()
+            ->where('owner_id', $duplicateOwner->getOwnerId())
+            ->value('telegram_chat_id'))->toBeNull();
+});
+
 test('global telegram falls back to legacy web settings', function () {
     WebSetting::factory()->create([
         'global_telegram_bot_username' => 'legacy_bot',

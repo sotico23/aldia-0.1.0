@@ -9,6 +9,7 @@ use App\Models\SystemIntegration;
 use App\Models\TelegramLinkingToken;
 use App\Models\WebSetting;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -362,6 +363,18 @@ class TelegramWebhookService
         // Idempotencia: Telegram reenvía el mismo /start varias veces.
         // Si el token ya fue usado con el MISMO chat_id, responder como exitoso.
         if ($linkingToken->isUsed() && $linkingToken->telegram_chat_id === $chatId) {
+            $effectiveScope = $botScope ?? $linkingToken->bot_scope;
+            if (filled($effectiveScope)) {
+                DB::transaction(function () use ($linkingToken, $chatId, $effectiveScope): void {
+                    $this->upsertTelegramLink(
+                        ownerId: (int) $linkingToken->owner_id,
+                        linkedByUserId: $linkingToken->user_id !== null ? (int) $linkingToken->user_id : null,
+                        botScope: (string) $effectiveScope,
+                        chatId: $chatId,
+                    );
+                });
+            }
+
             Log::info('TelegramWebhookService: token reutilizado por el mismo chat_id (idempotente)', [
                 'chat_id' => $chatId,
             ]);
@@ -391,23 +404,35 @@ class TelegramWebhookService
         // --- VINCULACIÓN EXITOSA ---
 
         // Evitar el "robo" del chat en un entorno multi-tenant: si el chat ya
-        // está vinculado a OTRO owner, se rechaza la vinculación aunque el
-        // token sea válido (el dueño original debe desvincular primero).
-        $chatLink = $botScope
-            ? app(ChannelConfigService::class)->activeTelegramLink($botScope, $chatId)
-            : null;
-        $chatOwner = $chatLink
-            ? ChannelCredential::where('owner_id', $chatLink['owner_id'])->first()
-            : ($botScope === null ? ChannelCredential::where('telegram_chat_id', $chatId)->first() : null);
+        // está vinculado a OTRO owner (en cualquier alcance de bot), se rechaza
+        // la vinculación aunque el token sea válido (el dueño original debe
+        // desvincular primero).
+        $otherOwnerLinks = ChannelLink::withoutGlobalScopes()
+            ->where('channel', ChannelConfigService::CHANNEL_TELEGRAM)
+            ->where('external_id', $chatId)
+            ->whereNull('revoked_at')
+            ->where('owner_id', '!=', $linkingToken->owner_id)
+            ->get();
 
-        if ($chatOwner && (int) $chatOwner->owner_id !== (int) $linkingToken->owner_id) {
+        $chatOwner = $otherOwnerLinks->isNotEmpty()
+            ? ChannelCredential::withoutGlobalScopes()
+                ->where('owner_id', $otherOwnerLinks->first()->owner_id)
+                ->first()
+            : ChannelCredential::withoutGlobalScopes()
+                ->where('telegram_chat_id', $chatId)
+                ->where('owner_id', '!=', $linkingToken->owner_id)
+                ->first();
+
+        if ($otherOwnerLinks->isNotEmpty() || $chatOwner) {
+            $existingOwnerId = $otherOwnerLinks->first()?->owner_id ?? $chatOwner?->owner_id;
+
             Log::warning('TelegramWebhookService: chat ya vinculado a otro owner, se rechaza la vinculación', [
                 'chat_id' => $chatId,
                 'owner_id' => $linkingToken->owner_id,
-                'existing_owner_id' => $chatOwner->owner_id,
+                'existing_owner_id' => $existingOwnerId,
             ]);
 
-            $botToken = $channelConfig['bot_token'] ?? $chatOwner->telegram_bot_token
+            $botToken = $channelConfig['bot_token'] ?? $chatOwner?->telegram_bot_token
                 ?: (WebSetting::getSettings()?->global_telegram_bot_token
                 ?: config('services.telegram.bot_token'));
 
@@ -421,42 +446,40 @@ class TelegramWebhookService
             ];
         }
 
-        // 1. Asignar el chat_id en las credenciales del negocio/owner
-        $credential = ChannelCredential::updateOrCreate(
-            ['owner_id' => $linkingToken->owner_id],
-            [
-                'telegram_chat_id' => $chatId,
-                'telegram_linked_at' => now(),
-                'bot_type' => $linkingToken->bot_type ?? 'custom',
-            ]
-        );
+        // 1. Asignar el chat_id en las credenciales del negocio/owner, marcar
+        // el token como consumido y dejar un único vínculo activo por chat.
+        $credential = null;
+        $effectiveScope = $botScope ?? $linkingToken->bot_scope;
 
-        // 2. Marcar el token como consumido
-        $linkingToken->update([
-            'used_at' => now(),
-            'telegram_chat_id' => $chatId,
-            'external_id' => $chatId,
-            'channel' => ChannelConfigService::CHANNEL_TELEGRAM,
-            'bot_scope' => $botScope ?? $linkingToken->bot_scope,
-        ]);
-
-        if ($botScope !== null) {
-            ChannelLink::updateOrCreate(
+        DB::transaction(function () use ($linkingToken, $chatId, $effectiveScope, &$credential): void {
+            $credential = ChannelCredential::withoutGlobalScopes()->updateOrCreate(
+                ['owner_id' => $linkingToken->owner_id],
                 [
-                    'channel' => ChannelConfigService::CHANNEL_TELEGRAM,
-                    'bot_scope' => $botScope,
-                    'external_id' => $chatId,
-                ],
-                [
-                    'owner_id' => $linkingToken->owner_id,
-                    'linked_by_user_id' => $linkingToken->user_id,
-                    'linked_at' => now(),
-                    'revoked_at' => null,
+                    'telegram_chat_id' => $chatId,
+                    'telegram_linked_at' => now(),
+                    'bot_type' => $linkingToken->bot_type ?? 'custom',
                 ]
             );
-        }
 
-        // 3. Enviar confirmación al usuario vía Telegram API
+            $linkingToken->update([
+                'used_at' => now(),
+                'telegram_chat_id' => $chatId,
+                'external_id' => $chatId,
+                'channel' => ChannelConfigService::CHANNEL_TELEGRAM,
+                'bot_scope' => $effectiveScope,
+            ]);
+
+            if (filled($effectiveScope)) {
+                $this->upsertTelegramLink(
+                    ownerId: (int) $linkingToken->owner_id,
+                    linkedByUserId: $linkingToken->user_id !== null ? (int) $linkingToken->user_id : null,
+                    botScope: (string) $effectiveScope,
+                    chatId: $chatId,
+                );
+            }
+        });
+
+        // 2. Enviar confirmación al usuario vía Telegram API
         $botToken = $channelConfig['bot_token'] ?? $credential?->telegram_bot_token
             ?: (WebSetting::getSettings()?->global_telegram_bot_token
             ?: config('services.telegram.bot_token'));
@@ -475,6 +498,40 @@ class TelegramWebhookService
             'status' => 'linked',
             'message' => '¡Cuenta vinculada con éxito en Al Día! 🎉',
         ];
+    }
+
+    /**
+     * Deja un único vínculo activo de Telegram para el owner y el chat:
+     * reactiva/crea el vínculo del alcance indicado y revoca cualquier otro
+     * vínculo activo del mismo owner (otro alcance/otro chat). Los vínculos
+     * de otros owners no se tocan aquí (se rechazan antes en linkAccount).
+     */
+    private function upsertTelegramLink(
+        int $ownerId,
+        ?int $linkedByUserId,
+        string $botScope,
+        string $chatId
+    ): void {
+        $link = ChannelLink::withoutGlobalScopes()->updateOrCreate(
+            [
+                'owner_id' => $ownerId,
+                'channel' => ChannelConfigService::CHANNEL_TELEGRAM,
+                'bot_scope' => $botScope,
+                'external_id' => $chatId,
+            ],
+            [
+                'linked_by_user_id' => $linkedByUserId,
+                'linked_at' => now(),
+                'revoked_at' => null,
+            ]
+        );
+
+        ChannelLink::withoutGlobalScopes()
+            ->where('owner_id', $ownerId)
+            ->where('channel', ChannelConfigService::CHANNEL_TELEGRAM)
+            ->whereNull('revoked_at')
+            ->where('id', '!=', $link->id)
+            ->update(['revoked_at' => now()]);
     }
 
     private function sendInvalidTokenMessage(string $chatId, ?array $channelConfig = null): void
