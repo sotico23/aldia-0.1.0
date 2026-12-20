@@ -14,6 +14,7 @@ use App\Http\Controllers\Backend\RepartidorRevisionesController;
 use App\Http\Controllers\Backend\RepartidorSolicitudesController;
 use App\Http\Controllers\Backend\ReporteController;
 use App\Http\Controllers\Backend\ShopAuthSettingsController;
+use App\Http\Controllers\Backend\StoreAdController;
 use App\Http\Controllers\Backend\SubscriptionCouponController;
 use App\Http\Controllers\Backend\UsuarioRolController;
 use App\Http\Controllers\Backend\WalletSettingsController;
@@ -120,6 +121,10 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
     Route::patch('configuracion-web/whatsapp-contact', [WebSettingController::class, 'updateWhatsAppContact'])
         ->name('configuracion-web.whatsapp-contact.update')
         ->middleware(RoleMiddleware::using('Master'));
+    Route::middleware([RoleMiddleware::using('Master'), 'throttle:60,1'])->group(function (): void {
+        Route::get('configuracion-web/anuncios', [StoreAdController::class, 'index'])->name('configuracion-web.ads.index');
+        Route::patch('configuracion-web/anuncios/{store}', [StoreAdController::class, 'update'])->whereNumber('store')->name('configuracion-web.ads.update');
+    });
     Route::post('configuracion-web/paginas', [WebSettingController::class, 'updatePages'])
         ->name('configuracion-web.pages.update')
         ->middleware('permission:admin.web-settings.edit');

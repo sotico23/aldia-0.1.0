@@ -11,6 +11,7 @@ use App\Models\PublicProfile;
 use App\Models\StoreReaction;
 use App\Models\StoreReview;
 use App\Scopes\OwnerScope;
+use App\Services\MarketplaceDirectory;
 use App\Services\PaymentGatewayResolver;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -22,27 +23,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 class MarketplaceController extends Controller
 {
-    public function index(): InertiaResponse
+    public function index(Request $request, MarketplaceDirectory $directory): InertiaResponse
     {
-        $profiles = PublicProfile::withoutGlobalScope(OwnerScope::class)
-            ->where('is_active', true)
-            ->with('user')
-            ->latest()
-            ->paginate(12)
-            ->through(fn (PublicProfile $profile): array => [
-                ...$profile->only(['id', 'title', 'description', 'slug']),
-                'user' => [
-                    'name' => $profile->user?->name,
-                    'ciudad' => $profile->user?->ciudad,
-                    'region' => $profile->user?->region,
-                    'profile_photo_url' => $profile->user?->profilePhotoUrl(),
-                    'cover_photo_url' => $profile->user?->coverPhotoUrl(),
-                ],
-            ]);
-
-        return Inertia::render('marketplace/index', [
-            'profiles' => $profiles,
-        ]);
+        return Inertia::render('marketplace/index', $directory->data($request));
     }
 
     public function show(string $slug, Request $request): View|Response

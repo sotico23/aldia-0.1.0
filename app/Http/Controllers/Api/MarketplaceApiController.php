@@ -14,6 +14,7 @@ use App\Models\PublicProfile;
 use App\Rules\AvailablePaymentMethod;
 use App\Scopes\OwnerScope;
 use App\Services\CheckoutPaymentService;
+use App\Services\MarketplaceDirectory;
 use App\Services\PaymentGatewayResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -39,7 +40,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 class MarketplaceApiController extends Controller
 {
     /** GET /api/v1/marketplace/stores */
-    public function stores(Request $request): JsonResponse
+    public function stores(Request $request, MarketplaceDirectory $directory): JsonResponse
     {
         $search = trim((string) $request->query('search', ''));
 
@@ -69,9 +70,20 @@ class MarketplaceApiController extends Controller
             ->get()
             ->map(fn (PublicProfile $store): array => $this->storeResource($store));
 
+        $directoryRequest = $request->duplicate([
+            'q' => $search,
+            'category' => (string) $request->query('category', ''),
+            'sort' => (string) $request->query('sort', 'mix'),
+        ]);
+        $catalog = $directory->data($directoryRequest);
+
         return response()->json([
             'success' => true,
             'stores' => $this->featuredStores($featured)->concat($stores),
+            'ads' => $catalog['ads'],
+            'profiles' => $catalog['profiles'],
+            'products' => $catalog['products'],
+            'categories' => $catalog['categories'],
         ]);
     }
 

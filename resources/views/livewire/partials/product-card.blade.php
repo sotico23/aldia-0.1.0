@@ -1,4 +1,4 @@
-<div class="@container group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+<div id="producto-{{ $producto->id }}" class="scroll-mt-28 target:ring-2 target:ring-emerald-500 @container group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
     {{-- Imagen --}}
     <div class="relative aspect-square w-full overflow-hidden bg-slate-100">
         @if ($imagen)

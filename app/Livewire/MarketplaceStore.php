@@ -24,6 +24,9 @@ class MarketplaceStore extends Component
     #[Locked]
     public string $slug;
 
+    #[Locked]
+    public int $productoDestacado = 0;
+
     public string $tabActivo = 'productos';
 
     public ?int $filtroAlmacen = null;
@@ -50,6 +53,7 @@ class MarketplaceStore extends Component
     public function mount(string $slug): void
     {
         $this->slug = $slug;
+        $this->productoDestacado = request()->integer('producto');
         $this->hydrate();
     }
 
@@ -254,6 +258,7 @@ class MarketplaceStore extends Component
     public function productos(): Collection
     {
         return $this->productosQuery()
+            ->when($this->productoDestacado > 0, fn ($query) => $query->reorder()->orderByRaw('CASE WHEN productos.id = ? THEN 0 ELSE 1 END', [$this->productoDestacado])->orderBy('nombre'))
             ->limit($this->perPage)
             ->get();
     }

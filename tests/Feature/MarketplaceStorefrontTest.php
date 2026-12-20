@@ -291,3 +291,12 @@ test('la ruta de reacciones actualiza estrellas y corazon en el mismo voto', fun
     expect((int) $reaction->like)->toBe(1)
         ->and((int) $reaction->rating)->toBe(4);
 });
+
+test('el enlace del catálogo deja primero el artículo elegido en su tienda', function () {
+    Producto::factory()->create([
+        'owner_id' => $this->vendor->id, 'user_id' => $this->vendor->id,
+        'public_profile_id' => $this->publicProfile->id, 'nombre' => 'Alfombra azul',
+    ]);
+    $this->get(route('marketplace.show', ['slug' => $this->publicProfile->slug, 'producto' => $this->producto->id]))
+        ->assertOk()->assertSeeInOrder(['id="producto-'.$this->producto->id.'"', 'Alfombra azul'], false);
+});

@@ -1,3 +1,4 @@
+import StoreAdsTab from './StoreAdsTab';
 import { useViewMode } from '@/hooks/use-view-mode';
 import { Deferred, Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
@@ -995,6 +996,7 @@ export default function Index({
         { id: 'planes', label: 'Planes', icon: '💰' },
         { id: 'global-payments', label: 'Pagos Globales', icon: '💳' },
         { id: 'gateways', label: 'Gateways', icon: '🏦' },
+        ...(isMaster ? [{id:'store-ads', label:'Anuncios de tiendas', icon:'📣'}] : []),
         { id: 'marketplace', label: 'Marketplace', icon: '💰' },
         { id: 'wallets', label: 'Billeteras', icon: '👛' },
         { id: 'webhooks', label: 'Webhooks', icon: '🔔' },
@@ -1060,7 +1062,7 @@ export default function Index({
                             <Button
                                 type="submit"
                                 form="config-form"
-                                disabled={processing}
+                                disabled={processing || activeSection === 'store-ads'}
                                 className="px-8"
                             >
                                 {processing
@@ -1094,7 +1096,8 @@ export default function Index({
                         )}
                     </div>
 
-                    <form id="config-form" onSubmit={handleSubmit}>
+                    {isMaster && activeSection === 'store-ads' && <StoreAdsTab />}
+                    <form hidden={activeSection === 'store-ads'} id="config-form" onSubmit={handleSubmit}>
                         {Object.keys(errors).length > 0 && (
                             <ul
                                 role="alert"
