@@ -14,7 +14,7 @@
 @endphp
 
 <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrarDetalle">
-    <section class="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="titulo-venta-detalle" x-trap.noscroll="true">
+    <section class="flex max-h-[calc(100dvh-1.5rem)] w-full min-w-0 [overflow-wrap:anywhere] [@media(max-height:500px)]:block [@media(max-height:500px)]:overflow-y-auto max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="titulo-venta-detalle" x-trap.noscroll="true">
         <header class="relative shrink-0 overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-4 py-5 text-white sm:px-6 sm:py-6">
             <span aria-hidden="true" class="pointer-events-none absolute -right-2 top-1/2 -translate-y-1/2 select-none text-[130px] leading-none opacity-10">🧾</span>
             <button type="button" wire:click="cerrarDetalle" aria-label="Cerrar detalle" class="absolute right-4 top-4 rounded-full bg-white/15 p-1.5 text-white transition hover:bg-white/30">

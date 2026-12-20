@@ -45,7 +45,11 @@ class WebSettingController extends Controller implements HasMiddleware
 
     public function index(): Response
     {
-        $settings = WebSetting::getSettings();
+        $settings = clone WebSetting::getSettings();
+        foreach (array_keys(config('public-pages')) as $page) {
+            $prefix = in_array($page, ['quienes_somos', 'feedback', 'fundacion'], true) ? 'nav' : 'web';
+            $settings->setAttribute("{$prefix}_{$page}_content", $settings->publicPageContent($page));
+        }
 
         $defaults = [
             'hero' => [

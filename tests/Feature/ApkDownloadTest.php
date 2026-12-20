@@ -250,6 +250,14 @@ test('si falla una subida múltiple conserva la foto anterior y limpia la subida
     expect($this->settings->refresh()->apk_east_photo_1)->toBe('/storage/apk-photos/anterior.png');
 });
 
+test('el editor ofrece los textos iniciales sin guardarlos sobre los de la empresa', function () {
+    $this->settings->update(['nav_feedback_content' => '<p>&nbsp;</p>', 'web_contacto_content' => '<p>Canal propio</p>']);
+    $this->actingAs($this->master)->get('/configuracion-web')->assertInertia(fn ($page) => $page
+        ->where('settings.nav_feedback_content', config('public-pages.feedback'))
+        ->where('settings.web_contacto_content', '<p>Canal propio</p>'));
+    expect($this->settings->fresh()->nav_feedback_content)->toBe('<p>&nbsp;</p>');
+});
+
 test('las páginas públicas usan contenido inicial y conservan el personalizado', function (string $path, string $field, string $heading) {
     $this->settings->update([$field => '<p>Contenido en construcción.</p>']);
     $this->get($path)->assertInertia(fn ($page) => $page
@@ -264,6 +272,9 @@ test('las páginas públicas usan contenido inicial y conservan el personalizado
         ->where('content', '<p>Contenido preparado por RedCliente.</p>')
     );
 })->with([
+    ['/quienes-somos', 'nav_quienes_somos_content', 'Una venta, varias personas'],
+    ['/feedback', 'nav_feedback_content', 'Cuéntanos la última vez'],
+    ['/fundacion', 'nav_fundacion_content', 'Una primera idea para un taller'],
     ['/terminos', 'web_terminos_content', 'Cuenta y acceso'],
     ['/privacidad', 'web_privacidad_content', 'Consultas y solicitudes'],
     ['/contacto', 'web_contacto_content', 'Antes de escribirnos'],

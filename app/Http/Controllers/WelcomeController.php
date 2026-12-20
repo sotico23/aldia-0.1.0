@@ -119,8 +119,8 @@ class WelcomeController extends Controller
 
         return Inertia::render('Frontend/QuienesSomos', [
             'title' => $settings->nav_quienes_somos_label ?? 'Quiénes Somos',
-            'subtitle' => $settings->nav_quienes_somos_subtitle ?? 'Sobre Nosotros',
-            'content' => $settings->nav_quienes_somos_content ?? 'Contenido en construcción.',
+            'subtitle' => $settings->nav_quienes_somos_subtitle ?? 'El trabajo detrás de cada pedido, desde el mostrador hasta la puerta.',
+            'content' => $settings->publicPageContent('quienes_somos'),
             'image' => $settings->nav_quienes_somos_image ?? '/images/about_us_team.png',
             'nav_extra' => $settings->nav_extra ?? [],
             'web_settings' => [
@@ -143,8 +143,8 @@ class WelcomeController extends Controller
 
         return Inertia::render('Frontend/Feedback', [
             'title' => $settings->nav_feedback_label ?? 'Feedback',
-            'subtitle' => $settings->nav_feedback_subtitle ?? 'Tu opinión moldea el futuro',
-            'content' => $settings->nav_feedback_content ?? 'Contenido en construcción.',
+            'subtitle' => $settings->nav_feedback_subtitle ?? '¿Qué te ahorraría tiempo en tu próxima venta, compra o entrega?',
+            'content' => $settings->publicPageContent('feedback'),
             'image' => $settings->nav_feedback_image ?? '/images/feedback_hero.png',
             'nav_extra' => $settings->nav_extra ?? [],
             'web_settings' => [
@@ -167,8 +167,8 @@ class WelcomeController extends Controller
 
         return Inertia::render('Frontend/Fundacion', [
             'title' => $settings->nav_fundacion_label ?? 'Nuestra Fundación',
-            'subtitle' => $settings->nav_fundacion_subtitle ?? 'Transformando vidas mediante la educación y ayuda',
-            'content' => $settings->nav_fundacion_content ?? 'Contenido en construcción.',
+            'subtitle' => $settings->nav_fundacion_subtitle ?? 'Queremos que aprender a gestionar un negocio esté al alcance de más personas.',
+            'content' => $settings->publicPageContent('fundacion'),
             'image' => $settings->nav_fundacion_image ?? '/images/ngo_foundation.png',
             'nav_extra' => $settings->nav_extra ?? [],
             'web_settings' => [
@@ -236,7 +236,7 @@ class WelcomeController extends Controller
         return Inertia::render('Frontend/Terminos', [
             'title' => $settings->web_terminos_label ?? 'Términos y Condiciones',
             'subtitle' => $settings->web_terminos_subtitle ?? 'Conoce los términos que rigen el uso de nuestra plataforma.',
-            'content' => $this->pageContent($settings->web_terminos_content, 'terminos'),
+            'content' => $settings->publicPageContent('terminos'),
             'image' => null,
             'nav_extra' => $settings->nav_extra ?? [],
             'web_settings' => [
@@ -260,7 +260,7 @@ class WelcomeController extends Controller
         return Inertia::render('Frontend/Privacidad', [
             'title' => $settings->web_privacidad_label ?? 'Política de Privacidad',
             'subtitle' => $settings->web_privacidad_subtitle ?? 'Conoce cómo protegemos y tratamos tu información personal.',
-            'content' => $this->pageContent($settings->web_privacidad_content, 'privacidad'),
+            'content' => $settings->publicPageContent('privacidad'),
             'image' => null,
             'nav_extra' => $settings->nav_extra ?? [],
             'web_settings' => [
@@ -283,8 +283,8 @@ class WelcomeController extends Controller
 
         return Inertia::render('Frontend/Contacto', [
             'title' => $settings->web_contacto_label ?? 'Contáctanos',
-            'subtitle' => $settings->web_contacto_subtitle ?? 'Estamos aquí para ayudarte. Escríbenos y te responderemos a la brevedad.',
-            'content' => $this->pageContent($settings->web_contacto_content, 'contacto'),
+            'subtitle' => $settings->web_contacto_subtitle ?? 'Cuéntanos qué pasó y en qué paso necesitas ayuda.',
+            'content' => $settings->publicPageContent('contacto'),
             'whatsapp_contact_url' => $settings->whatsapp_contact_url,
             'image' => null,
             'nav_extra' => $settings->nav_extra ?? [],
@@ -294,16 +294,6 @@ class WelcomeController extends Controller
             ],
             'nav' => $nav,
         ]);
-    }
-
-    private function pageContent(?string $content, string $page): string
-    {
-        $text = trim(html_entity_decode(strip_tags($content ?? '')));
-        if (blank($content) || $text === 'Contenido en construcción.' || $content === '<p></p>') {
-            return config("public-pages.{$page}");
-        }
-
-        return $content;
     }
 
     private function buildNav(WebSetting $settings): array

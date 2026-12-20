@@ -293,6 +293,18 @@ class WebSetting extends Model
         });
     }
 
+    public function publicPageContent(string $page): string
+    {
+        $prefix = in_array($page, ['quienes_somos', 'feedback', 'fundacion'], true) ? 'nav' : 'web';
+        $content = (string) $this->getAttribute("{$prefix}_{$page}_content");
+        $text = trim(str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($content))));
+        if (($text === '' && ! str_contains($content, '<img')) || $text === 'Contenido en construcción.') {
+            return config("public-pages.{$page}");
+        }
+
+        return $content;
+    }
+
     public static function clearCache(): void
     {
         cache()->forget('web_settings:latest');

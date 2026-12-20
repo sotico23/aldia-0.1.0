@@ -527,7 +527,7 @@ export default function Index({
                     </div>
 
                     <div
-                        className="flex flex-wrap gap-2 border-b"
+                        className="grid grid-cols-2 gap-1 border-b md:flex md:flex-wrap md:gap-2 [&>button]:min-h-11 [&>button]:flex-wrap [&>button]:justify-center [&>button]:px-2 [&>button:last-child]:col-span-2"
                         role="tablist"
                         aria-label="Secciones de entregas"
                     >
@@ -701,7 +701,7 @@ export default function Index({
                         </CardHeader>
                         <CardContent>
                             <div className="mb-4 flex flex-wrap gap-2 rounded-lg bg-muted/30 p-3 text-xs sm:text-sm">
-                                <div className="min-w-[200px] flex-1">
+                                <div className="min-w-0 basis-full sm:basis-48 sm:flex-1">
                                     <div className="relative">
                                         <Search className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground" />
                                         <Input
@@ -1015,8 +1015,8 @@ export default function Index({
                 </div>
             </AppLayout>
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent className="max-h-[90vh] w-[95vw] overflow-y-auto border-none bg-background p-0 shadow-2xl md:max-w-2xl">
-                    <DialogHeader className="bg-gradient-to-r from-primary/10 to-transparent p-4 pb-2 sm:p-6">
+                <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[95vw] grid-cols-1 overflow-y-auto overscroll-contain border-none bg-background p-0 shadow-2xl md:max-w-2xl">
+                    <DialogHeader className="bg-gradient-to-r from-primary/10 to-transparent p-4 pr-12 pb-2 sm:p-6 sm:pr-12">
                         <DialogTitle className="text-xl font-black tracking-tight text-primary sm:text-2xl">
                             {editando
                                 ? 'Modificar Registro'
@@ -1024,9 +1024,9 @@ export default function Index({
                             de Entrega
                         </DialogTitle>
                     </DialogHeader>
-                    <div className="max-h-[calc(90vh-120px)] overflow-y-auto p-4 pt-0 sm:p-6">
+                    <div className="min-w-0 p-4 pt-0 sm:p-6">
                         <form onSubmit={handleSubmit}>
-                            <div className="grid gap-6 py-4">
+                            <div className="grid grid-cols-1 gap-6 py-4">
                                 <div className="space-y-2">
                                     <Label className="text-[10px] font-black tracking-widest text-muted-foreground uppercase">
                                         Grupo de Trabajo
@@ -1142,7 +1142,7 @@ export default function Index({
                                         <Label className="text-[10px] font-black tracking-widest text-muted-foreground uppercase">
                                             Modalidad de Despacho
                                         </Label>
-                                        <div className="grid grid-cols-2 gap-1">
+                                        <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
                                             <label
                                                 className={`cursor-pointer rounded-lg border p-3 text-center text-xs font-semibold transition-colors ${data.estado_asignacion === 'asignado' ? 'border-primary bg-primary/10 text-primary' : 'border-muted bg-muted text-muted-foreground hover:bg-muted/50'}`}
                                                 onClick={() =>
@@ -1572,7 +1572,7 @@ export default function Index({
 
             {/* View Modal */}
             <Dialog open={isVerOpen} onOpenChange={setIsVerOpen}>
-                <DialogContent className="max-h-[90vh] w-[95vw] overflow-y-auto rounded-2xl border-none bg-background p-0 shadow-2xl sm:rounded-3xl md:max-w-3xl">
+                <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[95vw] grid-cols-1 overflow-y-auto overscroll-contain rounded-2xl border-none bg-background p-0 shadow-2xl sm:rounded-3xl md:max-w-3xl">
                     {entregaSeleccionada && (
                         <div className="flex flex-col">
                             <div className="relative shrink-0">
@@ -1607,7 +1607,7 @@ export default function Index({
                                 </DialogHeader>
                             </div>
 
-                            <div className="grid grid-cols-1 gap-4 overflow-y-auto px-4 pb-4 sm:gap-6 sm:px-6 sm:pb-6 md:grid-cols-3 md:gap-8 md:px-8">
+                            <div className="grid grid-cols-1 gap-4 px-4 pb-4 sm:gap-6 sm:px-6 sm:pb-6 md:grid-cols-3 md:gap-8 md:px-8">
                                 <div className="space-y-6 md:col-span-2">
                                     <section>
                                         <h3 className="mb-3 flex items-center gap-2 text-xs font-black tracking-widest text-primary/70 uppercase md:text-[10px]">

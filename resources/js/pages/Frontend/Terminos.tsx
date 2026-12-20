@@ -25,7 +25,7 @@ export default function Terminos({
     web_settings,
     nav,
 }: Props) {
-    const appName = web_settings?.app_name || 'GrowERP';
+    const appName = web_settings?.app_name || 'RedCliente';
     const appLogo = web_settings?.app_logo || null;
 
     return (
@@ -108,7 +108,7 @@ export default function Terminos({
                         style={{ display: appLogo ? 'block' : 'none' }}
                     />
                     <p className="text-sm font-medium text-gray-500">
-                        © 2026 {appName}. Todos los derechos reservados.
+                        © {new Date().getFullYear()} {appName}. Todos los derechos reservados.
                     </p>
                 </div>
             </footer>

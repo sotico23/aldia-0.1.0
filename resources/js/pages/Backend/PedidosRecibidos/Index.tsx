@@ -122,7 +122,7 @@ export default function Index({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Pedidos Recibidos" />
             <div className="@container flex min-w-0 flex-col p-3 sm:p-6">
-                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="mb-6 flex flex-col gap-4 @min-[36rem]:flex-row @min-[36rem]:items-center @min-[36rem]:justify-between">
                     <div>
                         <h1 className="inline-block border-b-2 border-emerald-500 pb-2 text-2xl font-bold tracking-tight text-gray-900">
                             Pedidos Recibidos
@@ -294,7 +294,7 @@ export default function Index({
                             />
                         </div>
                         {pedidosEnProceso.data.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center p-8 text-center">
+                            <div className="flex flex-col items-center justify-center p-4 text-center sm:p-8">
                                 <div className="mb-3 rounded-full bg-amber-50 p-3">
                                     <ShoppingBag className="h-6 w-6 text-amber-500" />
                                 </div>
@@ -329,7 +329,7 @@ export default function Index({
                             />
                         </div>
                         {pedidosFinalizados.data.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center p-8 text-center">
+                            <div className="flex flex-col items-center justify-center p-4 text-center sm:p-8">
                                 <div className="mb-3 rounded-full bg-emerald-50 p-3">
                                     <ShoppingBag className="h-6 w-6 text-emerald-500" />
                                 </div>

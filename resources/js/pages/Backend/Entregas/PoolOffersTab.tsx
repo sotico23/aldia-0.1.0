@@ -119,7 +119,7 @@ export default function PoolOffersTab({
         <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <form
-                    className="flex w-full max-w-lg gap-2"
+                    className="flex w-full max-w-lg min-w-0 gap-2"
                     onSubmit={(e) => {
                         e.preventDefault();
                         visit(1, search.trim());
@@ -144,10 +144,10 @@ export default function PoolOffersTab({
             {page.data.map((o) => (
                 <article
                     key={o.id}
-                    className="rounded-xl border bg-card p-4 shadow-sm"
+                    className="min-w-0 rounded-xl border bg-card p-3 [overflow-wrap:anywhere] shadow-sm sm:p-4"
                 >
-                    <div className="grid gap-3 md:grid-cols-[2fr_1fr_1fr]">
-                        <div className="min-w-0 break-words">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+                        <div className="min-w-0 sm:col-span-2 lg:col-span-1">
                             <h3 className="font-semibold">
                                 {o.venta || o.numero} ·{' '}
                                 {o.cliente || 'Sin cliente'}
@@ -208,7 +208,7 @@ export default function PoolOffersTab({
                         </ul>
                     </details>
                     {o.editable && (canEdit || canDelete) && (
-                        <div className="mt-3 flex flex-wrap gap-2">
+                        <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap [&>button]:h-auto [&>button]:min-h-10 [&>button]:whitespace-normal">
                             {canEdit && (
                                 <>
                                     <Button
@@ -241,7 +241,7 @@ export default function PoolOffersTab({
                 </article>
             ))}
             {page.last_page > 1 && (
-                <div className="flex items-center justify-center gap-3">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                     <Button
                         variant="outline"
                         disabled={page.current_page <= 1}
@@ -267,7 +267,9 @@ export default function PoolOffersTab({
             >
                 {selection && (
                     <DialogContent>
-                        <DialogTitle>{labels[selection.mode]}</DialogTitle>
+                        <DialogTitle className="pr-8">
+                            {labels[selection.mode]}
+                        </DialogTitle>
                         <form
                             className="space-y-4"
                             onSubmit={(e) => {

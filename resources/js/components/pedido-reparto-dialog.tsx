@@ -44,7 +44,9 @@ export function RepartoDialog({
         fecha_entrega: config.fecha,
         estado_asignacion: config.repartidores.length ? 'asignado' : 'libre',
         repartidor_id: '',
-        ganancia_repartidor: config.despacho?.monto ? String(config.despacho.monto) : '',
+        ganancia_repartidor: config.despacho?.monto
+            ? String(config.despacho.monto)
+            : '',
         notas: pedido.notas ?? '',
         estado: 'pendiente',
     });
@@ -69,7 +71,7 @@ export function RepartoDialog({
                     <Truck aria-hidden="true" /> Enviar a reparto
                 </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="grid-cols-1 overscroll-contain p-4 sm:p-6">
                 <DialogHeader>
                     <DialogTitle>Enviar a reparto</DialogTitle>
                     <DialogDescription>
@@ -77,8 +79,11 @@ export function RepartoDialog({
                         ofertas.
                     </DialogDescription>
                 </DialogHeader>
-                <form onSubmit={enviar} className="grid min-w-0 gap-3">
-                    <label className="grid gap-1 text-sm">
+                <form
+                    onSubmit={enviar}
+                    className="grid min-w-0 grid-cols-1 gap-3"
+                >
+                    <label className="grid min-w-0 grid-cols-1 gap-1 text-sm">
                         Destinatario
                         <Input
                             value={form.data.cliente}
@@ -88,7 +93,7 @@ export function RepartoDialog({
                             maxLength={255}
                         />
                     </label>
-                    <label className="grid gap-1 text-sm">
+                    <label className="grid min-w-0 grid-cols-1 gap-1 text-sm">
                         Dirección de entrega
                         <Input
                             value={form.data.direccion}
@@ -99,7 +104,7 @@ export function RepartoDialog({
                             required
                         />
                     </label>
-                    <label className="grid gap-1 text-sm">
+                    <label className="grid min-w-0 grid-cols-1 gap-1 text-sm">
                         Fecha de entrega
                         <Input
                             type="date"
@@ -113,10 +118,10 @@ export function RepartoDialog({
                             required
                         />
                     </label>
-                    <label className="grid gap-1 text-sm">
+                    <label className="grid min-w-0 grid-cols-1 gap-1 text-sm">
                         Asignación
                         <select
-                            className="h-9 w-full rounded-md border bg-background px-3"
+                            className="h-11 w-full max-w-full min-w-0 truncate rounded-md border bg-background px-3"
                             value={form.data.estado_asignacion}
                             onChange={(event) =>
                                 form.setData(
@@ -135,12 +140,20 @@ export function RepartoDialog({
                     </label>
                     {config.despacho && (
                         <p className="rounded-lg bg-muted p-3 text-sm">
-                            {config.despacho.origen} · {config.despacho.monto.toLocaleString('es-CL', { style: 'currency', currency: 'CLP' })}
-                            {esPool ? ' · Puedes modificar la oferta sin cambiar el total del cliente.' : config.despacho.monto > 0 ? ' · Se aplicará al reparto privado.' : ' · Se aplicará la comisión configurada.'}
+                            {config.despacho.origen} ·{' '}
+                            {config.despacho.monto.toLocaleString('es-CL', {
+                                style: 'currency',
+                                currency: 'CLP',
+                            })}
+                            {esPool
+                                ? ' · Puedes modificar la oferta sin cambiar el total del cliente.'
+                                : config.despacho.monto > 0
+                                  ? ' · Se aplicará al reparto privado.'
+                                  : ' · Se aplicará la comisión configurada.'}
                         </p>
                     )}
                     {esPool ? (
-                        <div className="grid gap-1 rounded-md border p-3">
+                        <div className="grid min-w-0 grid-cols-1 gap-1 rounded-md border p-3">
                             <Label htmlFor="reparto-pago">
                                 Pago al repartidor
                             </Label>
@@ -162,10 +175,10 @@ export function RepartoDialog({
                             />
                         </div>
                     ) : (
-                        <label className="grid gap-1 text-sm">
+                        <label className="grid min-w-0 grid-cols-1 gap-1 text-sm">
                             Repartidor
                             <select
-                                className="h-9 w-full rounded-md border bg-background px-3"
+                                className="h-11 w-full max-w-full min-w-0 truncate rounded-md border bg-background px-3"
                                 value={form.data.repartidor_id}
                                 onChange={(event) =>
                                     form.setData(
@@ -185,13 +198,16 @@ export function RepartoDialog({
                                         key={repartidor.id}
                                         value={repartidor.id}
                                     >
-                                        {repartidor.nombre} · {repartidor.tipo === 'interno' ? 'Privado' : 'Independiente'}
+                                        {repartidor.nombre} ·{' '}
+                                        {repartidor.tipo === 'interno'
+                                            ? 'Privado'
+                                            : 'Independiente'}
                                     </option>
                                 ))}
                             </select>
                         </label>
                     )}
-                    <label className="grid gap-1 text-sm">
+                    <label className="grid min-w-0 grid-cols-1 gap-1 text-sm">
                         Instrucciones de entrega
                         <Textarea
                             value={form.data.notas}

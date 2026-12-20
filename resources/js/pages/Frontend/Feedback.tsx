@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Send, MessageSquare, Star } from 'lucide-react';
 import React, { useState } from 'react';
@@ -22,13 +23,14 @@ interface Props {
 export default function Feedback({
     title,
     subtitle,
+    content,
     image,
     nav_extra,
     web_settings,
     nav,
 }: Props) {
     const { auth } = usePage<any>().props;
-    const appName = web_settings?.app_name || 'GrowERP';
+    const appName = web_settings?.app_name || 'RedCliente';
     const appLogo = web_settings?.app_logo || null;
 
     const [isSubmitted, setIsSubmitted] = useState(false);
@@ -93,6 +95,10 @@ export default function Feedback({
                 {/* Form Section */}
                 <div className="flex min-w-0 flex-col justify-center bg-white px-4 py-10 sm:px-8 sm:py-16 lg:w-1/2 lg:px-12 xl:px-24">
                     <div className="mx-auto w-full max-w-md">
+                        <div
+                            className="prose prose-emerald mb-8 max-w-none text-gray-700 [overflow-wrap:anywhere] [&_a]:underline [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-bold [&_p]:mb-3"
+                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(content ?? '') }}
+                        />
                         <div className="mb-10 text-center md:text-left">
                             <h2 className="mb-2 text-2xl font-bold text-gray-900">
                                 {nav_extra?.feedback_form_title ||

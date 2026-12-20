@@ -40,11 +40,11 @@
         @error('venta') <p class="text-sm text-destructive" role="alert">{{ $message }}</p> @enderror
     @endunless
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
         @foreach(['Ventas' => $resumen->total, 'Ingresos pagados' => $money($resumen->ingresos), 'Pagadas' => $resumen->pagadas, 'Pendientes' => $resumen->pendientes] as $label => $value)
             <div class="rounded-lg border border-border bg-card p-4">
                 <p class="text-sm text-muted-foreground">{{ $label }}</p>
-                <p class="mt-1 text-xl font-bold tabular-nums">{{ $value }}</p>
+                <p class="mt-1 text-xl font-bold tabular-nums [overflow-wrap:anywhere]">{{ $value }}</p>
             </div>
         @endforeach
     </div>
@@ -58,7 +58,7 @@
                 <option value="dia">Por día</option>
             </select>
         </div>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-6">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-6">
             @foreach($serie as $punto)
                 <div class="space-y-1 text-xs">
                     <div class="flex flex-wrap justify-between gap-x-2">

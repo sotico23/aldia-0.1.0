@@ -188,7 +188,7 @@ export default function DeliveryRatesTab({
                                             )}
                                         </p>
                                     </div>
-                                    <div className="flex items-center gap-3">
+                                    <div className="flex max-w-full flex-wrap items-center gap-3">
                                         <span className="font-bold">
                                             {formatCurrency(rate.cost)}
                                             {rate.calculation_type ===
@@ -231,7 +231,7 @@ export default function DeliveryRatesTab({
             </Card>
 
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="max-h-[90dvh] w-[95vw] overflow-y-auto p-4 sm:p-6 sm:max-w-md">
+                <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[95vw] grid-cols-1 overflow-y-auto overscroll-contain p-4 sm:p-6 sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>
                             {editingRate
@@ -383,7 +383,7 @@ export default function DeliveryRatesTab({
                             <Label htmlFor="rate-active">Tarifa activa</Label>
                         </div>
 
-                        <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-0">
+                        <DialogFooter className="flex-col gap-2 sm:flex-row">
                             <Button type="submit" disabled={processing} className="w-full sm:w-auto">
                                 {processing ? 'Guardando...' : 'Guardar tarifa'}
                             </Button>

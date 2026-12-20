@@ -645,19 +645,19 @@ export default function Show({ pedido, auth, ventaRegistrada, puedeGenerarVenta,
                                 <OrderItems items={pedido.items} />
 
                                 <div className="mt-6 flex w-full flex-col items-end space-y-2 border-t pt-4">
-                                    <div className="flex w-full max-w-xs justify-between text-sm text-gray-600 sm:w-48">
+                                    <div className="flex w-full max-w-xs flex-wrap justify-between gap-x-2 [overflow-wrap:anywhere] text-sm text-gray-600 sm:w-auto sm:min-w-48">
                                         <span>Subtotal:</span>
                                         <span>
                                             {formatCurrency(pedido.subtotal)}
                                         </span>
                                     </div>
-                                    <div className="flex w-full max-w-xs justify-between text-sm text-gray-600 sm:w-48">
+                                    <div className="flex w-full max-w-xs flex-wrap justify-between gap-x-2 [overflow-wrap:anywhere] text-sm text-gray-600 sm:w-auto sm:min-w-48">
                                         <span>IVA:</span>
                                         <span>
                                             {formatCurrency(pedido.impuesto)}
                                         </span>
                                     </div>
-                                    <div className="flex w-full max-w-xs justify-between border-t pt-2 text-lg font-bold text-gray-900 sm:w-48">
+                                    <div className="flex w-full max-w-xs flex-wrap justify-between gap-x-2 [overflow-wrap:anywhere] border-t pt-2 text-lg font-bold text-gray-900 sm:w-auto sm:min-w-48">
                                         <span>Total:</span>
                                         <span>
                                             {formatCurrency(pedido.total)}
@@ -754,7 +754,7 @@ export default function Show({ pedido, auth, ventaRegistrada, puedeGenerarVenta,
                                     Chatea directamente con el comprador
                                 </CardDescription>
                             </CardHeader>
-                            <CardContent className="flex max-h-[400px] flex-1 flex-col overflow-hidden bg-slate-50 p-0">
+                            <CardContent className="flex max-h-[min(65dvh,400px)] min-w-0 flex-1 flex-col overflow-hidden bg-slate-50 p-0">
                                 <div className="flex-1 space-y-4 overflow-y-auto p-4">
                                     {mensajes.length === 0 ? (
                                         <div className="flex h-full items-center justify-center text-sm text-gray-400">
@@ -775,7 +775,7 @@ export default function Show({ pedido, auth, ventaRegistrada, puedeGenerarVenta,
                                                         {m.sender.name}
                                                     </span>
                                                     <div
-                                                        className={`max-w-[85%] rounded-2xl px-4 py-2 text-sm shadow-sm ${
+                                                        className={`min-w-0 max-w-[85%] [overflow-wrap:anywhere] rounded-2xl px-4 py-2 text-sm shadow-sm ${
                                                             isMe
                                                                 ? 'rounded-br-none bg-emerald-600 text-white'
                                                                 : 'rounded-bl-none border border-gray-100 bg-white text-gray-800'
@@ -1003,7 +1003,7 @@ export default function Show({ pedido, auth, ventaRegistrada, puedeGenerarVenta,
                                         </Button>
                                         <Input
                                             placeholder="Escribe un mensaje..."
-                                            className="h-9 flex-1 text-sm focus-visible:ring-emerald-500"
+                                            className="h-10 min-w-0 flex-1 text-sm focus-visible:ring-emerald-500"
                                             value={nuevoMensaje}
                                             onChange={(e) => {
                                                 setNuevoMensaje(e.target.value);

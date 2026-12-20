@@ -25,7 +25,7 @@ export default function QuienesSomos({
     web_settings,
     nav,
 }: Props) {
-    const appName = web_settings?.app_name || 'GrowERP';
+    const appName = web_settings?.app_name || 'RedCliente';
     const appLogo = web_settings?.app_logo || null;
 
     return (
@@ -47,10 +47,7 @@ export default function QuienesSomos({
                 <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 w-full min-w-0">
                     <div className="mx-auto mb-8 max-w-3xl text-center sm:mb-16 w-full min-w-0">
                         <h1 className="mb-6 text-4xl font-extrabold tracking-tight text-gray-900 sm:text-5xl md:text-6xl">
-                            Sobre{' '}
-                            <span className="bg-gradient-to-r from-amber-500 to-orange-600 bg-clip-text text-amber-500 text-transparent">
-                                Nosotros
-                            </span>
+                            {title || 'Quiénes somos'}
                         </h1>
                         <p className="text-base leading-relaxed text-gray-500 sm:text-xl">
                             {subtitle ||
@@ -68,11 +65,10 @@ export default function QuienesSomos({
                         />
                         <div className="absolute right-0 bottom-0 left-0 z-20 p-4 text-white transition-transform duration-300 sm:translate-y-4 sm:p-8 sm:group-hover:translate-y-0">
                             <h3 className="mb-2 text-xl font-bold sm:text-3xl">
-                                Un equipo comprometido con tu éxito
+                                Del primer encargo al cierre de caja
                             </h3>
                             <p className="text-gray-200">
-                                Innovación y dedicación en cada proyecto
-                                interactivo.
+                                Un mismo pedido conecta al comercio, al cliente y al repartidor.
                             </p>
                         </div>
                     </div>
@@ -109,7 +105,7 @@ export default function QuienesSomos({
                                 </h3>
                                 <p className="text-gray-600">
                                     {nav_extra?.quienes_somos_vision_content ||
-                                        'Empoderar a empresas e individuos con herramientas de gestión de primer nivel, democratizando el acceso a tecnología avanzada.'}
+                                        'Que un comercio pueda organizar sus ventas y entregas con la misma claridad con la que atiende en el mostrador.'}
                                 </p>
                             </div>
 
@@ -118,13 +114,10 @@ export default function QuienesSomos({
                                     <Zap className="h-6 w-6" />
                                 </div>
                                 <h3 className="mb-3 text-xl font-bold text-gray-900">
-                                    Innovación Constante
+                                    Menos trabajo repetido
                                 </h3>
                                 <p className="text-gray-600">
-                                    Buscamos siempre la optimización de procesos
-                                    y el desarrollo de nuevas formas de
-                                    facilitar el trabajo diario de nuestros
-                                    usuarios.
+                                    Que los datos de un pedido sirvan también para preparar la venta y coordinar el despacho.
                                 </p>
                             </div>
 
@@ -133,12 +126,10 @@ export default function QuienesSomos({
                                     <Users className="h-6 w-6" />
                                 </div>
                                 <h3 className="mb-3 text-xl font-bold text-gray-900">
-                                    Comunidad Primero
+                                    Escuchar en terreno
                                 </h3>
                                 <p className="text-gray-600">
-                                    Nuestros usuarios son el núcleo de lo que
-                                    hacemos. Escuchamos y evolucionamos junto
-                                    con sus necesidades reales.
+                                    Una conversación con quien vende, compra o reparte nos ayuda a decidir qué mejorar primero.
                                 </p>
                             </div>
                         </div>
@@ -156,7 +147,7 @@ export default function QuienesSomos({
                         style={{ display: appLogo ? 'block' : 'none' }}
                     />
                     <p className="text-sm font-medium text-gray-500">
-                        © 2026 {appName}. Construido para el futuro.
+                        © {new Date().getFullYear()} {appName}. Todos los derechos reservados.
                     </p>
                 </div>
             </footer>

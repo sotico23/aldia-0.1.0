@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import backendFixtures from './responsive-backend-fixtures.mjs';
 import { connectBrowser, startFixtureServer } from './responsive-browser.mjs';
 
-const publicPage = {
+const template = {
     path: '/quienes-somos',
     component: 'Frontend/QuienesSomos',
     props: {
@@ -13,7 +14,14 @@ const publicPage = {
         nav: { apk_visible: true },
     },
 };
-const { server, origin } = await startFixtureServer([...backendFixtures, publicPage]);
+const content = JSON.parse(execFileSync('php', ['-r', "echo json_encode(require 'config/public-pages.php');"], { encoding: 'utf8' }));
+const pages = Object.entries(content).map(([key, html]) => ({
+    path: '/' + key.replaceAll('_', '-'),
+    component: 'Frontend/' + key.split('_').map(word => word[0].toUpperCase() + word.slice(1)).join(''),
+    props: { ...template.props, title: key, content: html },
+}));
+const publicPage = pages.find(page => page.path === '/quienes-somos');
+const { server, origin } = await startFixtureServer([...backendFixtures, ...pages]);
 let browser;
 try {
     browser = await connectBrowser(origin);
@@ -36,6 +44,13 @@ try {
         assert.equal(links.includes('/descarga-apk'), width === 390);
         assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
         assert.equal(browser.exceptions.length, 0, browser.exceptions.join('\n'));
+        for (const page of pages) {
+            await send('Page.navigate', { url: origin + page.path });
+            const heading = page.props.content.match(/<h2>(.*?)<\/h2>/)[1];
+            await waitFor('document.body.innerText.includes(' + JSON.stringify(heading) + ')', page.path);
+            assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), page.path);
+            assert.equal(browser.exceptions.length, 0, browser.exceptions.join('\n'));
+        }
         console.log(`PASS enlaces visibles y menú público a ${width}px`);
     }
 } finally {

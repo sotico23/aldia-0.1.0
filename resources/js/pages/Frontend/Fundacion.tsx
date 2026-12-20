@@ -1,4 +1,5 @@
-import { Head } from '@inertiajs/react';
+import { contacto } from '@/routes';
+import { Head, Link } from '@inertiajs/react';
 import DOMPurify from 'dompurify';
 import { HeartHandshake, GraduationCap, Globe2, Sparkles } from 'lucide-react';
 import { PublicHeader } from '@/components/public-header';
@@ -25,7 +26,7 @@ export default function Fundacion({
     web_settings,
     nav,
 }: Props) {
-    const appName = web_settings?.app_name || 'GrowERP';
+    const appName = web_settings?.app_name || 'RedCliente';
     const appLogo = web_settings?.app_logo || null;
 
     return (
@@ -64,17 +65,17 @@ export default function Fundacion({
                             </h1>
                             <p className="mb-8 text-base leading-relaxed text-stone-600 sm:text-xl">
                                 {subtitle ||
-                                    'Brindamos becas y asistencia a comunidades vulnerables para crear un futuro más brillante.'}
+                                    'Aprender a emprender desde la comunidad.'}
                             </p>
                             <div className="flex flex-col justify-center gap-4 sm:flex-row lg:justify-start">
-                                <button className="rounded-full bg-rose-600 px-8 py-4 font-bold text-white shadow-lg shadow-rose-600/30 transition hover:bg-rose-700">
+                                <Link href={contacto()} className="rounded-full text-center bg-rose-600 px-8 py-4 font-bold text-white shadow-lg shadow-rose-600/30 transition hover:bg-rose-700">
                                     {nav_extra?.fundacion_btn_primary ||
-                                        'Donar ahora'}
-                                </button>
-                                <button className="rounded-full border-2 border-stone-200 bg-white px-8 py-4 font-bold text-stone-700 transition hover:border-rose-500 hover:text-rose-600">
+                                        'Proponer una actividad'}
+                                </Link>
+                                <a href="#propuesta" className="rounded-full text-center border-2 border-stone-200 bg-white px-8 py-4 font-bold text-stone-700 transition hover:border-rose-500 hover:text-rose-600">
                                     {nav_extra?.fundacion_btn_secondary ||
-                                        'Conoce las Becas'}
-                                </button>
+                                        'Conoce la propuesta'}
+                                </a>
                             </div>
                         </div>
 
@@ -82,7 +83,7 @@ export default function Fundacion({
                             <div className="absolute -inset-4 z-0 rounded-[3rem] bg-gradient-to-r from-rose-500/20 to-orange-500/20 blur-2xl" />
                             <img
                                 src={image || '/images/ngo_foundation.png'}
-                                alt="Voluntaria entregando beca"
+                                alt="Encuentro comunitario"
                                 className="relative z-10 h-72 w-full rounded-3xl object-cover shadow-2xl sm:h-[500px] sm:rounded-[2.5rem]"
                             />
 
@@ -95,17 +96,17 @@ export default function Fundacion({
                                     <div>
                                         <p className="text-sm font-medium text-stone-500">
                                             {nav_extra?.fundacion_stats_desc ||
-                                                'Becas Otorgadas'}
+                                                'Punto de partida'}
                                         </p>
                                         <p className="text-2xl font-bold text-stone-900">
                                             {nav_extra?.fundacion_stats_num ||
-                                                '+500'}
+                                                'Un taller'}
                                         </p>
                                     </div>
                                 </div>
                                 <p className="text-sm text-stone-600">
                                     {nav_extra?.fundacion_stats_sub ||
-                                        'Jóvenes estudiando en todo el país gracias a nuestro programa.'}
+                                        'Una idea para aprender a calcular costos con productos de tu comunidad.'}
                                 </p>
                             </div>
                         </div>
@@ -114,19 +115,19 @@ export default function Fundacion({
             </section>
 
             {/* Dynamic Content Section */}
-            <section className="flex-grow bg-white py-24">
+            <section id="propuesta" className="scroll-mt-24 flex-grow bg-white py-24">
                 <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 w-full min-w-0">
                     <HeartHandshake className="mx-auto mb-8 h-16 w-16 text-rose-500" />
                     <h2 className="mb-8 text-3xl font-bold text-stone-900">
                         {nav_extra?.fundacion_purpose_title ||
-                            'Nuestro Propósito'}
+                            'Qué queremos hacer'}
                     </h2>
                     <div
                         className="prose prose-rose prose-lg mx-auto overflow-x-auto text-left leading-relaxed break-words text-stone-600"
                         dangerouslySetInnerHTML={{
                             __html: DOMPurify.sanitize(
                                 content ||
-                                    'En este espacio presentaremos en detalle los objetivos de la ONG, nuestros programas de ayuda y cómo puedes ser parte del cambio.',
+                                    'Queremos conocer las necesidades de quienes emprenden.',
                             ),
                         }}
                     />
@@ -141,7 +142,7 @@ export default function Fundacion({
                         Fundación {appName}
                     </p>
                     <p className="mt-2 text-sm">
-                        © 2026. Ayudando a construir un mundo mejor.
+                        © {new Date().getFullYear()}. Ayudando a construir un mundo mejor.
                     </p>
                 </div>
             </footer>

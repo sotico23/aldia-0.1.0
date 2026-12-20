@@ -60,6 +60,7 @@ export default [
         props: {
             entregas: paginate([]), vehiculos: [], conductores: [], repartidores: [], clientes: [], ventas: [],
             stats: { kg: 0, litros: 0, unidades: 0 }, filters: {}, grupos_trabajo: [], delivery_rates: [],
+            pool_offers: paginate([{ id: 78, numero: 'PED-20261219-VWM8R', venta: 'V-01MA3JXDTH2J399TECDC0GBR5M', cliente: 'Cliente de prueba con nombre largo', direccion: 'Avenida Central 123, Quilicura', publicada: dateTime, estado: 'En espera', editable: true, pago: 1111109, reenvios: 1, items: [] }]),
             delivery_history: paginate([
                 { id: 79, pedido_number: 'PED-79', cliente: 'Cliente de prueba', direccion: 'Dirección de entrega de prueba', driver_name: 'Repartidor de prueba', accepted_at: `${today}T12:00:00Z`, picked_up_at: `${today}T12:10:00Z`, delivered_at: `${today}T12:30:00Z`, has_photo: true },
                 { id: 67, pedido_number: null, cliente: 'Registro antiguo', direccion: null, driver_name: null, accepted_at: null, picked_up_at: null, delivered_at: null, has_photo: false },
@@ -207,7 +208,8 @@ export default [
         path: '/pedidos-recibidos',
         component: 'Backend/PedidosRecibidos/Index',
         props: {
-            pedidos: paginate([{
+            pedidosFinalizados: paginate([]),
+            pedidosEnProceso: paginate([{
                 id: 1, numero_pedido: 'PRUEBA-001', cliente,
                 nombre_cliente: cliente.nombre, estado: 'pendiente', total: 14990,
                 created_at: dateTime,
@@ -239,7 +241,7 @@ export default [
         orderDispatch: true,
         props: {
             pedido: marketplaceOrder, puedeGenerarVenta: true,
-            reparto: { permitido: true, registrado: false, fecha: today, repartidores: [] },
+            reparto: { permitido: true, registrado: false, fecha: today, despacho: { monto: 4000, origen: 'Tarifa de despacho · Quilicura' }, repartidores: [{ id: 1, nombre: 'Repartidor con un nombre y apellidos particularmente largos', tipo: 'interno' }] },
             whatsapp_contact_url: 'https://wa.me/56912345678',
         },
         ready: 'document.body.innerText.includes("Productos Solicitados")',
