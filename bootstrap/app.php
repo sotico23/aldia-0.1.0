@@ -52,6 +52,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ],
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->redirectUsersTo(fn (Request $request): string => route($request->user()->dashboardRouteName()));
+
         $middleware->web(prepend: [OmitShopOAuthSessionCookie::class]);
 
         $middleware->encryptCookies(except: ['sidebar_state']);

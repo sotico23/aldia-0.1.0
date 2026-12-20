@@ -39,7 +39,7 @@ test('master can set and remove the global WhatsApp contact', function () {
         'whatsapp_contact_url' => 'https://wa.me.example.com/56912345678',
     ])->assertJsonValidationErrors('whatsapp_contact_url');
 
-    $this->get(route('home'))->assertInertia(
+    $this->get(route('contacto'))->assertInertia(
         fn (Assert $page) => $page->where('whatsapp_contact_url', null),
     );
 
@@ -49,7 +49,7 @@ test('master can set and remove the global WhatsApp contact', function () {
     ])->assertRedirect(route('configuracion-web.index'));
 
     expect($settings->refresh()->whatsapp_contact_url)->toBe($contactUrl);
-    $this->get(route('home'))->assertInertia(
+    $this->get(route('contacto'))->assertInertia(
         fn (Assert $page) => $page->where('whatsapp_contact_url', $contactUrl),
     );
 
@@ -58,7 +58,7 @@ test('master can set and remove the global WhatsApp contact', function () {
         'whatsapp_contact_url' => '',
     ])->assertRedirect(route('configuracion-web.index'));
 
-    $this->get(route('home'))->assertInertia(
+    $this->get(route('contacto'))->assertInertia(
         fn (Assert $page) => $page->where('whatsapp_contact_url', null),
     );
 });
@@ -96,7 +96,7 @@ test('master saves WhatsApp independently of the other web settings', function (
     expect($settings->refresh()->whatsapp_contact_url)->toBe('https://wa.me/56912345678')
         ->and($settings->app_name)->toBe('Nombre guardado');
 
-    $this->get(route('home'))->assertInertia(
+    $this->get(route('contacto'))->assertInertia(
         fn (Assert $page) => $page->where('whatsapp_contact_url', 'https://wa.me/56912345678'),
     );
 

@@ -12,18 +12,10 @@ class LoginResponse implements LoginResponseContract
 {
     public function toResponse($request): JsonResponse|Response
     {
-        $user = Auth::user();
+        $dashboard = Auth::user()?->dashboardRouteName();
 
-        if ($user && $user->isProveedor()) {
-            return redirect()->route('proveedor.dashboard');
-        }
-
-        if ($user && $user->isCliente()) {
-            return redirect()->route('cliente.dashboard');
-        }
-
-        if ($user && $user->esCajero()) {
-            return redirect()->route('cajero.dashboard');
+        if ($dashboard && $dashboard !== 'dashboard') {
+            return redirect()->route($dashboard);
         }
 
         return $request->wantsJson()

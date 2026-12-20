@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Scopes\BusinessScope;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -348,6 +349,16 @@ class User extends Authenticatable
         return $this->hasRole('Master');
     }
 
+    public function dashboardRouteName(): string
+    {
+        return match (true) {
+            $this->isProveedor() => 'proveedor.dashboard',
+            $this->isCliente() => 'cliente.dashboard',
+            $this->esCajero() => 'cajero.dashboard',
+            default => 'dashboard',
+        };
+    }
+
     public function isCliente(): bool
     {
         return $this->hasRole('Cliente') && $this->cliente()->withoutGlobalScopes()->exists();
@@ -420,7 +431,7 @@ class User extends Authenticatable
 
     private function hasActiveSubscription(): bool
     {
-        return Subscription::withoutGlobalScope(\App\Scopes\BusinessScope::class)
+        return Subscription::withoutGlobalScope(BusinessScope::class)
             ->where('business_id', $this->getOwnerId())
             ->where('status', 'active')
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))

@@ -1,8 +1,12 @@
 <?php
 
+use App\Models\Cliente;
+use App\Models\Proveedor;
 use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
@@ -81,4 +85,40 @@ test('users are rate limited', function () {
     ]);
 
     $response->assertTooManyRequests();
+});
+
+test('al reabrir la web o la aplicación instalada se respeta el panel del usuario', function (string $role, string $route) {
+    User::factory()->create();
+    $user = User::factory()->create();
+    $user->assignRole(Role::findOrCreate($role, 'web'));
+    if ($role === 'Cliente') {
+        Cliente::factory()->create(['user_id' => $user->id]);
+    }
+    if ($role === 'Proveedor') {
+        Proveedor::factory()->create(['user_id' => $user->id]);
+    }
+    if ($role === 'Cajero') {
+        $user->givePermissionTo(Permission::findOrCreate('ventas.pos.viewAny', 'web'));
+    }
+    $this->actingAs($user)->get(route('home'))->assertRedirectToRoute($route);
+    $this->get(route('login'))->assertRedirectToRoute($route);
+    $contact = $this->get(route('contacto'));
+    if (in_array($role, ['Cliente', 'Proveedor'], true)) {
+        $contact->assertRedirectToRoute($route);
+    } else {
+        $contact->assertOk();
+    }
+})->with([
+    ['Master', 'dashboard'],
+    ['Cliente', 'cliente.dashboard'],
+    ['Proveedor', 'proveedor.dashboard'],
+    ['Cajero', 'cajero.dashboard'],
+]);
+
+test('la portada vuelve a estar disponible al cerrar sesión', function () {
+    $this->get('/')->assertOk();
+    $this->actingAs(User::factory()->create())->get('/')->assertRedirectToRoute('dashboard');
+    $this->post(route('logout'))->assertRedirectToRoute('home');
+    $this->get('/')->assertOk();
+    $this->assertGuest();
 });

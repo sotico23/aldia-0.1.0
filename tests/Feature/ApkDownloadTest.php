@@ -131,7 +131,8 @@ test('la visibilidad guardada en Páginas persiste al recargar y llega al inicio
         ->where('settings.apk_repartidor_file', '/storage/apks/actual.apk')
         ->where('settings.app_name', 'Nombre original')
     );
-    $this->get('/')->assertInertia(fn ($page) => $page
+    $response = $visible ? $this->get('/feedback') : $this->actingAsGuest()->get('/');
+    $response->assertInertia(fn ($page) => $page
         ->where('nav.quienes_somos_visible', $visible)
         ->where('nav.feedback_visible', $visible)
         ->where('nav.fundacion_visible', $visible)
@@ -140,8 +141,10 @@ test('la visibilidad guardada en Páginas persiste al recargar y llega al inicio
         ->where('nav.contacto_visible', $visible)
         ->where('nav.apk_visible', $visible)
     );
-    $this->actingAs($this->usuario)->get('/')
-        ->assertInertia(fn ($page) => $page->where('nav.apk_visible', false));
+    $this->actingAs($this->usuario)->get('/')->assertRedirectToRoute('dashboard');
+    if ($visible) {
+        $this->get('/terminos')->assertInertia(fn ($page) => $page->where('nav.apk_visible', false));
+    }
 })->with([true, false]);
 
 test('guardar una página individual conserva las demás y las fotos de los APK', function () {
