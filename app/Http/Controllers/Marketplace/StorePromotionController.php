@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Marketplace;
 
 use App\Http\Controllers\Controller;
+use App\Models\StoreAdPackage;
 use App\Models\StoreAdRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
@@ -32,11 +33,21 @@ class StorePromotionController extends Controller
             'latestRequest' => $latestRequest ? [
                 'id' => $latestRequest->id,
                 'days' => $latestRequest->requested_days,
+                'price' => $latestRequest->requested_price,
                 'status' => $latestRequest->status,
                 'note' => $latestRequest->note,
                 'created_at' => $latestRequest->created_at?->toIso8601String(),
             ] : null,
             'activeAdExpiresAt' => $activeAd,
+            'packages' => StoreAdPackage::query()
+                ->where('is_active', true)
+                ->orderBy('days')
+                ->get(['id', 'days', 'price'])
+                ->map(fn (StoreAdPackage $package): array => [
+                    'id' => $package->id,
+                    'days' => $package->days,
+                    'price' => $package->price,
+                ]),
             'canRequest' => $profile?->is_active && $latestRequest?->status !== StoreAdRequest::STATUS_PENDING,
         ]);
     }
@@ -44,7 +55,7 @@ class StorePromotionController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'days' => ['required', 'integer', 'in:1,3,5,7'],
+            'package_id' => ['required', 'integer', 'exists:store_ad_packages,id,is_active,1'],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -66,9 +77,21 @@ class StorePromotionController extends Controller
                 ]);
             }
 
+            $package = StoreAdPackage::query()
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->find($validated['package_id']);
+            if (! $package) {
+                throw ValidationException::withMessages([
+                    'package_id' => 'Ese plazo de publicidad ya no está disponible.',
+                ]);
+            }
+
             $profile->adRequests()->create([
                 'user_id' => $request->user()->id,
-                'requested_days' => $validated['days'],
+                'package_id' => $package->id,
+                'requested_days' => $package->days,
+                'requested_price' => $package->price,
                 'note' => $validated['note'] ?? null,
             ]);
         }, 3);

@@ -13,10 +13,12 @@ type StoreInfo = {
 type AdRequest = {
     id: number;
     days: number;
+    price: number;
     status: 'pending' | 'approved' | 'rejected';
     note: string | null;
     created_at: string | null;
 } | null;
+type AdPackage = { id: number; days: number; price: number };
 
 const statuses = {
     pending: 'Pendiente de revisión',
@@ -28,17 +30,28 @@ export default function AdvertiseStore({
     store,
     latestRequest,
     activeAdExpiresAt,
+    packages,
     canRequest,
 }: {
     store: StoreInfo;
     latestRequest: AdRequest;
     activeAdExpiresAt: string | null;
+    packages: AdPackage[];
     canRequest: boolean;
 }) {
     const { data, setData, post, processing, errors } = useForm({
-        days: '1',
+        package_id: packages[0]?.id.toString() ?? '',
         note: '',
     });
+    const selectedPackage = packages.find(
+        (packageOption) => packageOption.id.toString() === data.package_id,
+    );
+    const money = (amount: number) =>
+        new Intl.NumberFormat('es-CL', {
+            style: 'currency',
+            currency: 'CLP',
+            maximumFractionDigits: 0,
+        }).format(amount);
 
     return (
         <AppLayout
@@ -130,6 +143,8 @@ export default function AdvertiseStore({
                                 <p className="mt-2 text-sm">
                                     {latestRequest.days} días ·{' '}
                                     {statuses[latestRequest.status]}
+                                    {latestRequest.price > 0 &&
+                                        ` · ${money(latestRequest.price)}`}
                                 </p>
                                 {latestRequest.note && (
                                     <p className="mt-2 text-sm text-muted-foreground">
@@ -139,7 +154,7 @@ export default function AdvertiseStore({
                             </section>
                         )}
 
-                        {canRequest ? (
+                        {canRequest && packages.length > 0 ? (
                             <form
                                 className="space-y-4 rounded-2xl border p-5"
                                 onSubmit={(event) => {
@@ -156,29 +171,47 @@ export default function AdvertiseStore({
                                     como patrocinada durante el plazo
                                     seleccionado.
                                 </p>
-                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                    {[1, 3, 5, 7].map((days) => (
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    {packages.map((packageOption) => (
                                         <button
-                                            key={days}
+                                            key={packageOption.id}
                                             type="button"
                                             aria-pressed={
-                                                data.days === String(days)
+                                                data.package_id ===
+                                                packageOption.id.toString()
                                             }
                                             onClick={() =>
-                                                setData('days', String(days))
+                                                setData(
+                                                    'package_id',
+                                                    packageOption.id.toString(),
+                                                )
                                             }
-                                            className={`min-h-14 rounded-xl border px-3 font-semibold ${data.days === String(days) ? 'border-primary bg-primary/10 text-primary' : 'hover:border-primary/50'}`}
+                                            className={`flex min-h-16 flex-col items-start justify-center rounded-xl border px-4 py-3 text-left font-semibold ${data.package_id === packageOption.id.toString() ? 'border-primary bg-primary/10 text-primary' : 'hover:border-primary/50'}`}
                                         >
-                                            {days} {days === 1 ? 'día' : 'días'}
+                                            <span>
+                                                {packageOption.days}{' '}
+                                                {packageOption.days === 1
+                                                    ? 'día'
+                                                    : 'días'}
+                                            </span>
+                                            <span className="text-sm font-normal">
+                                                {money(packageOption.price)}
+                                            </span>
                                         </button>
                                     ))}
                                 </div>
-                                {errors.days && (
+                                {errors.package_id && (
                                     <p
                                         role="alert"
                                         className="text-sm text-destructive"
                                     >
-                                        {errors.days}
+                                        {errors.package_id}
+                                    </p>
+                                )}
+                                {selectedPackage && (
+                                    <p className="text-sm font-medium">
+                                        Total de la promoción:{' '}
+                                        {money(selectedPackage.price)}
                                     </p>
                                 )}
                                 <label className="block space-y-2 text-sm font-medium">
@@ -211,6 +244,10 @@ export default function AdvertiseStore({
                             <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
                                 Ya tienes una solicitud pendiente. Podrás enviar
                                 otra cuando el Master la revise.
+                            </p>
+                        ) : canRequest && packages.length === 0 ? (
+                            <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                                El Master todavía no ha publicado plazos y precios para anunciar tiendas.
                             </p>
                         ) : null}
                     </>

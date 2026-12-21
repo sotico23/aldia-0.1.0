@@ -15,8 +15,10 @@ class StoreAdRequest extends Model
 
     protected $fillable = [
         'public_profile_id',
+        'package_id',
         'user_id',
         'requested_days',
+        'requested_price',
         'status',
         'note',
         'reviewed_by',
@@ -27,6 +29,7 @@ class StoreAdRequest extends Model
     {
         return [
             'requested_days' => 'integer',
+            'requested_price' => 'integer',
             'reviewed_at' => 'datetime',
         ];
     }
@@ -34,6 +37,11 @@ class StoreAdRequest extends Model
     public function store(): BelongsTo
     {
         return $this->belongsTo(PublicProfile::class, 'public_profile_id');
+    }
+
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(StoreAdPackage::class, 'package_id');
     }
 
     public function requester(): BelongsTo

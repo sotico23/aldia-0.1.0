@@ -12,6 +12,7 @@ type Shop = {
     active: boolean;
     expires: string | null;
 };
+type Package = { id: number; days: number; price: number; is_active: boolean };
 type Result = {
     stores: {
         data: Shop[];
@@ -21,10 +22,12 @@ type Result = {
     };
     occupied: number;
     requests?: AdRequest[];
+    packages?: Package[];
 };
 type AdRequest = {
     id: number;
     days: number;
+    price: number;
     note: string | null;
     created_at: string;
     store: { id: number; title: string; slug: string; active: boolean };
@@ -33,6 +36,8 @@ type AdRequest = {
 export default function StoreAdsTab() {
     const [data, setData] = useState<Result>();
     const [days, setDays] = useState<Record<number, number>>({});
+    const [packageEdits, setPackageEdits] = useState<Record<number, Package>>({});
+    const [newPackage, setNewPackage] = useState({ days: '', price: '', is_active: false });
     const [query, setQuery] = useState('');
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
@@ -41,6 +46,8 @@ export default function StoreAdsTab() {
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(true);
     const requests = data?.requests ?? [];
+    const packages = data?.packages ?? [];
+    const activePackages = packages.filter((packageOption) => packageOption.is_active);
     useEffect(() => {
         const abort = new AbortController();
         axios
@@ -113,6 +120,73 @@ export default function StoreAdsTab() {
             setVersion((v) => v + 1);
         }
     }
+    async function savePackage(packageOption: Package) {
+        if (busy) return;
+        const values = packageEdits[packageOption.id] ?? packageOption;
+        setBusy(true);
+        try {
+            await axios.put(
+                `/configuracion-web/anuncios/plazos/${packageOption.id}`,
+                values,
+            );
+            toast.success('Plazo y precio actualizados');
+        } catch (e) {
+            toast.error(
+                axios.isAxiosError(e)
+                    ? (e.response?.data?.message ?? 'No se pudo guardar el plazo')
+                    : 'Error al guardar',
+            );
+        } finally {
+            setBusy(false);
+            setLoading(true);
+            setError(false);
+            setVersion((v) => v + 1);
+        }
+    }
+    async function addPackage(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        try {
+            await axios.post('/configuracion-web/anuncios/plazos', {
+                days: Number(newPackage.days),
+                price: Number(newPackage.price),
+                is_active: newPackage.is_active,
+            });
+            toast.success('Nuevo plazo agregado');
+            setNewPackage({ days: '', price: '', is_active: false });
+        } catch (e) {
+            toast.error(
+                axios.isAxiosError(e)
+                    ? (e.response?.data?.message ?? 'No se pudo agregar el plazo')
+                    : 'Error al guardar',
+            );
+        } finally {
+            setBusy(false);
+            setLoading(true);
+            setError(false);
+            setVersion((v) => v + 1);
+        }
+    }
+    async function removePackage(packageOption: Package) {
+        if (busy || !window.confirm(`¿Eliminar el plazo de ${packageOption.days} días?`)) return;
+        setBusy(true);
+        try {
+            await axios.delete(`/configuracion-web/anuncios/plazos/${packageOption.id}`);
+            toast.success('Plazo eliminado');
+        } catch (e) {
+            toast.error(
+                axios.isAxiosError(e)
+                    ? (e.response?.data?.message ?? 'No se pudo eliminar el plazo')
+                    : 'Error al eliminar',
+            );
+        } finally {
+            setBusy(false);
+            setLoading(true);
+            setError(false);
+            setVersion((v) => v + 1);
+        }
+    }
     return (
         <section className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
             <header className="flex flex-wrap items-center justify-between gap-3">
@@ -124,10 +198,89 @@ export default function StoreAdsTab() {
                 )}
             </header>
             <p className="max-w-3xl text-sm text-muted-foreground">
-                Cada anuncio aparece sobre el ranking de ventas. La duración
-                empieza al confirmar y reemplaza el plazo anterior. Solo se
-                muestran tiendas activas.
+                Configura los plazos y precios que verá el dueño al solicitar
+                publicidad. Solo los plazos publicados aparecen en su formulario.
             </p>
+            <section className="space-y-4 rounded-xl border p-4">
+                <header>
+                    <h3 className="font-bold">Plazos y precios</h3>
+                    <p className="text-sm text-muted-foreground">
+                        Puedes cambiar los días, el precio o la disponibilidad. El precio se guarda en CLP.
+                    </p>
+                </header>
+                <div className="space-y-3">
+                    {packages.map((packageOption) => {
+                        const values = packageEdits[packageOption.id] ?? packageOption;
+                        return (
+                            <div
+                                key={packageOption.id}
+                                className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end"
+                            >
+                                <label className="space-y-1 text-sm font-medium">
+                                    Días
+                                    <Input
+                                        type="number"
+                                        min={1}
+                                        max={365}
+                                        value={values.days}
+                                        onChange={(event) => setPackageEdits({
+                                            ...packageEdits,
+                                            [packageOption.id]: { ...values, days: Number(event.target.value) },
+                                        })}
+                                    />
+                                </label>
+                                <label className="space-y-1 text-sm font-medium">
+                                    Precio (CLP)
+                                    <Input
+                                        type="number"
+                                        min={0}
+                                        step={1}
+                                        value={values.price}
+                                        onChange={(event) => setPackageEdits({
+                                            ...packageEdits,
+                                            [packageOption.id]: { ...values, price: Number(event.target.value) },
+                                        })}
+                                    />
+                                </label>
+                                <label className="flex min-h-10 items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={values.is_active}
+                                        onChange={(event) => setPackageEdits({
+                                            ...packageEdits,
+                                            [packageOption.id]: { ...values, is_active: event.target.checked },
+                                        })}
+                                    />
+                                    Publicado
+                                </label>
+                                <div className="flex gap-2">
+                                    <Button type="button" disabled={busy} onClick={() => savePackage(packageOption)}>
+                                        Guardar
+                                    </Button>
+                                    <Button type="button" variant="outline" disabled={busy} onClick={() => removePackage(packageOption)}>
+                                        Eliminar
+                                    </Button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+                <form onSubmit={addPackage} className="grid gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+                    <label className="space-y-1 text-sm font-medium">
+                        Nuevo plazo (días)
+                        <Input required type="number" min={1} max={365} value={newPackage.days} onChange={(event) => setNewPackage({ ...newPackage, days: event.target.value })} />
+                    </label>
+                    <label className="space-y-1 text-sm font-medium">
+                        Precio (CLP)
+                        <Input required type="number" min={0} step={1} value={newPackage.price} onChange={(event) => setNewPackage({ ...newPackage, price: event.target.value })} />
+                    </label>
+                    <label className="flex min-h-10 items-center gap-2 text-sm">
+                        <input type="checkbox" checked={newPackage.is_active} onChange={(event) => setNewPackage({ ...newPackage, is_active: event.target.checked })} />
+                        Publicar
+                    </label>
+                    <Button type="submit" disabled={busy}>Agregar plazo</Button>
+                </form>
+            </section>
             <form
                 className="flex flex-wrap gap-2"
                 onSubmit={(e) => {
@@ -201,6 +354,8 @@ export default function StoreAdsTab() {
                                                     {request.days === 1
                                                         ? 'día'
                                                         : 'días'}
+                                                    {' · $'}
+                                                    {new Intl.NumberFormat('es-CL').format(request.price)}
                                                 </p>
                                                 <p className="text-sm text-muted-foreground">
                                                     {request.requester.name ||
@@ -296,7 +451,7 @@ export default function StoreAdsTab() {
                                         )}
                                     </div>
                                     <div className="flex flex-wrap gap-2">
-                                        {s.active && (
+                                        {s.active && activePackages.length > 0 && (
                                             <>
                                                 <select
                                                     aria-label={
@@ -304,7 +459,7 @@ export default function StoreAdsTab() {
                                                         s.title
                                                     }
                                                     className="rounded-md border bg-background px-3 py-2 text-sm"
-                                                    value={days[s.id] ?? 1}
+                                                    value={days[s.id] ?? activePackages[0].days}
                                                     onChange={(e) =>
                                                         setDays({
                                                             ...days,
@@ -314,15 +469,16 @@ export default function StoreAdsTab() {
                                                         })
                                                     }
                                                 >
-                                                    {[1, 3, 5, 7].map((n) => (
+                                                    {activePackages.map((option) => (
                                                         <option
-                                                            key={n}
-                                                            value={n}
+                                                            key={option.id}
+                                                            value={option.days}
                                                         >
-                                                            {n}{' '}
-                                                            {n === 1
+                                                            {option.days}{' '}
+                                                            {option.days === 1
                                                                 ? 'día'
-                                                                : 'días'}
+                                                                : 'días'}{' '}
+                                                            · ${new Intl.NumberFormat('es-CL').format(option.price)}
                                                         </option>
                                                     ))}
                                                 </select>
@@ -335,7 +491,7 @@ export default function StoreAdsTab() {
                                                     onClick={() =>
                                                         change(
                                                             s,
-                                                            days[s.id] ?? 1,
+                                                            days[s.id] ?? activePackages[0].days,
                                                         )
                                                     }
                                                 >

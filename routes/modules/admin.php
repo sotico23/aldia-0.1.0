@@ -123,6 +123,9 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
         ->middleware(RoleMiddleware::using('Master'));
     Route::middleware([RoleMiddleware::using('Master'), 'throttle:60,1'])->group(function (): void {
         Route::get('configuracion-web/anuncios', [StoreAdController::class, 'index'])->name('configuracion-web.ads.index');
+        Route::post('configuracion-web/anuncios/plazos', [StoreAdController::class, 'storePackage'])->name('configuracion-web.ads.packages.store');
+        Route::put('configuracion-web/anuncios/plazos/{package}', [StoreAdController::class, 'updatePackage'])->whereNumber('package')->name('configuracion-web.ads.packages.update');
+        Route::delete('configuracion-web/anuncios/plazos/{package}', [StoreAdController::class, 'destroyPackage'])->whereNumber('package')->name('configuracion-web.ads.packages.destroy');
         Route::patch('configuracion-web/anuncios/{store}', [StoreAdController::class, 'update'])->whereNumber('store')->name('configuracion-web.ads.update');
         Route::patch('configuracion-web/anuncios/solicitudes/{adRequest}', [StoreAdController::class, 'respond'])->whereNumber('adRequest')->name('configuracion-web.ads.requests.respond');
     });

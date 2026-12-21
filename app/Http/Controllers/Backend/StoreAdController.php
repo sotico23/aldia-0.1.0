@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
+use App\Models\StoreAdPackage;
 use App\Models\PublicProfile;
 use App\Models\StoreAdRequest;
 use App\Scopes\OwnerScope;
@@ -10,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class StoreAdController extends Controller
@@ -37,6 +39,7 @@ class StoreAdController extends Controller
             ->map(fn (StoreAdRequest $adRequest): array => [
                 'id' => $adRequest->id,
                 'days' => $adRequest->requested_days,
+                'price' => $adRequest->requested_price,
                 'note' => $adRequest->note,
                 'created_at' => $adRequest->created_at?->toIso8601String(),
                 'store' => [
@@ -55,12 +58,18 @@ class StoreAdController extends Controller
             'stores' => $stores,
             'occupied' => $slots->count(),
             'requests' => $requests,
+            'packages' => StoreAdPackage::query()->orderBy('days')->get(),
         ]);
     }
 
     public function update(Request $request, int $store): JsonResponse
     {
-        $days = (int) $request->validate(['days' => ['required', 'integer', 'in:0,1,3,5,7']])['days'];
+        $days = (int) $request->validate(['days' => ['required', 'integer', 'between:0,365']])['days'];
+        if ($days > 0 && ! StoreAdPackage::query()->where('days', $days)->where('is_active', true)->exists()) {
+            throw ValidationException::withMessages([
+                'days' => 'Configura y activa ese plazo antes de anunciar la tienda.',
+            ]);
+        }
         DB::transaction(fn () => $this->setAdDuration($store, $days), 3);
 
         return response()->json(['success' => true]);
@@ -90,6 +99,42 @@ class StoreAdController extends Controller
         }, 3);
 
         return response()->json(['success' => true]);
+    }
+
+    public function storePackage(Request $request): JsonResponse
+    {
+        $package = StoreAdPackage::query()->create($this->validatedPackage($request));
+
+        return response()->json(['success' => true, 'package' => $package], 201);
+    }
+
+    public function updatePackage(Request $request, int $package): JsonResponse
+    {
+        $adPackage = StoreAdPackage::query()->findOrFail($package);
+        $adPackage->update($this->validatedPackage($request, $adPackage->id));
+
+        return response()->json(['success' => true, 'package' => $adPackage->fresh()]);
+    }
+
+    public function destroyPackage(int $package): JsonResponse
+    {
+        StoreAdPackage::query()->findOrFail($package)->delete();
+
+        return response()->json(['success' => true]);
+    }
+
+    private function validatedPackage(Request $request, ?int $packageId = null): array
+    {
+        $uniqueDays = Rule::unique('store_ad_packages', 'days');
+        if ($packageId !== null) {
+            $uniqueDays->ignore($packageId);
+        }
+
+        return $request->validate([
+            'days' => ['required', 'integer', 'between:1,365', $uniqueDays],
+            'price' => ['required', 'integer', 'between:0,1000000000'],
+            'is_active' => ['required', 'boolean'],
+        ]);
     }
 
     private function setAdDuration(int $store, int $days): void
