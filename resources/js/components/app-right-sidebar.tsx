@@ -1,5 +1,4 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { history as chatHistory } from '@/routes/chat';
 import {
     LogOut,
     Bell,
@@ -56,6 +55,7 @@ import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import { cn } from '@/lib/utils';
 import { logout } from '@/routes';
+import { history as chatHistory } from '@/routes/chat';
 import {
     index as marketplaceIndex,
     show as showMarketplace,
@@ -463,6 +463,18 @@ export function AppRightSidebar() {
                                 </Link>
                             </SidebarMenuButton>
                         )}
+
+                        <SidebarMenuButton
+                            asChild
+                            tooltip={{
+                                children: 'Solicitar o anunciar tu tienda',
+                            }}
+                        >
+                            <Link href={editPublicProfile()} prefetch>
+                                <Store className="h-4 w-4" />
+                                <span>Solicitar / anunciar mi tienda</span>
+                            </Link>
+                        </SidebarMenuButton>
 
                         {auth.user.public_profile?.slug &&
                             auth.user.public_profile.is_active && (
