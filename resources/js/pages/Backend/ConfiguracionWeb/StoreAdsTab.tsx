@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
 import axios from 'axios';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { index, update } from '@/routes/configuracion-web/ads';
 import { show } from '@/routes/marketplace';
 
 type Shop = {
@@ -37,7 +36,7 @@ export default function StoreAdsTab() {
         setLoading(true);
         setError(false);
         axios
-            .get<Result>(index.url(), {
+            .get<Result>('/configuracion-web/anuncios', {
                 params: { search, page },
                 signal: abort.signal,
             })
@@ -61,7 +60,9 @@ export default function StoreAdsTab() {
             return;
         setBusy(true);
         try {
-            await axios.patch(update.url(shop.id), { days: duration });
+            await axios.patch(`/configuracion-web/anuncios/${shop.id}`, {
+                days: duration,
+            });
             toast.success(
                 duration ? 'Anuncio actualizado' : 'Anuncio retirado',
             );
