@@ -991,12 +991,12 @@ export default function Index({
 
     const sections = [
         { id: 'general', label: 'Configuración', icon: '⚙️' },
+        ...(isMaster ? [{ id: 'store-ads', label: 'Promociones', icon: '📣' }] : []),
         { id: 'hero', label: 'Hero', icon: '🎯' },
         { id: 'caracteristicas', label: 'Características', icon: '✨' },
         { id: 'planes', label: 'Planes', icon: '💰' },
         { id: 'global-payments', label: 'Pagos Globales', icon: '💳' },
         { id: 'gateways', label: 'Gateways', icon: '🏦' },
-        ...(isMaster ? [{id:'store-ads', label:'Anuncios de tiendas', icon:'📣'}] : []),
         { id: 'marketplace', label: 'Marketplace', icon: '💰' },
         { id: 'wallets', label: 'Billeteras', icon: '👛' },
         { id: 'webhooks', label: 'Webhooks', icon: '🔔' },

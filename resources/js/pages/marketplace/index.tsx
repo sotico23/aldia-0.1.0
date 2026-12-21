@@ -89,7 +89,7 @@ function Shops({
                             )}
                             <span className="absolute top-2 right-2 rounded-full bg-slate-950/80 px-2 py-1 text-[10px] font-semibold text-white">
                                 {sponsored
-                                    ? 'Anuncio'
+                                    ? 'Patrocinada'
                                     : s.ranked
                                       ? '#' + (i + 1)
                                       : 'Tienda'}
@@ -154,10 +154,18 @@ export default function MarketplaceIndex({
                 <meta name="keywords" content={web_settings?.app_keywords} />
             </Head>
             <div className="@container mx-auto w-full max-w-7xl min-w-0 space-y-7 px-3 py-6 sm:px-6">
-                <div className="space-y-5">
-                    <h1 className="text-3xl font-bold tracking-tight">
-                        Tiendas
-                    </h1>
+                <section
+                    id="tiendas"
+                    className="space-y-5 rounded-3xl border bg-muted/20 p-4 sm:p-6"
+                >
+                    <header>
+                        <h1 className="text-3xl font-bold tracking-tight">
+                            Tiendas
+                        </h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Explora promociones y descubre comercios destacados.
+                        </p>
+                    </header>
                     <Shops shops={ads} sponsored />
                     <Shops shops={profiles.data} />
                     {!profiles.data.length && !ads.length && (
@@ -165,10 +173,10 @@ export default function MarketplaceIndex({
                             Todavía no hay tiendas disponibles.
                         </p>
                     )}
-                </div>
+                </section>
                 <section
                     id="catalogo"
-                    className="scroll-mt-20 space-y-5 border-t pt-6"
+                    className="scroll-mt-20 space-y-5 rounded-3xl border bg-card p-4 sm:p-6"
                 >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h2 className="flex items-center gap-2 text-xl font-bold">
@@ -179,6 +187,9 @@ export default function MarketplaceIndex({
                             {products?.total ?? 0} resultados
                         </span>
                     </div>
+                    <p className="text-sm text-muted-foreground">
+                        Productos de distintas tiendas en un solo catálogo.
+                    </p>
                     <form
                         action={index.url() + '#catalogo'}
                         method="get"
