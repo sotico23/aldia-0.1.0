@@ -470,7 +470,7 @@ export function AppRightSidebar() {
                                 children: 'Solicitar o anunciar tu tienda',
                             }}
                         >
-                            <Link href={editPublicProfile()} prefetch>
+                            <Link href="/marketplace/anunciar" prefetch>
                                 <Store className="h-4 w-4" />
                                 <span>Solicitar / anunciar mi tienda</span>
                             </Link>

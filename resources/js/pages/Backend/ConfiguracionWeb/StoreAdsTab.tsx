@@ -20,6 +20,15 @@ type Result = {
         total: number;
     };
     occupied: number;
+    requests?: AdRequest[];
+};
+type AdRequest = {
+    id: number;
+    days: number;
+    note: string | null;
+    created_at: string;
+    store: { id: number; title: string; slug: string; active: boolean };
+    requester: { name: string | null; email: string | null };
 };
 export default function StoreAdsTab() {
     const [data, setData] = useState<Result>();
@@ -31,10 +40,9 @@ export default function StoreAdsTab() {
     const [error, setError] = useState(false);
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(true);
+    const requests = data?.requests ?? [];
     useEffect(() => {
         const abort = new AbortController();
-        setLoading(true);
-        setError(false);
         axios
             .get<Result>('/configuracion-web/anuncios', {
                 params: { search, page },
@@ -75,6 +83,33 @@ export default function StoreAdsTab() {
             );
         } finally {
             setBusy(false);
+            setLoading(true);
+            setError(false);
+            setVersion((v) => v + 1);
+        }
+    }
+    async function review(request: AdRequest, status: 'approved' | 'rejected') {
+        if (busy) return;
+        setBusy(true);
+        try {
+            await axios.patch(
+                `/configuracion-web/anuncios/solicitudes/${request.id}`,
+                { status },
+            );
+            toast.success(
+                status === 'approved'
+                    ? 'Solicitud aprobada y anuncio activado'
+                    : 'Solicitud rechazada',
+            );
+        } catch (e) {
+            toast.error(
+                axios.isAxiosError(e)
+                    ? (e.response?.data?.message ??
+                          'No se pudo revisar la solicitud')
+                    : 'Error al guardar',
+            );
+        } finally {
+            setBusy(false);
             setVersion((v) => v + 1);
         }
     }
@@ -97,6 +132,8 @@ export default function StoreAdsTab() {
                 className="flex flex-wrap gap-2"
                 onSubmit={(e) => {
                     e.preventDefault();
+                    setLoading(true);
+                    setError(false);
                     setSearch(query.trim());
                     setPage(1);
                     setVersion((v) => v + 1);
@@ -115,6 +152,8 @@ export default function StoreAdsTab() {
                     type="button"
                     variant="outline"
                     onClick={() => {
+                        setLoading(true);
+                        setError(false);
                         setQuery('');
                         setSearch('');
                         setPage(1);
@@ -137,6 +176,83 @@ export default function StoreAdsTab() {
             ) : (
                 data && (
                     <>
+                        {requests.length > 0 && (
+                            <section className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/60 p-4 dark:bg-amber-950/20">
+                                <header>
+                                    <h3 className="font-bold">
+                                        Solicitudes pendientes (
+                                        {requests.length})
+                                    </h3>
+                                    <p className="text-sm text-muted-foreground">
+                                        Aprueba para activar la promoción por el
+                                        plazo solicitado o rechaza la solicitud.
+                                    </p>
+                                </header>
+                                <div className="divide-y divide-amber-200">
+                                    {requests.map((request) => (
+                                        <article
+                                            key={request.id}
+                                            className="flex flex-wrap items-center justify-between gap-3 py-3"
+                                        >
+                                            <div className="min-w-0 flex-1 basis-56">
+                                                <p className="font-semibold">
+                                                    {request.store.title} ·{' '}
+                                                    {request.days}{' '}
+                                                    {request.days === 1
+                                                        ? 'día'
+                                                        : 'días'}
+                                                </p>
+                                                <p className="text-sm text-muted-foreground">
+                                                    {request.requester.name ||
+                                                        'Usuario'}
+                                                    {request.requester.email
+                                                        ? ` · ${request.requester.email}`
+                                                        : ''}
+                                                </p>
+                                                {request.note && (
+                                                    <p className="mt-1 text-sm">
+                                                        {request.note}
+                                                    </p>
+                                                )}
+                                                {!request.store.active && (
+                                                    <p className="mt-1 text-sm text-destructive">
+                                                        La tienda está inactiva.
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="flex flex-wrap gap-2">
+                                                <Button
+                                                    disabled={
+                                                        busy ||
+                                                        !request.store.active
+                                                    }
+                                                    onClick={() =>
+                                                        review(
+                                                            request,
+                                                            'approved',
+                                                        )
+                                                    }
+                                                >
+                                                    Aprobar y anunciar
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        review(
+                                                            request,
+                                                            'rejected',
+                                                        )
+                                                    }
+                                                >
+                                                    Rechazar
+                                                </Button>
+                                            </div>
+                                        </article>
+                                    ))}
+                                </div>
+                            </section>
+                        )}
                         <p className="text-sm text-muted-foreground">
                             {data.stores.total} tiendas encontradas
                         </p>
@@ -247,7 +363,11 @@ export default function StoreAdsTab() {
                                 <Button
                                     variant="outline"
                                     disabled={page === 1}
-                                    onClick={() => setPage(page - 1)}
+                                    onClick={() => {
+                                        setLoading(true);
+                                        setError(false);
+                                        setPage(page - 1);
+                                    }}
                                 >
                                     Anterior
                                 </Button>
@@ -255,7 +375,11 @@ export default function StoreAdsTab() {
                                 <Button
                                     variant="outline"
                                     disabled={page >= data.stores.last_page}
-                                    onClick={() => setPage(page + 1)}
+                                    onClick={() => {
+                                        setLoading(true);
+                                        setError(false);
+                                        setPage(page + 1);
+                                    }}
                                 >
                                     Siguiente
                                 </Button>

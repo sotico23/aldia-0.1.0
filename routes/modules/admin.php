@@ -124,6 +124,7 @@ Route::middleware(['permission:admin.web-settings.viewAny'])->group(function () 
     Route::middleware([RoleMiddleware::using('Master'), 'throttle:60,1'])->group(function (): void {
         Route::get('configuracion-web/anuncios', [StoreAdController::class, 'index'])->name('configuracion-web.ads.index');
         Route::patch('configuracion-web/anuncios/{store}', [StoreAdController::class, 'update'])->whereNumber('store')->name('configuracion-web.ads.update');
+        Route::patch('configuracion-web/anuncios/solicitudes/{adRequest}', [StoreAdController::class, 'respond'])->whereNumber('adRequest')->name('configuracion-web.ads.requests.respond');
     });
     Route::post('configuracion-web/paginas', [WebSettingController::class, 'updatePages'])
         ->name('configuracion-web.pages.update')

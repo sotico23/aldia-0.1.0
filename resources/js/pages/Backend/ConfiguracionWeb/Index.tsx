@@ -991,7 +991,7 @@ export default function Index({
 
     const sections = [
         { id: 'general', label: 'Configuración', icon: '⚙️' },
-        ...(isMaster ? [{ id: 'store-ads', label: 'Promociones', icon: '📣' }] : []),
+        ...(isMaster ? [{ id: 'store-ads', label: 'Anuncios de tiendas', icon: '📣' }] : []),
         { id: 'hero', label: 'Hero', icon: '🎯' },
         { id: 'caracteristicas', label: 'Características', icon: '✨' },
         { id: 'planes', label: 'Planes', icon: '💰' },

@@ -61,6 +61,11 @@ class PublicProfile extends Model
         return $this->hasMany(Producto::class, 'public_profile_id');
     }
 
+    public function adRequests(): HasMany
+    {
+        return $this->hasMany(StoreAdRequest::class, 'public_profile_id');
+    }
+
     public function reactions(): HasMany
     {
         return $this->hasMany(StoreReaction::class);

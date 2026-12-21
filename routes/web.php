@@ -43,6 +43,7 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\Client\ClientDashboardController;
 use App\Http\Controllers\CommunicationController;
 use App\Http\Controllers\MarketplaceController;
+use App\Http\Controllers\Marketplace\StorePromotionController;
 use App\Http\Controllers\MercadoPagoController;
 use App\Http\Controllers\PayPalController;
 use App\Http\Controllers\PedidoController;
@@ -415,6 +416,10 @@ Route::group(['prefix' => 'auth/{provider}', 'where' => ['provider' => 'google|f
 });
 
 Route::get('/tiendas', [MarketplaceController::class, 'index'])->name('marketplace.index');
+Route::middleware('auth')->group(function (): void {
+    Route::get('/marketplace/anunciar', [StorePromotionController::class, 'create'])->name('marketplace.advertise');
+    Route::post('/marketplace/anunciar', [StorePromotionController::class, 'store'])->name('marketplace.advertise.store');
+});
 Route::permanentRedirect('/tienda', '/tiendas');
 Route::get('/tienda/{slug}', [MarketplaceController::class, 'show'])->name('marketplace.show');
 Route::get('/tienda/{slug}/productos/mas', [MarketplaceController::class, 'loadMore'])->name('marketplace.loadMore');
