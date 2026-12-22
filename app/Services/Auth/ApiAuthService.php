@@ -115,6 +115,7 @@ class ApiAuthService
             'direccion' => $user->direccion,
             'country' => $user->country,
             'business_name' => $user->business_name,
+            'profile_photo_url' => $user->profilePhotoUrl(),
             'business_logo_path' => $user->business_logo_path,
             'business_cover_path' => $user->business_cover_path,
             'is_active' => (bool) $user->is_active,
