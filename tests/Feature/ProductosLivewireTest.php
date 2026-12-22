@@ -205,9 +205,6 @@ test('no considera duplicado un SKU de otra empresa', function () {
     Livewire::test(Index::class)
         ->call('nueva')
         ->call('codigoEscaneado', 'AJENO-001')
-        ->tap(function ($component) {
-            dump($component->get('skuDuplicado'));
-        })
         ->assertSet('skuDuplicado', null)
         ->assertHasErrors('form.codigo');
 });

@@ -248,7 +248,8 @@ class Index extends Component
             return;
         }
 
-        $producto = Producto::with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
+        $producto = Producto::where('owner_id', auth()->user()->getOwnerId())
+            ->with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
             ->where('codigo', $codigo)
             ->first();
         if ($producto !== null) {
@@ -288,7 +289,8 @@ class Index extends Component
             return;
         }
 
-        $producto = Producto::with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
+        $producto = Producto::where('owner_id', auth()->user()->getOwnerId())
+            ->with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
             ->find($this->skuDuplicado['id']);
 
         if ($producto === null) {

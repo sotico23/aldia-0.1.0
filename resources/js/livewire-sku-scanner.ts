@@ -21,8 +21,17 @@ interface SkuCameraScannerComponent {
     destroy: () => void;
 }
 
+type SkuCameraScannerData = Omit<
+    SkuCameraScannerComponent,
+    '$nextTick' | '$wire'
+>;
+
 interface AlpineGlobal {
-    data: (name: string, callback: () => SkuCameraScannerComponent) => void;
+    data: (
+        name: string,
+        callback: () => SkuCameraScannerData &
+            ThisType<SkuCameraScannerComponent>,
+    ) => void;
 }
 
 function getCameraErrorMessage(error: unknown): string {
@@ -91,9 +100,7 @@ document.addEventListener('alpine:init', () => {
             scannerError: '',
 
             hasBlockingOverlay(): boolean {
-                return (
-                    this.scannerOpen || Boolean(this.$wire?.skuDuplicado)
-                );
+                return this.scannerOpen || Boolean(this.$wire?.skuDuplicado);
             },
 
             async openScanner(): Promise<void> {
