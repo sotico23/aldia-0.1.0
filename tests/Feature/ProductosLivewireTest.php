@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -54,6 +55,93 @@ test('crea un producto desde el modal Livewire', function () {
         'precio_envio' => 3000,
         'owner_id' => $this->user->getOwnerId(),
     ]);
+});
+
+test('el modal separa envío e imágenes y usa una sola carga múltiple de fotos', function () {
+    Livewire::test(Index::class)
+        ->call('nueva')
+        ->assertSee('Unidad, medida y envase')
+        ->assertSee('Envío gratis')
+        ->assertSee('Imágenes, video y publicación')
+        ->assertSee('Tarifa de envío (CLP)')
+        ->assertSee('Imágenes del producto')
+        ->assertSee('Video del producto')
+        ->assertSeeHtml('type="file" multiple')
+        ->assertSeeHtml('wire:model="imagenes"')
+        ->assertSeeHtml('wire:model="video"')
+        ->assertSeeHtml('accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif"');
+});
+
+test('guarda varias imágenes seleccionadas a la vez y respeta los espacios libres al editar', function () {
+    Storage::fake('public');
+
+    Livewire::test(Index::class)
+        ->call('nueva')
+        ->set('form.codigo', 'LIVE-MULTI-IMG')
+        ->set('form.nombre', 'Producto Multi Imagen')
+        ->set('form.precio_compra', 1000)
+        ->set('form.precio_venta', 2000)
+        ->set('form.stock', 1)
+        ->set('imagenes', [
+            UploadedFile::fake()->image('principal.jpg'),
+            UploadedFile::fake()->image('secundaria.png'),
+        ])
+        ->call('guardar')
+        ->assertHasNoErrors()
+        ->assertSet('mensaje', 'Producto creado correctamente.');
+
+    $producto = Producto::where('owner_id', $this->user->getOwnerId())
+        ->where('codigo', 'LIVE-MULTI-IMG')
+        ->sole();
+
+    expect($producto->imagen)->not->toBeNull();
+    expect($producto->imagen2)->not->toBeNull();
+    expect($producto->imagen3)->toBeNull();
+    Storage::disk('public')->assertExists([$producto->imagen, $producto->imagen2]);
+
+    $producto->forceFill([
+        'imagen' => 'productos/existente-1.jpg',
+        'imagen2' => null,
+        'imagen3' => 'productos/existente-3.jpg',
+    ])->save();
+    Storage::disk('public')->put('productos/existente-1.jpg', 'img');
+    Storage::disk('public')->put('productos/existente-3.jpg', 'img');
+
+    Livewire::test(Index::class)
+        ->call('editar', $producto->id)
+        ->set('imagenes', [
+            UploadedFile::fake()->image('nueva-1.webp'),
+            UploadedFile::fake()->image('nueva-2.gif'),
+        ])
+        ->call('guardar')
+        ->assertHasNoErrors();
+
+    $producto->refresh();
+    expect($producto->imagen)->toBe('productos/existente-1.jpg');
+    expect($producto->imagen3)->toBe('productos/existente-3.jpg');
+    expect($producto->imagen2)->not->toBeNull();
+    expect($producto->imagen4)->not->toBeNull();
+    expect($producto->imagen5)->toBeNull();
+    Storage::disk('public')->assertExists([$producto->imagen2, $producto->imagen4]);
+});
+
+test('rechaza más de 5 imágenes en el modal Livewire', function () {
+    Storage::fake('public');
+
+    Livewire::test(Index::class)
+        ->call('nueva')
+        ->set('form.codigo', 'LIVE-TOO-MANY-IMG')
+        ->set('form.nombre', 'Producto Muchas Imágenes')
+        ->set('form.precio_compra', 1000)
+        ->set('form.precio_venta', 2000)
+        ->set('imagenes', array_map(
+            fn (int $i) => UploadedFile::fake()->image("imagen-{$i}.jpg"),
+            range(1, 6),
+        ))
+        ->call('guardar')
+        ->assertHasErrors('form.imagenes');
+
+    expect(Producto::where('codigo', 'LIVE-TOO-MANY-IMG')->exists())->toBeFalse();
 });
 
 test('editar y ver muestran y actualizan el producto', function () {
