@@ -17,6 +17,7 @@ class ShopBrandingController extends Controller
         'description' => 'Pedidos a domicilio desde los vendedores del marketplace de RedCliente.',
         'login_description' => 'Ingresa con tu cuenta de RedCliente para guardar tus direcciones y pedidos.',
         'logo_url' => null,
+        'launcher_icon_url' => null,
     ];
 
     public function show(): JsonResponse
@@ -31,12 +32,18 @@ class ShopBrandingController extends Controller
 
     public function update(ShopBrandingRequest $request): JsonResponse
     {
-        $branding = array_replace(self::DEFAULTS, $request->safe()->except('logo'));
+        $branding = array_replace(self::DEFAULTS, $request->safe()->except(['logo', 'launcher_icon']));
 
         if ($request->hasFile('logo')) {
             $path = $request->file('logo')->store('branding/shop', 'public');
             abort_unless($path, 500, 'No se pudo guardar el logo.');
             $branding['logo_url'] = url(Storage::disk('public')->url($path));
+        }
+
+        if ($request->hasFile('launcher_icon')) {
+            $path = $request->file('launcher_icon')->store('branding/shop/launcher-icons', 'public');
+            abort_unless($path, 500, 'No se pudo guardar el icono de la aplicación.');
+            $branding['launcher_icon_url'] = url(Storage::disk('public')->url($path));
         }
 
         Setting::updateOrCreate(['key' => self::KEY], [

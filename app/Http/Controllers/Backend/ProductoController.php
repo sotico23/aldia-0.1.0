@@ -35,7 +35,7 @@ class ProductoController extends Controller implements HasMiddleware
 
     private const IMAGE_KEYS = ['imagen', 'imagen2', 'imagen3', 'imagen4', 'imagen5'];
 
-    private const MAX_IMAGE_KB = 2048;
+    private const MAX_IMAGE_KB = 5120;
 
     public static function middleware(): array
     {
@@ -58,8 +58,8 @@ class ProductoController extends Controller implements HasMiddleware
         foreach (self::IMAGE_KEYS as $key) {
             $rules[$key] = [
                 'nullable',
-                'image',
-                'mimetypes:image/jpeg,image/png,image/webp',
+                'file',
+                'mimetypes:image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif',
                 'max:'.self::MAX_IMAGE_KB,
             ];
         }
@@ -79,9 +79,10 @@ class ProductoController extends Controller implements HasMiddleware
                 ? 'La imagen principal'
                 : 'La imagen '.($index + 1);
 
-            $messages[$key.'.image'] = "{$label} debe ser un archivo de imagen válido.";
-            $messages[$key.'.mimes'] = "{$label} debe ser JPG, JPEG, PNG o WEBP.";
-            $messages[$key.'.max'] = "{$label} no debe superar los 2 MB.";
+            $messages[$key.'.file'] = "{$label} debe ser un archivo válido.";
+            $messages[$key.'.mimetypes'] = "{$label} debe ser JPG, PNG, WEBP, GIF, AVIF o HEIC.";
+            $messages[$key.'.mimes'] = "{$label} debe ser JPG, PNG, WEBP, GIF, AVIF o HEIC.";
+            $messages[$key.'.max'] = "{$label} no debe superar los 5 MB.";
         }
 
         return $messages;

@@ -145,26 +145,6 @@
                         <label class="flex items-center gap-2 text-sm text-teal-900">
                             <input type="checkbox" wire:model.live="form.envase_retornable"> Envase retornable
                         </label>
-                        <div class="col-span-full space-y-3 rounded-lg border border-slate-200 p-3">
-                            <label class="flex items-center gap-2">
-                                <input type="checkbox" wire:model.live="form.envio_gratis">
-                                Envío gratis
-                            </label>
-                            @if($form['envio_gratis'] ?? false)
-                                <label class="block">
-                                    Comuna con envío gratis
-                                    <input class="{{ $control }}" wire:model.live.blur="form.envio_gratis_comuna" maxlength="100" placeholder="Vacío para todas las comunas">
-                                </label>
-                                @error('form.envio_gratis_comuna') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                            @endif
-                            @if(!($form['envio_gratis'] ?? false) || filled($form['envio_gratis_comuna'] ?? null))
-                                <label class="block">
-                                    {{ ($form['envio_gratis'] ?? false) ? 'Tarifa para otras comunas (CLP)' : 'Tarifa de envío (CLP)' }}
-                                    <input class="{{ $control }}" type="number" min="0" max="99999999" step="1" wire:model="form.precio_envio">
-                                </label>
-                                @error('form.precio_envio') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                            @endif
-                        </div>
                         @if($form['envase_retornable'] ?? false)
                             <label class="grid grid-cols-1 gap-1 text-sm text-teal-900">Producto envase
                                 <select class="{{ $control }}" wire:model="form.envase_producto_id">
@@ -177,6 +157,29 @@
                             </label>
                             <label class="grid grid-cols-1 gap-1 text-sm text-teal-900">Tipo de envase
                                 <input class="{{ $control }}" wire:model="form.tipo_envase" maxlength="50">
+                            </label>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-sky-200 bg-sky-50 p-4">
+                    <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-sky-600">Envío</p>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label class="flex items-center gap-2 self-end text-sm text-sky-900">
+                            <input type="checkbox" wire:model.live="form.envio_gratis">
+                            Envío gratis
+                        </label>
+                        @if($form['envio_gratis'] ?? false)
+                            <label class="grid grid-cols-1 gap-1 text-sm text-sky-900">Comuna con envío gratis
+                                <input class="{{ $control }}" wire:model.live.blur="form.envio_gratis_comuna" maxlength="100" placeholder="Vacío para todas las comunas">
+                                @error('form.envio_gratis_comuna') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
+                            </label>
+                        @endif
+                        @if(!($form['envio_gratis'] ?? false) || filled($form['envio_gratis_comuna'] ?? null))
+                            <label class="grid grid-cols-1 gap-1 text-sm text-sky-900">
+                                {{ ($form['envio_gratis'] ?? false) ? 'Tarifa para otras comunas (CLP)' : 'Tarifa de envío (CLP)' }}
+                                <input class="{{ $control }}" type="number" min="0" max="99999999" step="1" wire:model="form.precio_envio">
+                                @error('form.precio_envio') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
                             </label>
                         @endif
                     </div>
@@ -271,21 +274,67 @@
 
                 <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
                     <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-amber-700">Imágenes, video y publicación</p>
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        @foreach(['imagen' => 'Imagen principal', 'imagen2' => 'Imagen 2', 'imagen3' => 'Imagen 3', 'imagen4' => 'Imagen 4', 'imagen5' => 'Imagen 5'] as $key => $label)
-                            <label class="grid grid-cols-1 gap-1 text-sm text-amber-900">{{ $label }}
-                                @if($editando && ! empty($imagenesExistentes[$key]))
-                                    <label class="flex items-center gap-2 text-xs">
-                                        <input type="checkbox" value="{{ $imagenesExistentes[$key] }}" wire:model="imagenesExistentes.{{ $key }}"> Conservar actual
-                                    </label>
-                                @endif
-                                <input class="{{ $control }}" type="file" accept="image/*" wire:model="imagenes.{{ $loop->index }}">
-                                @error('imagenes.'.$loop->index) <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
-                            </label>
-                        @endforeach
-                        <label class="grid grid-cols-1 gap-1 text-sm text-amber-900">Video
-                            <input class="{{ $control }}" type="file" accept="video/*" wire:model="video">
+
+                    <div class="rounded-lg border border-dashed border-amber-300 bg-white p-4">
+                        <p class="text-sm font-semibold text-amber-900">Imágenes del producto</p>
+                        <p class="mt-1 text-xs text-amber-700">Selecciona una o varias imágenes en una sola vez. Formatos permitidos: JPG, PNG, WEBP, GIF, AVIF o HEIC (máximo 5 en total, 5 MB cada una). La primera será la imagen principal.</p>
+
+                        @if($editando && $imagenesGuardadas !== [])
+                            @php
+                                $etiquetasImagenes = ['imagen' => 'Principal', 'imagen2' => 'Imagen 2', 'imagen3' => 'Imagen 3', 'imagen4' => 'Imagen 4', 'imagen5' => 'Imagen 5'];
+                            @endphp
+                            <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                                @foreach($etiquetasImagenes as $key => $label)
+                                    @if(! empty($imagenesGuardadas[$key]))
+                                        <label class="flex flex-col gap-1 overflow-hidden rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+                                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($imagenesGuardadas[$key]) }}" alt="{{ $label }}" class="h-20 w-full rounded object-cover">
+                                            <span class="flex items-center gap-1.5">
+                                                <input type="checkbox" value="{{ $imagenesGuardadas[$key] }}" wire:model="imagenesExistentes.{{ $key }}">
+                                                Conservar {{ $label }}
+                                            </span>
+                                        </label>
+                                    @endif
+                                @endforeach
+                            </div>
+                            <p class="mt-2 text-xs text-amber-700">Desmarca una imagen para eliminarla al guardar.</p>
+                        @endif
+
+                        <label class="mt-3 grid grid-cols-1 gap-1 text-sm text-amber-900">
+                            {{ $editando ? 'Agregar imágenes' : 'Subir imágenes' }}
+                            <input class="{{ $control }}" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif" wire:model="imagenes">
                         </label>
+                        @error('form.imagenes') <span class="mt-1 block text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
+                        <p wire:loading wire:target="imagenes" class="mt-1 text-xs text-amber-700">Subiendo imágenes…</p>
+
+                        @if(count($imagenes) > 0)
+                            <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                                @foreach($imagenes as $indice => $imagen)
+                                    <div class="relative overflow-hidden rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+                                        @if($imagen && str_starts_with((string) $imagen->getMimeType(), 'image/'))
+                                            <img src="{{ $imagen->temporaryUrl() }}" alt="Imagen nueva {{ $indice + 1 }}" class="h-20 w-full rounded object-cover">
+                                        @endif
+                                        <p class="mt-1 truncate" title="{{ $imagen?->getClientOriginalName() }}">{{ $imagen?->getClientOriginalName() }}</p>
+                                        <button type="button" class="mt-1 text-xs font-semibold text-destructive" wire:click="quitarImagenNueva({{ $indice }})">Quitar</button>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="mt-4 rounded-lg border border-amber-200 bg-white p-4">
+                        <p class="text-sm font-semibold text-amber-900">Video del producto</p>
+                        <p class="mb-2 mt-1 text-xs text-amber-700">Archivo separado de las imágenes: un solo video en formato MP4, WEBM u OGV (máximo 10 MB).</p>
+                        <label class="grid grid-cols-1 gap-1 text-sm text-amber-900">Subir video
+                            <input class="{{ $control }}" type="file" accept="video/mp4,video/webm,video/ogg" wire:model="video">
+                        </label>
+                        @error('form.video') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
+                        @if($editando)
+                            <p class="mt-1 text-xs text-amber-700">Si no seleccionas un video nuevo, se conserva el actual.</p>
+                        @endif
+                        <p wire:loading wire:target="video" class="mt-1 text-xs text-amber-700">Subiendo video…</p>
+                    </div>
+
+                    <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <label class="grid grid-cols-1 gap-1 text-sm text-amber-900">Estado
                             <select class="{{ $control }}" wire:model="form.activo">
                                 <option value="1">Activo</option>

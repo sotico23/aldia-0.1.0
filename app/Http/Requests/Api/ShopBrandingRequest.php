@@ -21,6 +21,8 @@ class ShopBrandingRequest extends FormRequest
             'login_description' => ['required', 'string', 'max:500'],
             'logo_url' => ['nullable', 'url:https', 'max:2048'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+            'launcher_icon_url' => ['nullable', 'url:https', 'max:2048'],
+            'launcher_icon' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
         ];
     }
 }

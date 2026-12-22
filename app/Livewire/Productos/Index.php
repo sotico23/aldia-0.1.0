@@ -80,6 +80,8 @@ class Index extends Component
 
     public array $imagenesExistentes = [];
 
+    public array $imagenesGuardadas = [];
+
     public $video = null;
 
     public $archivo = null;
@@ -129,10 +131,11 @@ class Index extends Component
         $this->cerrar();
         $this->editando = $producto->id;
         $this->form = $this->formDesdeProducto($producto);
-        $this->imagenesExistentes = collect(self::IMAGE_KEYS)
+        $this->imagenesGuardadas = collect(self::IMAGE_KEYS)
             ->filter(fn (string $key): bool => ! empty($producto->{$key}))
             ->mapWithKeys(fn (string $key): array => [$key => $producto->{$key}])
             ->all();
+        $this->imagenesExistentes = $this->imagenesGuardadas;
         $this->formOpen = true;
     }
 
@@ -148,7 +151,7 @@ class Index extends Component
 
     public function cerrar(): void
     {
-        $this->reset('formOpen', 'form', 'imagenes', 'imagenesExistentes', 'video', 'editando', 'detalle', 'skuDuplicado', 'precioSugerido');
+        $this->reset('formOpen', 'form', 'imagenes', 'imagenesExistentes', 'imagenesGuardadas', 'video', 'editando', 'detalle', 'skuDuplicado', 'precioSugerido');
         $this->resetValidation();
     }
 
@@ -478,6 +481,22 @@ class Index extends Component
         $this->form = $form;
     }
 
+    public function quitarImagenNueva(int $indice): void
+    {
+        unset($this->imagenes[$indice]);
+        $this->imagenes = array_values($this->imagenes);
+    }
+
+    public function updatedImagenes(): void
+    {
+        $this->resetValidation('form.imagenes');
+    }
+
+    public function updatedVideo(): void
+    {
+        $this->resetValidation('form.video');
+    }
+
     public function guardar(ProductoController $controller): void
     {
         Gate::authorize($this->editando === null
@@ -504,18 +523,38 @@ class Index extends Component
             }
         }
 
-        $archivos = [];
-        foreach (array_values($this->imagenes) as $indice => $archivo) {
-            if ($archivo !== null && $indice < count(self::IMAGE_KEYS)) {
-                $archivos[self::IMAGE_KEYS[$indice]] = $archivo;
+        $imagenesExistentes = [];
+        if ($this->editando !== null) {
+            foreach (self::IMAGE_KEYS as $key) {
+                $path = $this->imagenesExistentes[$key] ?? null;
+                if (is_string($path) && $path !== '') {
+                    $imagenesExistentes[$key] = $path;
+                }
             }
+        }
+
+        $nuevasImagenes = array_values(array_filter(
+            $this->imagenes,
+            fn ($archivo): bool => $archivo !== null,
+        ));
+
+        $espaciosLibres = array_values(array_diff(self::IMAGE_KEYS, array_keys($imagenesExistentes)));
+        if (count($nuevasImagenes) > count($espaciosLibres)) {
+            $this->addError('form.imagenes', 'Solo puedes subir hasta '.count($espaciosLibres).' imagen(es) más; hay un máximo de 5 imágenes por producto.');
+
+            return;
+        }
+
+        $archivos = [];
+        foreach ($nuevasImagenes as $indice => $archivo) {
+            $archivos[$espaciosLibres[$indice]] = $archivo;
         }
         if ($this->video !== null) {
             $archivos['video'] = $this->video;
         }
         if ($this->editando !== null) {
             $datos['manage_images'] = '1';
-            $datos['imagenes_existentes'] = $this->imagenesExistentes;
+            $datos['imagenes_existentes'] = $imagenesExistentes;
         }
 
         $request = Request::create('/productos', 'POST', $datos, [], $archivos);
@@ -529,7 +568,8 @@ class Index extends Component
             }
         } catch (ValidationException $error) {
             foreach ($error->errors() as $campo => $mensajes) {
-                $this->addError('form.'.$campo, implode(' ', (array) $mensajes));
+                $destino = str_starts_with($campo, 'imagen') ? 'form.imagenes' : 'form.'.$campo;
+                $this->addError($destino, implode(' ', (array) $mensajes));
             }
 
             return;
