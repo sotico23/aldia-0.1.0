@@ -141,6 +141,77 @@ test('muestra el menú de herramientas según permisos y filtros de exportación
         ->assertSeeHtml('productos/export?search=termo');
 });
 
+test('muestra aviso y permite autocompletar al escanear un SKU ya registrado', function () {
+    $producto = Producto::factory()->create([
+        'owner_id' => $this->user->getOwnerId(),
+        'user_id' => $this->user->id,
+        'codigo' => 'DUP-001',
+        'nombre' => 'Producto Existente',
+        'precio_compra' => 1500,
+        'precio_venta' => 3500,
+        'stock_minimo' => 5,
+    ]);
+
+    Livewire::test(Index::class)
+        ->call('nueva')
+        ->assertSeeHtml('aria-label="Escanear SKU con la cámara"')
+        ->call('codigoEscaneado', 'DUP-001')
+        ->assertSet('form.codigo', 'DUP-001')
+        ->assertSet('skuDuplicado.id', $producto->id)
+        ->assertSet('skuDuplicado.codigo', 'DUP-001')
+        ->assertSet('skuDuplicado.nombre', 'Producto Existente')
+        ->assertSet('form.nombre', '')
+        ->assertSee('SKU ya registrado')
+        ->assertSee('Producto Existente')
+        ->call('autocompletarSkuDuplicado')
+        ->assertSet('skuDuplicado', null)
+        ->assertSet('form.nombre', 'Producto Existente')
+        ->assertSet('form.precio_compra', 1500)
+        ->assertSet('form.precio_venta', 3500)
+        ->assertSet('form.stock_minimo', 5)
+        ->assertSet('mensaje', 'Datos del SKU DUP-001 cargados.');
+});
+
+test('permite ingresar los campos manualmente al encontrar un SKU registrado', function () {
+    Producto::factory()->create([
+        'owner_id' => $this->user->getOwnerId(),
+        'user_id' => $this->user->id,
+        'codigo' => 'DUP-002',
+        'nombre' => 'Producto Registrado',
+    ]);
+
+    Livewire::test(Index::class)
+        ->call('nueva')
+        ->set('form.nombre', 'Borrador manual')
+        ->set('form.codigo', 'DUP-002')
+        ->call('buscarCodigo')
+        ->assertSet('skuDuplicado.codigo', 'DUP-002')
+        ->assertSet('form.nombre', 'Borrador manual')
+        ->call('ingresarSkuManualmente')
+        ->assertSet('skuDuplicado', null)
+        ->assertSet('form.codigo', 'DUP-002')
+        ->assertSet('form.nombre', 'Borrador manual')
+        ->assertDontSee('SKU ya registrado');
+});
+
+test('no considera duplicado un SKU de otra empresa', function () {
+    $otro = User::factory()->create();
+    Producto::factory()->create([
+        'owner_id' => $otro->getOwnerId(),
+        'user_id' => $otro->id,
+        'codigo' => 'AJENO-001',
+    ]);
+
+    Livewire::test(Index::class)
+        ->call('nueva')
+        ->call('codigoEscaneado', 'AJENO-001')
+        ->tap(function ($component) {
+            dump($component->get('skuDuplicado'));
+        })
+        ->assertSet('skuDuplicado', null)
+        ->assertHasErrors('form.codigo');
+});
+
 test('importa productos desde CSV en Livewire', function () {
     $this->user->givePermissionTo(Permission::firstOrCreate(['name' => 'comercial.productos.import']));
     $csv = "Codigo,Nombre,Descripcion,Categoria,Precio Compra,Precio Venta,Stock Minimo,Stock,Unidad Medida,Activo\n";

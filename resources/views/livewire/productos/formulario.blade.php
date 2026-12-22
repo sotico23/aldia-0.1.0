@@ -6,8 +6,8 @@
     $esPesable = (bool) (($form['medida_pesable'] ?? false) || in_array($form['unidad_medida'] ?? 'unidad', ['kg', 'lt'], true));
     $stepCantidad = $esPesable ? 'any' : '1';
 @endphp
-<div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrar">
-    <section class="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="producto-formulario-titulo" x-trap.noscroll="true">
+<div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" x-data="skuCameraScanner" x-on:keydown.escape.window="handleEscape()">
+    <section class="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="producto-formulario-titulo" x-trap.noscroll="!hasBlockingOverlay()">
         <header class="relative shrink-0 overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-4 py-5 text-white sm:px-6 sm:py-6">
             <span aria-hidden="true" class="pointer-events-none absolute -right-2 top-1/2 hidden -translate-y-1/2 select-none text-[130px] leading-none opacity-10 sm:block">📦</span>
             <button type="button" wire:click="cerrar" aria-label="Cerrar formulario" class="absolute right-4 top-4 rounded-full bg-white/15 p-1.5 text-white transition hover:bg-white/30">
@@ -28,9 +28,12 @@
                     <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-violet-500">Identificación</p>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label class="grid grid-cols-1 gap-1 text-sm text-violet-900">Código / SKU
-                            <div class="flex gap-2">
-                                <input class="{{ $control }} w-full" wire:model="form.codigo" maxlength="50" placeholder="Ej: PRO-0001">
-                                <button type="button" class="{{ $button }}" wire:click="buscarCodigo" wire:loading.attr="disabled" wire:target="buscarCodigo">Buscar</button>
+                            <div class="flex items-center gap-2">
+                                <input class="{{ $control }} min-w-0 flex-1" wire:model="form.codigo" maxlength="50" placeholder="Ej: PRO-0001">
+                                <button type="button" class="{{ $button }} shrink-0" wire:click="buscarCodigo" wire:loading.attr="disabled" wire:target="buscarCodigo">Buscar</button>
+                                <button type="button" class="{{ $button }} size-9 shrink-0 px-0" x-on:click="openScanner()" aria-label="Escanear SKU con la cámara" title="Escanear SKU con la cámara">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" /><circle cx="12" cy="13" r="3" /></svg>
+                                </button>
                             </div>
                             @error('form.codigo') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
                         </label>
@@ -296,4 +299,54 @@
             </footer>
         </form>
     </section>
+
+    <div x-show="scannerOpen" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-labelledby="sku-camera-titulo" x-on:click.self="closeScanner()">
+        <div class="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl" x-trap.noscroll="scannerOpen">
+            <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-6">
+                <h2 id="sku-camera-titulo" class="flex items-center gap-2 text-base font-bold text-slate-900">
+                    <svg class="h-5 w-5 text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" /><circle cx="12" cy="13" r="3" /></svg>
+                    Escanear SKU
+                </h2>
+                <button type="button" x-on:click="closeScanner()" aria-label="Cerrar cámara" class="rounded-full bg-slate-100 p-1.5 text-slate-600 transition hover:bg-slate-200">
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 0 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
+                </button>
+            </header>
+            <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
+                <div id="sku-camera-reader" class="min-h-56 w-full overflow-hidden rounded-xl bg-black sm:min-h-64 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"></div>
+                <div x-show="scannerError !== ''" role="alert" class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" x-text="scannerError"></div>
+                <p x-show="scannerError === ''" class="flex items-center justify-center gap-2 text-center text-sm text-muted-foreground" aria-live="polite">
+                    <span x-show="scannerStarting">Iniciando cámara…</span>
+                    <span x-show="!scannerStarting">Centra el código de barras o QR dentro del recuadro.</span>
+                </p>
+            </div>
+            <footer class="flex shrink-0 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:justify-end sm:px-6">
+                <button type="button" class="{{ $button }} w-full justify-center bg-white sm:w-auto" x-on:click="closeScanner()">Cerrar cámara</button>
+            </footer>
+        </div>
+    </div>
+
+    @if($skuDuplicado)
+        <div class="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-labelledby="sku-duplicado-titulo">
+            <div class="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl" x-trap.noscroll="true">
+                <header class="border-b border-amber-200 bg-amber-50 px-4 py-4 sm:px-6">
+                    <span class="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-amber-700">Código registrado</span>
+                    <h2 id="sku-duplicado-titulo" class="mt-2 text-lg font-bold text-slate-900">SKU ya registrado</h2>
+                </header>
+                <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm text-slate-700 sm:p-6">
+                    <p>
+                        El código <strong class="break-all font-bold text-slate-900">{{ $skuDuplicado['codigo'] }}</strong> ya está registrado y pertenece al producto
+                        <strong class="break-words font-bold text-slate-900">"{{ $skuDuplicado['nombre'] }}"</strong>.
+                    </p>
+                    <p>¿Deseas autocompletar el formulario con los datos existentes o ingresar los campos manualmente?</p>
+                </div>
+                <footer class="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
+                    <button type="button" class="{{ $button }} w-full justify-center bg-white sm:w-auto" wire:click="ingresarSkuManualmente" wire:loading.attr="disabled">Ingresar manualmente</button>
+                    <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="autocompletarSkuDuplicado" wire:loading.attr="disabled" wire:target="autocompletarSkuDuplicado">
+                        <span wire:loading.remove wire:target="autocompletarSkuDuplicado">Autocompletar datos</span>
+                        <span wire:loading wire:target="autocompletarSkuDuplicado">Cargando…</span>
+                    </button>
+                </footer>
+            </div>
+        </div>
+    @endif
 </div>

@@ -54,6 +54,14 @@ class Index extends Component
     #[Locked]
     public ?int $detalle = null;
 
+    /**
+     * Producto existente que coincide con el SKU escaneado o buscado.
+     *
+     * @var array{id: int, codigo: string, nombre: string}|null
+     */
+    #[Locked]
+    public ?array $skuDuplicado = null;
+
     public array $form = [];
 
     public array $imagenes = [];
@@ -128,7 +136,7 @@ class Index extends Component
 
     public function cerrar(): void
     {
-        $this->reset('formOpen', 'form', 'imagenes', 'imagenesExistentes', 'video', 'editando', 'detalle');
+        $this->reset('formOpen', 'form', 'imagenes', 'imagenesExistentes', 'video', 'editando', 'detalle', 'skuDuplicado');
         $this->resetValidation();
     }
 
@@ -214,32 +222,45 @@ class Index extends Component
         }
     }
 
-    /** Autocompleta el formulario desde el SKU local o desde Open Food Facts. */
+    /**
+     * Recibe el SKU detectado por la cámara del dispositivo y busca coincidencias.
+     */
+    public function codigoEscaneado(string $codigo): void
+    {
+        $codigo = mb_substr(trim($codigo), 0, 50);
+        if ($codigo === '') {
+            return;
+        }
+
+        $this->form['codigo'] = $codigo;
+        $this->resetValidation('form.codigo');
+        $this->buscarCodigo();
+    }
+
+    /** Busca el SKU en el catálogo local o en Open Food Facts si no existe. */
     public function buscarCodigo(): void
     {
+        $this->skuDuplicado = null;
+        $this->resetValidation('form.codigo');
+
         $codigo = trim((string) ($this->form['codigo'] ?? ''));
         if ($codigo === '') {
             return;
         }
 
-        $producto = Producto::where('codigo', $codigo)
-            ->with(['categoria', 'inventarios', 'skus.valores.varianteValor'])
+        $producto = Producto::with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
+            ->where('codigo', $codigo)
             ->first();
         if ($producto !== null) {
-            $decimales = $this->decimalesMoneda();
-            foreach (['nombre', 'descripcion', 'categoria_id', 'precio_compra', 'precio_venta', 'stock_minimo', 'unidad_medida'] as $campo) {
-                $valor = $producto->{$campo};
-                if (in_array($campo, ['precio_compra', 'precio_venta'], true)) {
-                    $valor = $this->normalizarNumero($valor, $decimales);
-                } elseif ($campo === 'stock_minimo') {
-                    $valor = $this->normalizarCantidad($valor, $producto);
-                }
-                $this->form[$campo] = $valor;
+            if ($this->editando !== null && $producto->id === $this->editando) {
+                return;
             }
-            $this->form['warehouse_ids'] = $producto->inventarios->pluck('almacen_id')->filter()->values()->all();
-            $this->form['tiene_variantes'] = (bool) $producto->tiene_variantes;
-            $this->mensaje = 'Datos del SKU '.$codigo.' cargados.';
-            $this->resetValidation();
+
+            $this->skuDuplicado = [
+                'id' => $producto->id,
+                'codigo' => (string) $producto->codigo,
+                'nombre' => $producto->nombre,
+            ];
 
             return;
         }
@@ -256,6 +277,66 @@ class Index extends Component
         }
 
         $this->addError('form.codigo', 'SKU no registrado. Puedes completar el producto manualmente.');
+    }
+
+    /**
+     * Autocompleta el formulario con los datos del producto dueño del SKU.
+     */
+    public function autocompletarSkuDuplicado(): void
+    {
+        if ($this->skuDuplicado === null) {
+            return;
+        }
+
+        $producto = Producto::with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
+            ->find($this->skuDuplicado['id']);
+
+        if ($producto === null) {
+            $this->ingresarSkuManualmente();
+
+            return;
+        }
+
+        $this->aplicarProductoAlFormulario($producto);
+        $this->skuDuplicado = null;
+        $this->resetValidation();
+        $this->mensaje = 'Datos del SKU '.$producto->codigo.' cargados.';
+    }
+
+    /**
+     * Cierra el aviso de SKU registrado manteniendo el código escaneado.
+     */
+    public function ingresarSkuManualmente(): void
+    {
+        $this->skuDuplicado = null;
+        $this->resetValidation('form.codigo');
+    }
+
+    private function aplicarProductoAlFormulario(Producto $producto): void
+    {
+        $decimales = $this->decimalesMoneda();
+        $form = $this->formDesdeProducto($producto);
+        $form['codigo'] = $producto->codigo ?? ($this->form['codigo'] ?? '');
+
+        $form['skus'] = $producto->skus->map(function ($sku) use ($producto, $decimales): array {
+            $etiqueta = $sku->valores
+                ->map(fn ($valor) => $valor->varianteValor?->valor)
+                ->filter()
+                ->implode(' / ');
+
+            return [
+                'sku' => $sku->sku,
+                'precio_venta' => $this->normalizarNumero($sku->precio_venta ?? $producto->precio_venta, $decimales),
+                'precio_compra' => $this->normalizarNumero($sku->precio_compra ?? $producto->precio_compra, $decimales),
+                'stock' => $this->normalizarCantidad($sku->stock ?? 0, $producto),
+                'stock_minimo' => $this->normalizarCantidad($sku->stock_minimo ?? $producto->stock_minimo ?? 0, $producto),
+                'almacen_id' => '',
+                'variante_valores' => $sku->valores->pluck('variante_valor_id')->filter()->values()->all(),
+                'etiqueta' => $etiqueta !== '' ? $etiqueta : $sku->sku,
+            ];
+        })->all();
+
+        $this->form = $form;
     }
 
     public function guardar(ProductoController $controller): void
@@ -437,6 +518,13 @@ class Index extends Component
             }
             $form[$campo] = $valor;
         }
+        $form['fecha_vencimiento'] = $producto->fecha_vencimiento?->format('Y-m-d') ?? '';
+        $form['categoria_id'] = $producto->categoria_id ?? '';
+        $form['envase_producto_id'] = $producto->envase_producto_id ?? '';
+        $form['envio_gratis_comuna'] = $producto->envio_gratis_comuna ?? '';
+        $form['tipo_envase'] = $producto->tipo_envase ?? '';
+        $form['unidad_medida'] = $producto->unidad_medida ?? 'unidad';
+        $form['descripcion'] = $producto->descripcion ?? '';
         $form['warehouse_ids'] = $producto->inventarios->pluck('almacen_id')->filter()->values()->all();
         $form['variante_ids'] = $producto->productoVariantes->pluck('variante_id')->filter()->values()->all();
         $form['activo'] = (bool) $producto->activo;

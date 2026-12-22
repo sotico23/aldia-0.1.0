@@ -26,15 +26,28 @@ class SystemSettingsConnectionCheck
             'redis' => $this->redis($values) ? 'Redis respondió al comando PING.' : null,
             'reverb' => $this->reverb($values) ? 'Reverb aceptó las credenciales de su API.' : null,
             'aws' => $this->s3($values),
-            'pushy' => filled($values['PUSHY_SECRET_API_KEY'])
-                && $this->http()->get('https://api.pushy.me/topics/redcliente-connection-check', [
-                    'api_key' => $values['PUSHY_SECRET_API_KEY'],
-                ])->json('subscribers') !== null ? 'Pushy aceptó la clave de la aplicación.' : null,
+            'pushy' => $this->pushy($values['PUSHY_SECRET_API_KEY'] ?? null),
+            'pushy_eats' => $this->pushy($values['PUSHY_EATS_SECRET_API_KEY'] ?? null),
             'openrouter' => filled($values['OPENROUTER_API_KEY'])
                 && $this->http()->withToken($values['OPENROUTER_API_KEY'])->get('https://openrouter.ai/api/v1/key')->json('data') !== null
                     ? 'OpenRouter aceptó la clave de API.' : null,
             'sii' => $this->sii($values) ? 'Los endpoints de certificación y producción del SII respondieron.' : null,
         };
+    }
+
+    private function pushy(?string $secretApiKey): ?string
+    {
+        if (blank($secretApiKey)) {
+            return null;
+        }
+
+        $response = $this->http()->get('https://api.pushy.me/topics/redcliente-connection-check', [
+            'api_key' => $secretApiKey,
+        ]);
+
+        return $response->successful() && $response->json('subscribers') !== null
+            ? 'Pushy aceptó la clave de la aplicación.'
+            : null;
     }
 
     private function queue(array $values): ?string

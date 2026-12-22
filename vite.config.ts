@@ -12,6 +12,7 @@ export default defineConfig({
                 'resources/js/app.tsx',
                 'resources/js/system-settings.ts',
                 'resources/js/livewire-notifications.ts',
+                'resources/js/livewire-sku-scanner.ts',
                 'resources/js/ticket-termico.ts',
             ],
             ssr: 'resources/js/ssr.tsx',
