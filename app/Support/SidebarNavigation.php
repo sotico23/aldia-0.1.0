@@ -44,6 +44,12 @@ class SidebarNavigation
         $visible = [];
 
         foreach ($items as $item) {
+            if (($item['requires_active_store'] ?? false) && ! $user?->publicProfile?->is_active) {
+                continue;
+            }
+
+            unset($item['requires_active_store']);
+
             if (isset($item['permission']) && ! self::allows($user, $item['permission'])) {
                 continue;
             }

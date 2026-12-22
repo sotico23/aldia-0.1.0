@@ -59,9 +59,24 @@ test('el derecho muestra la identidad autenticada y filtra las acciones', functi
     Livewire::test(AppRightSidebar::class)
         ->assertSee('Visitante autenticado')->assertSee('visitante@example.com')
         ->assertSee('Perfil Social')->assertSee('Marketplace')->assertSee('Recompensas')
+        ->assertSee('Solicitar / anunciar mi tienda')
         ->assertSee('Mensajes del Chat')->assertSee('Notificaciones sociales')
         ->assertDontSee('Ver mi Perfil Público')
         ->assertDontSee('Gestión SII')->assertDontSee('Conexiones API')->assertDontSee('Automatiza tu negocio');
+});
+
+test('el acceso para anunciar tienda solo aparece si el perfil público está activo', function () {
+    $inactiveUser = sidebarUser();
+    $inactiveUser->setRelation('publicProfile', new PublicProfile(['slug' => 'inactiva', 'is_active' => false]));
+    $this->actingAs($inactiveUser);
+
+    Livewire::test(AppRightSidebar::class)->assertDontSee('Solicitar / anunciar mi tienda');
+
+    $activeUser = sidebarUser();
+    $activeUser->setRelation('publicProfile', new PublicProfile(['slug' => 'activa', 'is_active' => true]));
+    $this->actingAs($activeUser);
+
+    Livewire::test(AppRightSidebar::class)->assertSee('Solicitar / anunciar mi tienda');
 });
 
 test('master conserva acceso a todos los grupos del menu izquierdo', function () {

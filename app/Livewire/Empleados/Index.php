@@ -11,6 +11,7 @@ use App\Models\Almacen;
 use App\Models\Empleado;
 use App\Models\Repartidor;
 use App\Models\Vehiculo;
+use App\Services\RoleDelegationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -22,7 +23,6 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Maatwebsite\Excel\Facades\Excel;
-use Spatie\Permission\Models\Role;
 
 #[Title('Empleados')]
 class Index extends Component
@@ -189,9 +189,39 @@ class Index extends Component
 
     public function render(): View
     {
+        /** @var \App\Models\User $actor */
+        $actor = auth()->user();
+        $roleDelegation = app(RoleDelegationService::class);
         $busqueda = '%'.SearchHelper::escapeLike(mb_substr(trim($this->busqueda), 0, 120)).'%';
-        $ownerId = auth()->user()->getOwnerId();
+        $ownerId = $actor->getOwnerId();
         $vehiculoFormId = (int) ($this->form['vehiculo_id'] ?? 0);
+
+        $empleadoEnEdicion = $this->empleadoId !== null
+            ? $this->empleados()
+                ->with(['user.roles.permissions', 'user.permissions', 'user.repartidor'])
+                ->find($this->empleadoId)
+            : null;
+        $usuarioEnEdicion = $empleadoEnEdicion?->user;
+        $cuentaBloqueada = $usuarioEnEdicion !== null
+            && ! $roleDelegation->canManageTargetAccount($actor, $usuarioEnEdicion);
+        $rolActualNombre = $usuarioEnEdicion?->roles->pluck('name')->join(', ') ?? '';
+        $puedeAsignarRepartidor = $roleDelegation->canAssignDriverRole($actor);
+
+        $roles = collect();
+        if ($this->formulario && ($this->form['crear_usuario'] ?? false)) {
+            $roles = $roleDelegation->selectableEmployeeRoles($actor);
+
+            if ($usuarioEnEdicion !== null && ! $cuentaBloqueada) {
+                $roleIdsDisponibles = $roles->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+                $rolesActualesFaltantes = $usuarioEnEdicion->roles
+                    ->reject(fn ($role): bool => in_array((int) $role->id, $roleIdsDisponibles, true))
+                    ->each(fn ($role) => $role->loadMissing('permissions'));
+
+                if ($rolesActualesFaltantes->isNotEmpty()) {
+                    $roles = $roles->concat($rolesActualesFaltantes)->sortBy('name')->values();
+                }
+            }
+        }
 
         return view('livewire.empleados.index', [
             'empleadoDetalle' => $this->detalle === null
@@ -216,8 +246,10 @@ class Index extends Component
                     }
                 })
                 ->orderBy('placa')->get(['id', 'placa', 'marca', 'modelo']),
-            'roles' => $this->formulario && ($this->form['crear_usuario'] ?? false)
-                ? Role::where('owner_id', $ownerId)->orderBy('name')->get(['id', 'name']) : collect(),
+            'roles' => $roles,
+            'cuentaBloqueada' => $cuentaBloqueada,
+            'rolActualNombre' => $rolActualNombre,
+            'puedeAsignarRepartidor' => $puedeAsignarRepartidor,
         ])->layout('components.app-layout', [
             'breadcrumbs' => [['title' => 'Empleados', 'href' => route('empleados.index')]],
         ]);

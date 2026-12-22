@@ -523,4 +523,16 @@ class PermissionHelper
 
         return self::buildGroupedBySidebar($permissions);
     }
+
+    /**
+     * @param  list<int>  $allowedIds
+     */
+    public static function getGroupedPermissionsByIdsForModuleSubgroupResource(array $allowedIds): array
+    {
+        $permissions = $allowedIds === []
+            ? collect()
+            : Permission::whereIn('id', $allowedIds)->get();
+
+        return self::buildGroupedByModuleSubgroupResource($permissions);
+    }
 }

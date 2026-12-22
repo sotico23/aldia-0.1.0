@@ -3,8 +3,8 @@
 namespace App\Http\Requests\Backend;
 
 use App\Models\Almacen;
-use App\Models\Role;
 use App\Models\Vehiculo;
+use App\Services\RoleDelegationService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -20,7 +20,12 @@ class StoreEmpleadoRequest extends FormRequest
      */
     public function rules(): array
     {
-        $ownerId = $this->user()?->getOwnerId();
+        $user = $this->user() ?? auth()->user();
+        $ownerId = $user?->getOwnerId();
+        $roleDelegation = app(RoleDelegationService::class);
+        $selectableRoleIds = $user
+            ? $roleDelegation->selectableEmployeeRoles($user)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()
+            : [];
 
         return [
             'nombre' => ['required', 'string', 'max:255'],
@@ -62,7 +67,15 @@ class StoreEmpleadoRequest extends FormRequest
             'estado' => ['required', 'string', 'max:50'],
             'notas' => ['nullable', 'string'],
             'crear_usuario' => ['nullable', 'boolean'],
-            'es_repartidor' => ['nullable', 'boolean'],
+            'es_repartidor' => [
+                'nullable',
+                'boolean',
+                function (string $attribute, mixed $value, \Closure $fail) use ($user, $roleDelegation): void {
+                    if ($value && $user && ! $roleDelegation->canAssignDriverRole($user)) {
+                        $fail('No tienes permiso para habilitar usuarios como repartidor.');
+                    }
+                },
+            ],
             'usa_vehiculo_personal' => ['nullable', 'boolean'],
             'vehiculo_id' => [
                 'nullable',
@@ -81,7 +94,7 @@ class StoreEmpleadoRequest extends FormRequest
                 'nullable',
                 'integer',
                 'exists:roles,id',
-                Rule::in(Role::where('owner_id', $ownerId)->pluck('id')),
+                Rule::in($selectableRoleIds),
             ],
         ];
     }
@@ -100,6 +113,7 @@ class StoreEmpleadoRequest extends FormRequest
             'almacen_id.exists' => 'El almacén seleccionado no existe.',
             'rol_id.required' => 'El rol es obligatorio cuando se crea un usuario.',
             'rol_id.exists' => 'El rol seleccionado no existe.',
+            'rol_id.in' => 'El rol seleccionado no está disponible dentro de tu alcance.',
             'vehiculo_id.in' => 'El vehículo seleccionado no está disponible o no pertenece a tu empresa.',
         ];
     }

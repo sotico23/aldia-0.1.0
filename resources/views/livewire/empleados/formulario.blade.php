@@ -86,21 +86,40 @@
 
                 <fieldset class="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
                     <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-amber-700">Acceso a la plataforma</legend>
-                    <label class="flex gap-2 text-sm text-amber-900"><input type="checkbox" wire:model.live="form.crear_usuario" @disabled($form['es_repartidor'])> Habilitar acceso</label>
-                    <label class="flex gap-2 text-sm text-amber-900"><input type="checkbox" wire:model.live="form.es_repartidor"> Habilitar como repartidor</label>
+                    @if($cuentaBloqueada)
+                        <p class="rounded-lg border border-amber-300 bg-amber-100/60 p-3 text-xs text-amber-900" role="status">
+                            Esta cuenta tiene un rol fuera de tu alcance. Puedes editar sus datos laborales, pero no puedes modificar su rol, contraseña ni acceso.
+                        </p>
+                    @endif
+                    <label class="flex gap-2 text-sm text-amber-900"><input type="checkbox" wire:model.live="form.crear_usuario" @disabled($form['es_repartidor'] || $cuentaBloqueada)> Habilitar acceso</label>
+                    <label class="flex gap-2 text-sm text-amber-900"><input type="checkbox" wire:model.live="form.es_repartidor" @disabled($cuentaBloqueada || ! $puedeAsignarRepartidor)> Habilitar como repartidor</label>
+                    @if(! $cuentaBloqueada && ! $puedeAsignarRepartidor && ! ($form['es_repartidor'] ?? false))
+                        <p class="text-xs text-amber-700">No tienes permisos para asignar el rol de repartidor.</p>
+                    @endif
                     @if($form['crear_usuario'])
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <label class="space-y-1 text-sm">Contraseña
-                                <input class="{{ $input }}" type="password" wire:model="form.password" autocomplete="new-password" minlength="6">
+                                <input class="{{ $input }}" type="password" wire:model="form.password" autocomplete="new-password" minlength="6" @disabled($cuentaBloqueada)>
                             </label>
                             @unless($form['es_repartidor'])
                                 <label class="space-y-1 text-sm">Rol
-                                    <select class="{{ $input }}" wire:model="form.rol_id" required>
-                                        <option value="">Seleccionar rol</option>
-                                        @foreach($roles as $rol)
-                                            <option value="{{ $rol->id }}">{{ $rol->name }}</option>
-                                        @endforeach
-                                    </select>
+                                    @if($cuentaBloqueada)
+                                        <select class="{{ $input }}" disabled>
+                                            <option>{{ $rolActualNombre ?: 'Sin rol asignado' }}</option>
+                                        </select>
+                                    @elseif($roles->isEmpty())
+                                        <select class="{{ $input }}" disabled>
+                                            <option value="">Sin roles disponibles</option>
+                                        </select>
+                                        <span class="block text-xs text-amber-700">No hay roles disponibles dentro de tu alcance.</span>
+                                    @else
+                                        <select class="{{ $input }}" wire:model="form.rol_id" required>
+                                            <option value="">Seleccionar rol</option>
+                                            @foreach($roles as $rol)
+                                                <option value="{{ $rol->id }}">{{ $rol->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    @endif
                                 </label>
                             @endunless
                         </div>
@@ -111,11 +130,11 @@
                     <fieldset class="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                         <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-emerald-700">Vehículo del repartidor</legend>
                         <label class="flex gap-2 text-sm text-emerald-900">
-                            <input type="checkbox" wire:model.live="form.usa_vehiculo_personal">
+                            <input type="checkbox" wire:model.live="form.usa_vehiculo_personal" @disabled($cuentaBloqueada)>
                             Usará vehículo personal
                         </label>
                         <label class="space-y-1 text-sm text-emerald-900">Vehículo de flota
-                            <select class="{{ $input }}" wire:model="form.vehiculo_id" @disabled($form['usa_vehiculo_personal'] ?? false)>
+                            <select class="{{ $input }}" wire:model="form.vehiculo_id" @disabled(($form['usa_vehiculo_personal'] ?? false) || $cuentaBloqueada)>
                                 <option value="">Sin vehículo de flota</option>
                                 @foreach($vehiculos as $vehiculo)
                                     <option value="{{ $vehiculo->id }}">

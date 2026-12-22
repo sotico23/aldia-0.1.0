@@ -7,14 +7,15 @@ use App\Http\Controllers\Controller;
 use App\Models\PublicProfile;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\RoleDelegationService;
 use App\Services\UserPurgeService;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Permission\Models\Permission;
@@ -23,7 +24,10 @@ use Throwable;
 
 class UsuarioRolController extends Controller
 {
-    public function __construct(private readonly UserPurgeService $userPurgeService) {}
+    public function __construct(
+        private readonly UserPurgeService $userPurgeService,
+        private readonly RoleDelegationService $roleDelegation,
+    ) {}
 
     public function index(): Response
     {
@@ -31,8 +35,9 @@ class UsuarioRolController extends Controller
         $user = auth()->user();
 
         $userLevel = $user->highestRoleLevel();
-        $ownerId = $user->getOwnerId();
         $isMaster = $user->hasRole('Master');
+        $isPrivileged = $this->roleDelegation->isPrivileged($user);
+        $delegablePermissionIds = $this->roleDelegation->delegablePermissionIds($user);
 
         // Obtain visible users
         $usuarios = User::visibles()
@@ -41,42 +46,36 @@ class UsuarioRolController extends Controller
             ->get()
             ->each(fn (User $visibleUser) => $visibleUser->setAttribute('is_owner', $visibleUser->isOwnerAccount()));
 
-        // System roles (owner_id = null): filtered by level for non-Master
-        $systemQuery = Role::with('permissions')
-            ->whereNull('owner_id')
-            ->orderBy('name');
+        $roles = $this->roleDelegation->visibleRoles($user)
+            ->each(function (Role $role) use ($user): void {
+                $canManage = $this->roleDelegation->canManageRole($user, $role);
+                $role->setAttribute('can_edit', $canManage);
+                $role->setAttribute('can_delete', $canManage);
+            });
 
-        if (! $isMaster && $userLevel > 0) {
-            $systemQuery->where('level', '>', $userLevel);
-        }
-
-        // Master includes roles from every business; other users keep their tenant scope.
-        $customRoles = Role::with('permissions')
-            ->whereNotNull('owner_id')
-            ->when(! $isMaster, fn (Builder $query): Builder => $query->where('owner_id', $ownerId))
+        $permissions = Permission::query()
+            ->whereIn('id', $delegablePermissionIds)
             ->orderBy('name')
             ->get();
 
-        $roles = $systemQuery->get()->concat($customRoles);
-
-        $permissions = Permission::orderBy('name')->get();
-
-        // Map assignments
-        $asignaciones = $usuarios->flatMap(function ($user) {
-            return $user->roles->map(function ($role) use ($user) {
-                return [
-                    'id' => $user->id.'-'.$role->id,
-                    'user_id' => $user->id,
-                    'user_name' => $user->name,
-                    'user_avatar' => $user->profilePhotoUrl(),
-                    'role_id' => $role->id,
-                    'role_name' => $role->name,
-                    'type' => 'role',
-                    'permissions' => $role->permissions->map(function ($p) {
-                        return ['id' => $p->id, 'name' => $p->name];
-                    }),
-                ];
-            });
+        // Map assignments, hiding roles outside the actor's delegated scope.
+        $asignaciones = $usuarios->flatMap(function (User $visibleUser) use ($user) {
+            return $visibleUser->roles
+                ->filter(fn (Role $role): bool => $this->roleDelegation->canViewRole($user, $role))
+                ->map(function (Role $role) use ($visibleUser) {
+                    return [
+                        'id' => $visibleUser->id.'-'.$role->id,
+                        'user_id' => $visibleUser->id,
+                        'user_name' => $visibleUser->name,
+                        'user_avatar' => $visibleUser->profilePhotoUrl(),
+                        'role_id' => $role->id,
+                        'role_name' => $role->name,
+                        'type' => 'role',
+                        'permissions' => $role->permissions->map(function ($permission) {
+                            return ['id' => $permission->id, 'name' => $permission->name];
+                        }),
+                    ];
+                });
         });
 
         // Master: fetch all users across all tenants for the Master panel
@@ -106,17 +105,15 @@ class UsuarioRolController extends Controller
             'usuarios' => $usuarios,
             'roles' => $roles,
             'permisos' => $permissions,
-            'grouped_permissions' => $isMaster
-                ? PermissionHelper::getGroupedPermissions()
-                : PermissionHelper::getGroupedPermissionsForUser($user),
-            'grouped_permissions_by_resource' => $isMaster
-                ? PermissionHelper::getGroupedPermissionsByModuleSubgroupResource()
-                : PermissionHelper::getGroupedPermissionsForUserByModuleSubgroupResource($user),
+            'grouped_permissions' => PermissionHelper::getGroupedPermissionsFiltered($delegablePermissionIds),
+            'grouped_permissions_by_resource' => PermissionHelper::getGroupedPermissionsByIdsForModuleSubgroupResource($delegablePermissionIds),
             'usuariosRoles' => $asignaciones,
             'publicProfiles' => $userLevel <= 1
                 ? PublicProfile::with('user')->orderBy('title')->get()
                 : [],
             'is_master' => $isMaster,
+            'can_manage_roles' => $this->roleDelegation->canCreateRole($user),
+            'has_full_role_access' => $isPrivileged,
             'can_delete_users' => $user->canDeletePlatformUsers(),
             'user_level' => $userLevel,
             'current_user_id' => $user->id,
@@ -208,12 +205,13 @@ class UsuarioRolController extends Controller
     public function store(Request $request)
     {
         $currentUser = $request->user();
+        $isPrivileged = $this->roleDelegation->isPrivileged($currentUser);
         abort_unless($currentUser->can('admin.usuarios.edit'), 403);
 
         $permissionRules = ['nullable', 'integer', 'exists:permissions,id'];
 
-        if (! $currentUser->hasRole('Master')) {
-            $permissionRules[] = Rule::in($this->delegablePermissionIds($currentUser));
+        if (! $isPrivileged) {
+            $permissionRules[] = Rule::in($this->roleDelegation->delegablePermissionIds($currentUser));
         }
 
         $validated = $request->validate([
@@ -227,31 +225,30 @@ class UsuarioRolController extends Controller
         $ownerId = $currentUser->getOwnerId();
 
         // Prevent editing users of equal or higher level
-        if ($currentUserLevel > 0 && $user->highestRoleLevel() <= $currentUserLevel) {
+        if (! $isPrivileged && $currentUserLevel > 0 && $user->highestRoleLevel() <= $currentUserLevel) {
             abort(403, 'No tienes permiso para modificar a un usuario de este nivel.');
         }
 
-        // Only Master can manage users outside their owner_id
-        if (! $currentUser->hasRole('Master') && $user->getOwnerId() !== $ownerId) {
+        // Only privileged users can manage users outside their owner_id
+        if (! $isPrivileged && $user->getOwnerId() !== $ownerId) {
             abort(403, 'No puedes modificar usuarios de otro negocio.');
+        }
+
+        if (! $isPrivileged && ! $this->roleDelegation->canManageTargetAccount($currentUser, $user)) {
+            abort(403, 'No puedes modificar un usuario con roles fuera de tu alcance.');
         }
 
         if (! empty($validated['rol_id'])) {
             $role = Role::findById($validated['rol_id']);
 
-            if ($currentUserLevel > 0 && $role->level <= $currentUserLevel) {
+            if (! $isPrivileged && $currentUserLevel > 0 && $role->level <= $currentUserLevel) {
                 abort(403, 'No tienes permiso para asignar este rol.');
             }
 
-            // Block assigning roles from other tenants
-            if (! $role->isSystem() && $role->owner_id !== $ownerId) {
-                abort(403, 'Este rol pertenece a otro negocio.');
-            }
-
-            abort_if(
-                ! $currentUser->hasRole('Master')
-                    && $role->permissions()->whereNotIn('permissions.id', $this->delegablePermissionIds($currentUser))->exists(),
-                403
+            abort_unless(
+                $this->roleDelegation->canAssignRole($currentUser, $role),
+                403,
+                'No puedes asignar un rol fuera de tu alcance.'
             );
 
             $user->assignRole($role);
@@ -273,23 +270,22 @@ class UsuarioRolController extends Controller
 
     public function storeRole(Request $request): RedirectResponse
     {
+        /** @var User $currentUser */
         $currentUser = auth()->user();
 
-        if (! $currentUser->hasRole('Master') && ! $currentUser->can('admin.roles.custom')) {
-            abort(403, 'No tienes permiso para crear roles.');
-        }
+        abort_unless($this->roleDelegation->canCreateRole($currentUser), 403, 'No tienes permiso para crear roles.');
 
         $validated = $request->validate([
             'name' => 'required|string|unique:roles,name',
             'permissions' => 'nullable|array',
+            'permissions.*' => 'integer|exists:permissions,id',
         ]);
 
-        // Non-Master: filter permissions to only what the user has
-        $permissionsToAssign = $validated['permissions'] ?? [];
-        $userPermissionIds = $this->delegablePermissionIds($currentUser);
-        if (! $currentUser->hasRole('Master')) {
-            $permissionsToAssign = array_values(array_intersect($permissionsToAssign, $userPermissionIds));
-        }
+        $permissionsToAssign = array_map('intval', $validated['permissions'] ?? []);
+        $this->roleDelegation->validateGrantablePermissions($currentUser, $permissionsToAssign);
+
+        $allowedPermissionIds = $this->roleDelegation->delegablePermissionIds($currentUser);
+        $permissionsToAssign = $this->appendDashboardPermission($permissionsToAssign, $allowedPermissionIds);
 
         // Force level: at least the user's level + 1, minimum 3
         $userLevel = $currentUser->highestRoleLevel();
@@ -297,19 +293,12 @@ class UsuarioRolController extends Controller
 
         $role = Role::create([
             'name' => $validated['name'],
-            'owner_id' => $currentUser->hasRole('Master') ? null : $currentUser->getOwnerId(),
+            'owner_id' => $this->roleDelegation->isPrivileged($currentUser) ? null : $currentUser->getOwnerId(),
             'created_by' => $currentUser->id,
             'level' => $roleLevel,
         ]);
 
         if (! empty($permissionsToAssign)) {
-            // Always include "ver dashboard" so users with this role can access the main layout
-            $dashboardPermission = Permission::where('name', 'ver dashboard')->first();
-            if ($dashboardPermission && ! in_array($dashboardPermission->id, $permissionsToAssign)
-                && ($currentUser->hasRole('Master') || in_array($dashboardPermission->id, $userPermissionIds, true))) {
-                $permissionsToAssign[] = $dashboardPermission->id;
-            }
-
             $role->givePermissionTo($permissionsToAssign);
         }
 
@@ -320,52 +309,35 @@ class UsuarioRolController extends Controller
 
     public function updateRole(Request $request, Role $role): RedirectResponse
     {
+        /** @var User $currentUser */
         $currentUser = auth()->user();
 
-        // System roles: only Master can edit
-        if ($role->isSystem() && ! $currentUser->hasRole('Master')) {
-            abort(403, 'No puedes modificar roles del sistema.');
-        }
-
-        // Custom roles: check permission + ownership
-        if (! $role->isSystem()) {
-            if (! $currentUser->hasRole('Master') && ! $currentUser->can('admin.roles.custom')) {
-                abort(403, 'No tienes permiso para modificar roles.');
-            }
-
-            if (! $currentUser->hasRole('Master') && (int) $role->owner_id !== $currentUser->getOwnerId()) {
-                abort(403, 'Este rol pertenece a otro negocio.');
-            }
-
-            abort_if(! $currentUser->hasRole('Master') && $role->level <= $currentUser->highestRoleLevel(), 403);
-        }
+        abort_unless(
+            $this->roleDelegation->canManageRole($currentUser, $role),
+            403,
+            'No tienes permiso para modificar este rol.'
+        );
 
         $validated = $request->validate([
             'name' => 'nullable|string|unique:roles,name,'.$role->id,
             'permissions' => 'nullable|array',
+            'permissions.*' => 'integer|exists:permissions,id',
         ]);
+
+        $hasPermissionsPayload = $request->has('permissions');
+        $permissionsToSync = array_map('intval', $validated['permissions'] ?? []);
+
+        if ($hasPermissionsPayload) {
+            $this->roleDelegation->validateGrantablePermissions($currentUser, $permissionsToSync);
+        }
 
         if ($request->filled('name')) {
             $role->update(['name' => $validated['name']]);
         }
-        if ($request->has('permissions')) {
-            $permissionsToSync = $validated['permissions'] ?? [];
 
-            // Non-Master: filter permissions to only what the user has
-            $userPermissionIds = $this->delegablePermissionIds($currentUser);
-            if (! $currentUser->hasRole('Master')) {
-                $permissionsToSync = array_values(array_intersect($permissionsToSync, $userPermissionIds));
-            }
-
-            // Ensure "ver dashboard" is always included when there are permissions assigned
-            if (! empty($permissionsToSync)) {
-                $dashboardPermission = Permission::where('name', 'ver dashboard')->first();
-                if ($dashboardPermission && ! in_array($dashboardPermission->id, $permissionsToSync)
-                    && ($currentUser->hasRole('Master') || in_array($dashboardPermission->id, $userPermissionIds, true))) {
-                    $permissionsToSync[] = $dashboardPermission->id;
-                }
-            }
-
+        if ($hasPermissionsPayload) {
+            $allowedPermissionIds = $this->roleDelegation->delegablePermissionIds($currentUser);
+            $permissionsToSync = $this->appendDashboardPermission($permissionsToSync, $allowedPermissionIds);
             $role->syncPermissions($permissionsToSync);
         }
 
@@ -376,36 +348,40 @@ class UsuarioRolController extends Controller
 
     public function destroyRole(Role $role): RedirectResponse
     {
+        /** @var User $currentUser */
         $currentUser = auth()->user();
 
-        if ($role->isSystem() && ! $currentUser->hasRole('Master')) {
-            abort(403, 'No puedes eliminar roles del sistema.');
-        }
-
-        if (! $role->isSystem()) {
-            if (! $currentUser->hasRole('Master') && ! $currentUser->can('admin.roles.custom')) {
-                abort(403, 'No tienes permiso para eliminar roles.');
-            }
-
-            if (! $currentUser->hasRole('Master') && (int) $role->owner_id !== $currentUser->getOwnerId()) {
-                abort(403, 'Este rol pertenece a otro negocio.');
-            }
-
-            abort_if(! $currentUser->hasRole('Master') && $role->level <= $currentUser->highestRoleLevel(), 403);
-        }
+        abort_unless(
+            $this->roleDelegation->canManageRole($currentUser, $role),
+            403,
+            'No tienes permiso para eliminar este rol.'
+        );
 
         $role->delete();
 
         return redirect()->route('usuarios-roles.index')->with('success', 'Rol eliminado.');
     }
 
-    /** @return list<int> */
-    private function delegablePermissionIds(User $actor): array
+    /**
+     * @param  list<int>  $permissionIds
+     * @param  list<int>  $allowedPermissionIds
+     * @return list<int>
+     */
+    private function appendDashboardPermission(array $permissionIds, array $allowedPermissionIds): array
     {
-        return $actor->getAllPermissions()
-            ->reject(fn (Permission $permission): bool => str_starts_with($permission->name, 'admin.'))
-            ->pluck('id')
-            ->all();
+        if ($permissionIds === []) {
+            return [];
+        }
+
+        $dashboardPermission = Permission::where('name', 'ver dashboard')->first();
+
+        if ($dashboardPermission
+            && ! in_array($dashboardPermission->id, $permissionIds, true)
+            && in_array($dashboardPermission->id, $allowedPermissionIds, true)) {
+            $permissionIds[] = $dashboardPermission->id;
+        }
+
+        return array_values(array_unique($permissionIds));
     }
 
     public function storePermission(Request $request): RedirectResponse
@@ -441,22 +417,30 @@ class UsuarioRolController extends Controller
     {
         $parts = explode('-', $id);
         if (count($parts) === 2) {
-            $user = User::visibles()->find($parts[0]);
+            $user = User::visibles()->with('roles', 'permissions')->find($parts[0]);
             $role = Role::findById($parts[1]);
+            /** @var User $currentUser */
             $currentUser = auth()->user();
+            $isPrivileged = $this->roleDelegation->isPrivileged($currentUser);
             $currentUserLevel = $currentUser->highestRoleLevel();
 
             if ($user && $role) {
-                if ($currentUserLevel > 0 && ($user->highestRoleLevel() <= $currentUserLevel || $role->level <= $currentUserLevel)) {
+                if (! $isPrivileged && $currentUserLevel > 0 && ($user->highestRoleLevel() <= $currentUserLevel || $role->level <= $currentUserLevel)) {
                     abort(403, 'No tienes permiso para quitar este rol o modificar a este usuario.');
                 }
 
-                if (! $currentUser->hasRole('Master') && $user->getOwnerId() !== $currentUser->getOwnerId()) {
+                if (! $isPrivileged && $user->getOwnerId() !== $currentUser->getOwnerId()) {
                     abort(403, 'No puedes modificar usuarios de otro negocio.');
                 }
 
-                if (! $role->isSystem() && $role->owner_id !== $currentUser->getOwnerId()) {
-                    abort(403, 'Este rol pertenece a otro negocio.');
+                abort_unless(
+                    $this->roleDelegation->canAssignRole($currentUser, $role),
+                    403,
+                    'No puedes quitar un rol fuera de tu alcance.'
+                );
+
+                if (! $isPrivileged && ! $this->roleDelegation->canManageTargetAccount($currentUser, $user)) {
+                    abort(403, 'No puedes modificar un usuario con roles fuera de tu alcance.');
                 }
 
                 $user->removeRole($role);

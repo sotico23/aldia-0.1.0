@@ -27,6 +27,7 @@ return [
         'title' => 'Marketplace', 'icon' => 'ShoppingCart',
         'items' => [
             ['title' => 'Ver Marketplace', 'href' => '/tienda'],
+            ['title' => 'Solicitar / anunciar mi tienda', 'href' => '/marketplace/anunciar', 'requires_active_store' => true],
             ['title' => 'Mis Pedidos', 'href' => '/mis-pedidos'],
             ['title' => 'Mis Ventas', 'href' => '/pedidos-recibidos', 'permission' => 'comercial.oportunidades.viewAny'],
             ['title' => 'Cupones de Descuento', 'href' => '/cupones', 'permission' => 'ventas.cupones.viewAny'],

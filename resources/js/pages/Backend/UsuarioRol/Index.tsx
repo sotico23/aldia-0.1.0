@@ -127,6 +127,8 @@ interface Role {
     owner_id: number | null;
     created_by: number | null;
     permissions: Permission[];
+    can_edit?: boolean;
+    can_delete?: boolean;
 }
 
 interface UsuarioRol {
@@ -178,6 +180,8 @@ interface Props {
     usuariosRoles: UsuarioRol[];
     publicProfiles: PublicProfile[];
     is_master: boolean;
+    can_manage_roles: boolean;
+    has_full_role_access: boolean;
     can_delete_users: boolean;
     user_level: number;
     current_user_id: number;
@@ -315,6 +319,8 @@ export default function Index({
     usuariosRoles,
     publicProfiles,
     is_master,
+    can_manage_roles,
+    has_full_role_access,
     can_delete_users,
     user_level,
     current_user_id,
@@ -325,7 +331,7 @@ export default function Index({
     const canCreate = hasPermission('admin.usuarios.create');
     const canEdit = hasPermission('admin.usuarios.edit');
     const canDelete = can_delete_users;
-    const canManageRoles = is_master || hasPermission('admin.roles.custom');
+    const canManageRoles = can_manage_roles;
     const canSeeTiendas = user_level <= 1;
 
     const [activeTab, setActiveTab] = useState('asignaciones');
@@ -471,13 +477,7 @@ export default function Index({
         );
     }, [roles, searchQuery]);
 
-    const manageableRoles = useMemo(
-        () =>
-            is_master
-                ? filteredRoles
-                : filteredRoles.filter((role) => role.owner_id !== null),
-        [filteredRoles, is_master],
-    );
+    const manageableRoles = filteredRoles;
 
     const getModuleSummary = (
         selectedIds: number[],
@@ -683,14 +683,8 @@ export default function Index({
 
     const filteredAssignRoles = useMemo(() => {
         const q = roleSearch.toLowerCase();
-        if (is_master) {
-            return roles.filter((r) => !q || r.name.toLowerCase().includes(q));
-        }
-        return roles.filter(
-            (r) =>
-                r.owner_id !== null && (!q || r.name.toLowerCase().includes(q)),
-        );
-    }, [roles, roleSearch, is_master]);
+        return roles.filter((r) => !q || r.name.toLowerCase().includes(q));
+    }, [roles, roleSearch]);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -1615,9 +1609,9 @@ export default function Index({
                         <div>
                             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
                                 <Shield className="h-4 w-4" />
-                                {is_master
+                                {has_full_role_access
                                     ? 'Todos los roles'
-                                    : 'Roles del negocio'}
+                                    : 'Roles dentro de tu alcance'}
                             </h3>
                             {manageableRoles.length > 0 ? (
                                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -1666,7 +1660,7 @@ export default function Index({
                                                             >
                                                                 <Eye className="h-3 w-3" />
                                                             </Button>
-                                                            {canManageRoles && (
+                                                            {role.can_edit && (
                                                                 <Button
                                                                     variant="ghost"
                                                                     size="icon"
@@ -1681,7 +1675,7 @@ export default function Index({
                                                                     <Pencil className="h-3 w-3" />
                                                                 </Button>
                                                             )}
-                                                            {canManageRoles && (
+                                                            {role.can_delete && (
                                                                 <Button
                                                                     variant="ghost"
                                                                     size="icon"
@@ -1766,10 +1760,12 @@ export default function Index({
                                 <div className="rounded-xl border border-dashed p-10 text-center">
                                     <Shield className="mx-auto mb-2 h-10 w-10 text-muted-foreground/30" />
                                     <p className="font-medium text-muted-foreground">
-                                        No hay roles personalizados aún
+                                        No hay roles dentro de tu alcance
                                     </p>
                                     <p className="mt-1 text-sm text-muted-foreground/60">
-                                        Crea un nuevo rol para tus usuarios.
+                                        {canManageRoles
+                                            ? 'Crea un nuevo rol con permisos que ya poseas.'
+                                            : 'No tienes roles visibles para gestionar.'}
                                     </p>
                                     {canManageRoles && (
                                         <Button
@@ -4295,16 +4291,18 @@ export default function Index({
                             })()}
                     </div>
                     <DialogFooter className="pt-3 sm:pt-4">
-                        <Button
-                            variant="outline"
-                            className="w-full gap-2 rounded-xl sm:w-auto"
-                            onClick={() => {
-                                if (viewingRole) openEditRole(viewingRole);
-                                setViewingRole(null);
-                            }}
-                        >
-                            <Pencil className="h-4 w-4" /> Editar Rol
-                        </Button>
+                        {viewingRole?.can_edit && (
+                            <Button
+                                variant="outline"
+                                className="w-full gap-2 rounded-xl sm:w-auto"
+                                onClick={() => {
+                                    if (viewingRole) openEditRole(viewingRole);
+                                    setViewingRole(null);
+                                }}
+                            >
+                                <Pencil className="h-4 w-4" /> Editar Rol
+                            </Button>
+                        )}
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
