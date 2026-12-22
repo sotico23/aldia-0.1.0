@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Bot\TransversalBotController;
 use App\Http\Controllers\Api\Bot\VentaBotController;
 use App\Http\Controllers\Api\Bot\VentaRapidaBotController;
 use App\Http\Controllers\Api\ChannelController;
+use App\Http\Controllers\Api\ClientNotificationController;
 use App\Http\Controllers\Api\Delivery\DeliveryOrdenController;
 use App\Http\Controllers\Api\Delivery\PushDeviceController;
 use App\Http\Controllers\Api\Delivery\RoadAlertController;
@@ -148,6 +149,9 @@ Route::prefix('v1/auth')->middleware(['throttle:api-auth'])->group(function () {
 });
 
 Route::prefix('v1')->middleware(['api-token', 'throttle:api'])->group(function (): void {
+    Route::get('notifications', [ClientNotificationController::class, 'index'])->name('api.v1.notifications.index');
+    Route::post('notifications/read-all', [ClientNotificationController::class, 'markAllRead'])->name('api.v1.notifications.read-all');
+    Route::post('notifications/{notification}/read', [ClientNotificationController::class, 'markRead'])->name('api.v1.notifications.read');
     Route::post('push-device', [PushDeviceController::class, 'store'])->name('api.v1.push-device.store');
     Route::delete('push-device', [PushDeviceController::class, 'destroy'])->name('api.v1.push-device.destroy');
 });
