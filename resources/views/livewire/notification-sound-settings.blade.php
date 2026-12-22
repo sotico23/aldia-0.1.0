@@ -11,7 +11,7 @@
         <section class="space-y-3" aria-labelledby="sounds-{{ $platform }}">
             <h2 id="sounds-{{ $platform }}" class="text-lg font-semibold">{{ $label }}</h2>
             <div class="grid gap-3 sm:grid-cols-2">
-                @foreach ($events as $event => $eventLabel)
+                @foreach ($eventsByPlatform[$platform] as $event => $eventLabel)
                     @php($field = "uploads.{$platform}.{$event}")
                     <form wire:key="sound-{{ $platform }}-{{ $event }}" wire:submit="saveSound('{{ $platform }}', '{{ $event }}')" class="min-w-0 space-y-3 rounded-xl border bg-card p-4">
                         <label for="audio-{{ $platform }}-{{ $event }}" class="block text-sm font-semibold">

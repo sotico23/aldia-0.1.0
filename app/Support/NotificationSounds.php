@@ -17,8 +17,24 @@ class NotificationSounds
     public const EVENTS = [
         'message' => 'Mensajes',
         'purchase' => 'Compras',
-        'assigned' => 'Pedidos asignados',
-        'pool' => 'Pedidos disponibles (pool)',
+        'order_status' => 'Cambio de estado',
+    ];
+
+    public const PLATFORM_EVENTS = [
+        'web' => [
+            'message' => 'Mensajes',
+            'purchase' => 'Compras',
+            'order_status' => 'Cambio de estado',
+        ],
+        'eats' => [
+            'message' => 'Mensajes',
+            'purchase' => 'Compras',
+            'order_status' => 'Cambio de estado',
+        ],
+        'drivers' => [
+            'assigned' => 'Pedidos asignados',
+            'pool' => 'Pedidos disponibles (pool)',
+        ],
     ];
 
     public const DIRECTORY = 'notification-sounds';
@@ -30,7 +46,8 @@ class NotificationSounds
         }
 
         return match ($type) {
-            'nuevo_pedido', 'actualizacion_pedido', 'pago_recibido', 'nueva_venta_pos' => 'purchase',
+            'actualizacion_pedido' => 'order_status',
+            'nuevo_pedido', 'pago_recibido', 'nueva_venta_pos' => 'purchase',
             'delivery_pedido_aceptado', 'delivery.order.assigned' => 'assigned',
             'delivery.pool.available' => 'pool',
             default => null,
@@ -40,12 +57,14 @@ class NotificationSounds
     /** @return array<string, array<string, string|null>> */
     public static function catalog(?string $event = null): array
     {
-        $events = $event === null ? array_keys(self::EVENTS) : [$event];
         $keys = [];
-        foreach (array_keys(self::PLATFORMS) as $platform) {
-            foreach ($events as $category) {
-                $keys[$platform][$category] = self::key($platform, $category);
+        foreach (self::PLATFORM_EVENTS as $platform => $platformEvents) {
+            foreach ($platformEvents as $category => $label) {
+                if ($event === null || $event === $category) {
+                    $keys[$platform][$category] = self::key($platform, $category);
+                }
             }
+            $keys[$platform] ??= [];
         }
 
         $stored = Setting::query()->whereIn('key', Arr::flatten($keys))
@@ -64,7 +83,7 @@ class NotificationSounds
             return [];
         }
 
-        return array_map(fn (array $categories): ?string => $categories[$event], self::catalog($event));
+        return array_map(fn (array $categories): ?string => $categories[$event] ?? null, self::catalog($event));
     }
 
     public static function replace(string $platform, string $event, ?string $filename): ?string

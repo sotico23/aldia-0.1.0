@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Conversacion;
 use App\Models\MensajeConversacion;
 use App\Models\Pedido;
+use App\Services\UserPushNotificationService;
 use App\Scopes\OwnerScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -43,9 +44,9 @@ class MarketplaceOrderChatController extends Controller
         return $this->chat->getMensajes($this->conversation($request, $order));
     }
 
-    public function store(Request $request, int $order): JsonResponse
+    public function store(Request $request, int $order, UserPushNotificationService $push): JsonResponse
     {
-        return $this->chat->enviarMensaje($request, $this->conversation($request, $order));
+        return $this->chat->enviarMensaje($request, $this->conversation($request, $order), $push);
     }
 
     public function update(Request $request, int $order, int $message): JsonResponse

@@ -74,7 +74,7 @@ class NotificationSoundSettings extends Component
     {
         return view('livewire.notification-sound-settings', [
             'platforms' => NotificationSounds::PLATFORMS,
-            'events' => NotificationSounds::EVENTS,
+            'eventsByPlatform' => NotificationSounds::PLATFORM_EVENTS,
             'sounds' => NotificationSounds::catalog(),
         ]);
     }
