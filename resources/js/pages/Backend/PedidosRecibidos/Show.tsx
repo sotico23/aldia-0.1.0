@@ -539,12 +539,13 @@ export default function Show({ pedido, auth, ventaRegistrada, puedeGenerarVenta,
                         </Button>
                         <div className="min-w-0 flex-1">
                             <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold text-gray-900 sm:text-2xl">
-                                <span
-                                    className="min-w-0 [overflow-wrap:anywhere]"
+                                <Link
+                                    href={`/pedidos-recibidos/${pedido.id}`}
+                                    className="min-w-0 [overflow-wrap:anywhere] hover:underline"
                                     title={`Pedido #${pedido.numero_pedido}`}
                                 >
                                     Pedido #{pedido.numero_pedido}
-                                </span>
+                                </Link>
                                 <Badge
                                     className={getEstadoColor(pedido.estado)}
                                 >

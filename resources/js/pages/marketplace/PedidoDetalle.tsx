@@ -366,12 +366,13 @@ export default function PedidoDetalle({
                         </Button>
                         <div className="min-w-0 flex-1">
                             <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold text-gray-900 sm:text-2xl">
-                                <span
-                                    className="min-w-0 [overflow-wrap:anywhere]"
+                                <Link
+                                    href={`/pedidos-recibidos/${pedido.id}`}
+                                    className="min-w-0 [overflow-wrap:anywhere] hover:underline"
                                     title={`Pedido #${pedido.numero_pedido}`}
                                 >
                                     Pedido #{pedido.numero_pedido}
-                                </span>
+                                </Link>
                             </h1>
                             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500">
                                 <span className="flex items-center">

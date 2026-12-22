@@ -12,6 +12,7 @@ use App\Models\MensajeConversacion;
 use App\Models\User;
 use App\Notifications\NuevoMensajeChatPedidoNotification;
 use App\Scopes\OwnerScope;
+use App\Services\UserPushNotificationService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -130,7 +131,7 @@ class ConversacionPedidoController extends Controller
         ])]);
     }
 
-    public function enviarMensaje(Request $request, Conversacion $conversacion): JsonResponse
+    public function enviarMensaje(Request $request, Conversacion $conversacion, UserPushNotificationService $push): JsonResponse
     {
         // Verificar permisos
         if (Auth::user()->cannot('sendMessage', $conversacion)) {
@@ -176,6 +177,17 @@ class ConversacionPedidoController extends Controller
             try {
                 $conversacion->load('pedido');
                 NotificationHelper::send($receptor, new NuevoMensajeChatPedidoNotification($conversacion, $mensaje));
+                $push->queue(
+                    $receptor,
+                    'Nuevo mensaje sobre tu pedido',
+                    $mensaje->contenido !== '' ? $mensaje->sender->name.': '.mb_substr($mensaje->contenido, 0, 140) : 'Recibiste un archivo en el chat del pedido.',
+                    [
+                        'type' => 'mensaje_chat_pedido',
+                        'order_id' => $conversacion->pedido->id,
+                        'conversation_id' => $conversacion->id,
+                        'link' => url('/conversaciones-pedidos/'.$conversacion->id.'/chat'),
+                    ],
+                );
             } catch (\Exception $e) {
                 \Log::error('Error enviando notificación: '.$e->getMessage());
             }

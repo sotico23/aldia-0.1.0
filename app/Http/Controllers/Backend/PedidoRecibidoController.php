@@ -11,6 +11,7 @@ use App\Models\Entrega;
 use App\Models\Pedido;
 use App\Models\User;
 use App\Notifications\ActualizacionEstadoPedidoNotification;
+use App\Services\UserPushNotificationService;
 use App\Traits\ErpSyncTrait;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -188,7 +189,7 @@ class PedidoRecibidoController extends Controller
         }, $filename.'.csv', ['Content-Type' => 'text/csv']);
     }
 
-    public function actualizarEstado(Request $request, Pedido $pedido): RedirectResponse
+    public function actualizarEstado(Request $request, Pedido $pedido, UserPushNotificationService $push): RedirectResponse
     {
         $this->authorize('update', $pedido);
 
@@ -211,27 +212,47 @@ class PedidoRecibidoController extends Controller
             return $estadoAnterior;
         });
 
-        // Disparar evento para notificaciones y side effects
-        event(new OrderStatusChanged($pedido, $estadoAnterior, $validated['estado']));
+        if ($estadoAnterior !== $validated['estado']) {
+            event(new OrderStatusChanged($pedido, $estadoAnterior, $validated['estado']));
 
-        // Notificar al cliente sobre el cambio de estado
-        $cliente = User::find($pedido->cliente_id);
-        if ($cliente) {
-            $mensajeAdicional = match ($validated['estado']) {
-                'confirmado' => 'Tu pedido ha sido confirmado y está siendo preparado.',
-                'preparando' => 'Tu pedido está en preparación. Te avisaremos cuando esté listo para envío.',
-                'enviado' => 'Tu pedido ha sido enviado. Podrás rastrear tu entrega pronto.',
-                'entregado' => 'Tu pedido ha sido entregado. ¡Gracias por tu compra!',
-                'cancelado' => 'Tu pedido ha sido cancelado. Contacta al vendedor para más información.',
-                default => null,
-            };
+            $cliente = User::find($pedido->cliente_id);
+            if ($cliente) {
+                $mensajeAdicional = match ($validated['estado']) {
+                    'confirmado' => 'Tu pedido ha sido confirmado y está siendo preparado.',
+                    'preparando' => 'Tu pedido está en preparación. Te avisaremos cuando esté listo para envío.',
+                    'enviado' => 'Tu pedido ha sido enviado. Podrás rastrear tu entrega pronto.',
+                    'entregado' => 'Tu pedido ha sido entregado. ¡Gracias por tu compra!',
+                    'cancelado' => 'Tu pedido ha sido cancelado. Contacta al vendedor para más información.',
+                    default => null,
+                };
 
-            NotificationHelper::send($cliente, new ActualizacionEstadoPedidoNotification(
-                $pedido,
-                $estadoAnterior,
-                $validated['estado'],
-                $mensajeAdicional
-            ));
+                NotificationHelper::send($cliente, new ActualizacionEstadoPedidoNotification(
+                    $pedido,
+                    $estadoAnterior,
+                    $validated['estado'],
+                    $mensajeAdicional
+                ));
+
+                $labels = [
+                    'confirmado' => 'Confirmado',
+                    'preparando' => 'En preparación',
+                    'enviado' => 'Enviado',
+                    'entregado' => 'Entregado',
+                    'cancelado' => 'Cancelado',
+                    'pendiente' => 'Pendiente',
+                ];
+                $push->queue(
+                    $cliente,
+                    'Pedido #'.$pedido->numero_pedido.' actualizado',
+                    'Tu pedido ahora está: '.($labels[$validated['estado']] ?? $validated['estado']),
+                    [
+                        'type' => 'actualizacion_pedido',
+                        'order_id' => $pedido->id,
+                        'status' => $validated['estado'],
+                        'link' => url('/pedidos/'.$pedido->id),
+                    ],
+                );
+            }
         }
 
         return redirect()->back()->with('success', 'Estado del pedido actualizado correctamente.');

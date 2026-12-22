@@ -147,6 +147,11 @@ Route::prefix('v1/auth')->middleware(['throttle:api-auth'])->group(function () {
         ->name('api.v1.auth.me');
 });
 
+Route::prefix('v1')->middleware(['api-token', 'throttle:api'])->group(function (): void {
+    Route::post('push-device', [PushDeviceController::class, 'store'])->name('api.v1.push-device.store');
+    Route::delete('push-device', [PushDeviceController::class, 'destroy'])->name('api.v1.push-device.destroy');
+});
+
 // OpenAPI contract for n8n "Tools via OpenAPI" import.
 // Debe registrarse ANTES del comodín `v1/bot/{resource}` para que no lo capture.
 Route::get('v1/bot/openapi', [OpenApiController::class, 'index'])->middleware('throttle:api');
