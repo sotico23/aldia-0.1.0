@@ -466,6 +466,13 @@ return [
                     'config' => ['services.pushy.secret_api_key'],
                     'help' => 'Clave de la pestaña API Authentication de Pushy. Se guarda cifrada y nunca se envía a la APK.',
                 ],
+                'PUSHY_EATS_SECRET_API_KEY' => [
+                    'label' => 'Pushy Secret API Key — APK clientes',
+                    'type' => 'password',
+                    'secret' => true,
+                    'config' => ['services.pushy.eats_secret_api_key'],
+                    'help' => 'Clave API Authentication de la app Pushy vinculada al paquete Android cl.aldia.aldia_eats. Se guarda cifrada y nunca se envía a la APK.',
+                ],
             ],
         ],
 

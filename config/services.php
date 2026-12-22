@@ -6,10 +6,12 @@ return [
     'pushy' => [
         'enabled' => env('PUSHY_ENABLED', false),
         'secret_api_key' => env('PUSHY_SECRET_API_KEY'),
+        'eats_secret_api_key' => env('PUSHY_EATS_SECRET_API_KEY'),
         'app_id' => env('PUSHY_APP_ID'),
         'fallback' => [
             'enabled' => env('PUSHY_ENABLED', false),
             'secret_api_key' => env('PUSHY_SECRET_API_KEY'),
+            'eats_secret_api_key' => env('PUSHY_EATS_SECRET_API_KEY'),
             'app_id' => env('PUSHY_APP_ID'),
         ],
     ],
