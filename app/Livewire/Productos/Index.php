@@ -9,8 +9,11 @@ use App\Models\Almacen;
 use App\Models\Categoria;
 use App\Models\Inventario;
 use App\Models\Producto;
+use App\Models\SkuVariante;
 use App\Models\Variante;
 use App\Services\OpenFoodFactsService;
+use App\Services\SkuCatalogService;
+use App\Support\SkuNormalizer;
 use App\Traits\RecuerdaVistaListado;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,12 +58,21 @@ class Index extends Component
     public ?int $detalle = null;
 
     /**
-     * Producto existente que coincide con el SKU escaneado o buscado.
+     * Producto existente o referencia del catálogo que coincide con el SKU
+     * escaneado o buscado.
      *
-     * @var array{id: int, codigo: string, nombre: string}|null
+     * @var array{origen: string, id?: int|null, codigo: string, nombre: string, marca?: ?string, presentacion?: ?string, categoria_sugerida?: ?string, descripcion?: ?string, empresa?: ?string}|null
      */
     #[Locked]
     public ?array $skuDuplicado = null;
+
+    /**
+     * Precio de venta orientativo y anonimizado (calculado entre empresas).
+     *
+     * @var array{valor: float, min: float, max: float, muestras: int}|null
+     */
+    #[Locked]
+    public ?array $precioSugerido = null;
 
     public array $form = [];
 
@@ -136,7 +148,7 @@ class Index extends Component
 
     public function cerrar(): void
     {
-        $this->reset('formOpen', 'form', 'imagenes', 'imagenesExistentes', 'video', 'editando', 'detalle', 'skuDuplicado');
+        $this->reset('formOpen', 'form', 'imagenes', 'imagenesExistentes', 'video', 'editando', 'detalle', 'skuDuplicado', 'precioSugerido');
         $this->resetValidation();
     }
 
@@ -227,7 +239,7 @@ class Index extends Component
      */
     public function codigoEscaneado(string $codigo): void
     {
-        $codigo = mb_substr(trim($codigo), 0, 50);
+        $codigo = SkuNormalizer::display($codigo) ?? '';
         if ($codigo === '') {
             return;
         }
@@ -237,40 +249,97 @@ class Index extends Component
         $this->buscarCodigo();
     }
 
-    /** Busca el SKU en el catálogo local o en Open Food Facts si no existe. */
+    /** Busca el SKU en el catálogo local, referencias globales u Open Food Facts. */
     public function buscarCodigo(): void
     {
         $this->skuDuplicado = null;
+        $this->precioSugerido = null;
         $this->resetValidation('form.codigo');
 
-        $codigo = trim((string) ($this->form['codigo'] ?? ''));
+        $valorCodigo = $this->form['codigo'] ?? null;
+        $codigo = SkuNormalizer::display(is_string($valorCodigo) ? $valorCodigo : null) ?? '';
+        $this->form['codigo'] = $codigo;
+
         if ($codigo === '') {
             return;
         }
 
-        $producto = Producto::where('owner_id', auth()->user()->getOwnerId())
+        $codigoNormalizado = SkuNormalizer::normalize($codigo);
+        $ownerId = auth()->user()->getOwnerId();
+
+        $producto = Producto::where('owner_id', $ownerId)
             ->with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
-            ->where('codigo', $codigo)
+            ->where('codigo_normalizado', $codigoNormalizado)
             ->first();
+
+        if ($producto === null) {
+            $skuVariante = SkuVariante::where('owner_id', $ownerId)
+                ->where('sku_normalizado', $codigoNormalizado)
+                ->first();
+
+            if ($skuVariante !== null) {
+                $producto = Producto::where('owner_id', $ownerId)
+                    ->with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
+                    ->find($skuVariante->producto_id);
+            }
+        }
+
         if ($producto !== null) {
             if ($this->editando !== null && $producto->id === $this->editando) {
                 return;
             }
 
             $this->skuDuplicado = [
+                'origen' => 'empresa',
                 'id' => $producto->id,
-                'codigo' => (string) $producto->codigo,
+                'codigo' => $codigo,
                 'nombre' => $producto->nombre,
+                'marca' => $producto->marca,
+                'presentacion' => $producto->presentacion,
+                'descripcion' => $producto->descripcion,
+                'empresa' => null,
             ];
 
             return;
         }
 
-        if (preg_match('/^(?:\d{8}|\d{12,14})$/', $codigo) === 1) {
-            $resultado = app(OpenFoodFactsService::class)->buscarProductoPorEAN($codigo);
-            if (! $resultado['error'] && $resultado['encontrado']) {
-                $this->form['nombre'] = $resultado['datos']['nombre'] ?? '';
-                $this->form['descripcion'] = $resultado['datos']['descripcion'] ?? '';
+        $catalogo = app(SkuCatalogService::class);
+        $referencia = $catalogo->buscarReferenciaGlobal($codigoNormalizado);
+
+        if ($referencia !== null) {
+            $privilegiado = auth()->user()->hasAnyRole(['Master', 'Super Admin']);
+
+            $this->precioSugerido = $catalogo->precioSugerido($codigoNormalizado);
+            $this->skuDuplicado = [
+                'origen' => 'catalogo',
+                'id' => null,
+                'codigo' => $referencia->codigo ?: $codigo,
+                'nombre' => $referencia->nombre,
+                'marca' => $referencia->marca,
+                'presentacion' => $referencia->presentacion,
+                'categoria_sugerida' => $referencia->categoria_sugerida,
+                'descripcion' => $referencia->descripcion,
+                'empresa' => $privilegiado ? $catalogo->empresaReferencia($codigoNormalizado) : null,
+            ];
+
+            return;
+        }
+
+        if (preg_match('/^(?:\d{8}|\d{12,14})$/', $codigoNormalizado) === 1) {
+            $resultado = app(OpenFoodFactsService::class)->buscarProductoPorEAN($codigoNormalizado);
+
+            if ($resultado['error']) {
+                $this->addError('form.codigo', 'No se pudo consultar Open Food Facts. Puedes completar el producto manualmente.');
+
+                return;
+            }
+
+            if ($resultado['encontrado']) {
+                $datos = $resultado['datos'] ?? [];
+                $this->form['nombre'] = $datos['nombre'] ?? '';
+                $this->form['marca'] = $datos['marca'] ?? '';
+                $this->form['presentacion'] = $datos['formato'] ?? '';
+                $this->form['descripcion'] = $datos['descripcion'] ?? '';
                 $this->mensaje = 'Producto encontrado en Open Food Facts. Revisa los datos.';
 
                 return;
@@ -281,7 +350,8 @@ class Index extends Component
     }
 
     /**
-     * Autocompleta el formulario con los datos del producto dueño del SKU.
+     * Autocompleta el formulario con datos propios o con los datos maestros
+     * sanitizados de una referencia compartida entre empresas.
      */
     public function autocompletarSkuDuplicado(): void
     {
@@ -289,9 +359,24 @@ class Index extends Component
             return;
         }
 
-        $producto = Producto::where('owner_id', auth()->user()->getOwnerId())
-            ->with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
-            ->find($this->skuDuplicado['id']);
+        $origen = (string) ($this->skuDuplicado['origen'] ?? 'empresa');
+        $codigo = (string) ($this->skuDuplicado['codigo'] ?? '');
+
+        if ($origen === 'catalogo') {
+            $this->aplicarReferenciaCatalogo($this->skuDuplicado);
+            $this->skuDuplicado = null;
+            $this->resetValidation();
+            $this->mensaje = 'Datos referenciales del SKU '.$codigo.' cargados. Revisa y completa el formulario.';
+
+            return;
+        }
+
+        $id = $this->skuDuplicado['id'] ?? null;
+        $producto = $id !== null
+            ? Producto::where('owner_id', auth()->user()->getOwnerId())
+                ->with(['categoria', 'inventarios', 'productoVariantes', 'skus.valores.varianteValor'])
+                ->find($id)
+            : null;
 
         if ($producto === null) {
             $this->ingresarSkuManualmente();
@@ -299,10 +384,23 @@ class Index extends Component
             return;
         }
 
-        $this->aplicarProductoAlFormulario($producto);
+        $this->aplicarProductoAlFormulario($producto, $codigo);
         $this->skuDuplicado = null;
         $this->resetValidation();
-        $this->mensaje = 'Datos del SKU '.$producto->codigo.' cargados.';
+        $this->mensaje = 'Datos del SKU '.$codigo.' cargados.';
+    }
+
+    /**
+     * Aplica al precio de venta la sugerencia orientativa anonimizada, si existe.
+     */
+    public function aplicarPrecioSugerido(): void
+    {
+        if ($this->precioSugerido === null || ! isset($this->precioSugerido['valor'])) {
+            return;
+        }
+
+        $this->form['precio_venta'] = $this->normalizarNumero($this->precioSugerido['valor'], $this->decimalesMoneda());
+        $this->mensaje = 'Precio sugerido aplicado. Puedes editarlo antes de guardar.';
     }
 
     /**
@@ -311,14 +409,53 @@ class Index extends Component
     public function ingresarSkuManualmente(): void
     {
         $this->skuDuplicado = null;
+        $this->precioSugerido = null;
         $this->resetValidation('form.codigo');
     }
 
-    private function aplicarProductoAlFormulario(Producto $producto): void
+    /**
+     * @param  array<string, mixed>  $referencia
+     */
+    private function aplicarReferenciaCatalogo(array $referencia): void
+    {
+        $base = array_merge($this->formPorDefecto(), is_array($this->form) ? $this->form : []);
+
+        $base['codigo'] = (string) ($referencia['codigo'] ?? '');
+        $base['nombre'] = (string) ($referencia['nombre'] ?? '');
+        $base['marca'] = (string) ($referencia['marca'] ?? '');
+        $base['presentacion'] = (string) ($referencia['presentacion'] ?? '');
+        $base['descripcion'] = (string) ($referencia['descripcion'] ?? '');
+
+        $categoriaId = $this->categoriaPropiaPorNombre($referencia['categoria_sugerida'] ?? null);
+        if ($categoriaId !== null) {
+            $base['categoria_id'] = $categoriaId;
+        }
+
+        $this->form = $base;
+    }
+
+    private function categoriaPropiaPorNombre(?string $nombre): ?int
+    {
+        if ($nombre === null || trim($nombre) === '') {
+            return null;
+        }
+
+        $buscado = mb_strtolower(trim($nombre));
+
+        $categoria = Categoria::where('owner_id', auth()->user()->getOwnerId())
+            ->where('tipo', 'producto')
+            ->where('activo', true)
+            ->get(['id', 'nombre'])
+            ->first(fn (Categoria $categoria): bool => mb_strtolower(trim((string) $categoria->nombre)) === $buscado);
+
+        return $categoria?->id;
+    }
+
+    private function aplicarProductoAlFormulario(Producto $producto, ?string $codigo = null): void
     {
         $decimales = $this->decimalesMoneda();
         $form = $this->formDesdeProducto($producto);
-        $form['codigo'] = $producto->codigo ?? ($this->form['codigo'] ?? '');
+        $form['codigo'] = $codigo ?: ($producto->codigo ?? ($this->form['codigo'] ?? ''));
 
         $form['skus'] = $producto->skus->map(function ($sku) use ($producto, $decimales): array {
             $etiqueta = $sku->valores
@@ -361,7 +498,7 @@ class Index extends Component
         $datos = $this->normalizarDatosFormulario($datos);
 
         // La petición sintética no pasa por ConvertEmptyStringsToNull.
-        foreach (['codigo', 'categoria_id', 'fecha_vencimiento', 'tipo_envase', 'envase_producto_id', 'envio_gratis_comuna'] as $nullable) {
+        foreach (['codigo', 'marca', 'presentacion', 'categoria_id', 'fecha_vencimiento', 'tipo_envase', 'envase_producto_id', 'envio_gratis_comuna'] as $nullable) {
             if (($datos[$nullable] ?? '') === '') {
                 $datos[$nullable] = null;
             }
@@ -392,7 +529,7 @@ class Index extends Component
             }
         } catch (ValidationException $error) {
             foreach ($error->errors() as $campo => $mensajes) {
-                $this->addError('form.'.$campo, $mensajes);
+                $this->addError('form.'.$campo, implode(' ', (array) $mensajes));
             }
 
             return;
@@ -489,7 +626,7 @@ class Index extends Component
     private function formPorDefecto(): array
     {
         return [
-            'codigo' => '', 'nombre' => '', 'descripcion' => '', 'categoria_id' => '',
+            'codigo' => '', 'nombre' => '', 'descripcion' => '', 'marca' => '', 'presentacion' => '', 'categoria_id' => '',
             'precio_compra' => 0, 'precio_venta' => 0, 'comision_cajero_por_unidad' => 0,
             'envio_gratis' => false, 'envio_gratis_comuna' => '', 'precio_envio' => 0,
             'stock_minimo' => 0, 'fecha_vencimiento' => '', 'stock' => 0,
@@ -527,6 +664,8 @@ class Index extends Component
         $form['tipo_envase'] = $producto->tipo_envase ?? '';
         $form['unidad_medida'] = $producto->unidad_medida ?? 'unidad';
         $form['descripcion'] = $producto->descripcion ?? '';
+        $form['marca'] = $producto->marca ?? '';
+        $form['presentacion'] = $producto->presentacion ?? '';
         $form['warehouse_ids'] = $producto->inventarios->pluck('almacen_id')->filter()->values()->all();
         $form['variante_ids'] = $producto->productoVariantes->pluck('variante_id')->filter()->values()->all();
         $form['activo'] = (bool) $producto->activo;

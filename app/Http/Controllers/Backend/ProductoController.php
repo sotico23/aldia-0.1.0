@@ -15,6 +15,7 @@ use App\Models\SkuVariante;
 use App\Models\SkuVarianteValor;
 use App\Models\Variante;
 use App\Models\VarianteValor;
+use App\Support\SkuNormalizer;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -223,10 +224,37 @@ class ProductoController extends Controller implements HasMiddleware
 
     public function crearProducto(Request $request): Producto
     {
+        $ownerId = Auth::user()->getOwnerId();
+
+        if ($request->exists('codigo')) {
+            $request->merge(['codigo' => SkuNormalizer::display(is_string($request->input('codigo')) ? $request->input('codigo') : null)]);
+        }
+
         $validated = $request->validate([
-            'codigo' => 'nullable|string|max:50|unique:productos,codigo',
+            'codigo' => [
+                'nullable',
+                'string',
+                'max:50',
+                function (string $attribute, mixed $value, Closure $fail) use ($ownerId): void {
+                    $normalizado = SkuNormalizer::normalize(is_string($value) ? $value : null);
+                    if ($normalizado === '') {
+                        return;
+                    }
+
+                    $existe = Producto::withTrashed()
+                        ->where('owner_id', $ownerId)
+                        ->where('codigo_normalizado', $normalizado)
+                        ->exists();
+
+                    if ($existe) {
+                        $fail('El código / SKU ya está registrado en esta empresa.');
+                    }
+                },
+            ],
             'nombre' => 'required|string|max:255',
             'descripcion' => 'nullable|string',
+            'marca' => 'nullable|string|max:120',
+            'presentacion' => 'nullable|string|max:160',
             'categoria_id' => 'nullable|exists:categorias,id',
             'precio_compra' => 'required|numeric|min:0',
             'precio_venta' => 'required|numeric|min:0',
@@ -266,7 +294,38 @@ class ProductoController extends Controller implements HasMiddleware
                 'array',
                 Rule::requiredIf(fn () => $request->boolean('tiene_variantes') && ($request->filled('variante_ids') || $request->filled('variantes'))),
             ],
-            'skus.*.sku' => 'required|string|unique:sku_variantes,sku',
+            'skus.*.sku' => [
+                'required',
+                'string',
+                'max:50',
+                function (string $attribute, mixed $value, Closure $fail) use ($ownerId, $request): void {
+                    $normalizado = SkuNormalizer::normalize(is_string($value) ? $value : null);
+                    if ($normalizado === '') {
+                        return;
+                    }
+
+                    $skus = $request->input('skus', []);
+                    $repetidos = collect(is_array($skus) ? $skus : [])
+                        ->pluck('sku')
+                        ->map(fn ($sku) => SkuNormalizer::normalize(is_string($sku) ? $sku : null))
+                        ->filter()
+                        ->countBy();
+
+                    if (($repetidos[$normalizado] ?? 0) > 1) {
+                        $fail('El SKU se repite en las combinaciones de variantes.');
+
+                        return;
+                    }
+
+                    $existe = SkuVariante::where('owner_id', $ownerId)
+                        ->where('sku_normalizado', $normalizado)
+                        ->exists();
+
+                    if ($existe) {
+                        $fail('El SKU ya está registrado en esta empresa.');
+                    }
+                },
+            ],
             'skus.*.precio_venta' => 'nullable|numeric|min:0',
             'skus.*.precio_compra' => 'nullable|numeric|min:0',
             'skus.*.stock' => 'nullable|numeric|min:0',
@@ -303,7 +362,7 @@ class ProductoController extends Controller implements HasMiddleware
         }
 
         $data = array_merge($validated, [
-            'owner_id' => Auth::user()->getOwnerId(),
+            'owner_id' => $ownerId,
             'user_id' => Auth::id(),
         ]);
 
@@ -454,10 +513,38 @@ class ProductoController extends Controller implements HasMiddleware
 
     public function actualizarProducto(Request $request, Producto $producto): void
     {
+        $ownerId = $producto->owner_id ?: Auth::user()->getOwnerId();
+
+        if ($request->exists('codigo')) {
+            $request->merge(['codigo' => SkuNormalizer::display(is_string($request->input('codigo')) ? $request->input('codigo') : null)]);
+        }
+
         $validated = $request->validate([
-            'codigo' => 'nullable|string|max:50|unique:productos,codigo,'.$producto->id,
+            'codigo' => [
+                'nullable',
+                'string',
+                'max:50',
+                function (string $attribute, mixed $value, Closure $fail) use ($ownerId, $producto): void {
+                    $normalizado = SkuNormalizer::normalize(is_string($value) ? $value : null);
+                    if ($normalizado === '') {
+                        return;
+                    }
+
+                    $existe = Producto::withTrashed()
+                        ->where('owner_id', $ownerId)
+                        ->where('codigo_normalizado', $normalizado)
+                        ->where('id', '!=', $producto->id)
+                        ->exists();
+
+                    if ($existe) {
+                        $fail('El código / SKU ya está registrado en esta empresa.');
+                    }
+                },
+            ],
             'nombre' => 'nullable|string|max:255',
             'descripcion' => 'nullable|string|present',
+            'marca' => 'nullable|string|max:120',
+            'presentacion' => 'nullable|string|max:160',
             'categoria_id' => 'nullable|exists:categorias,id',
             'precio_compra' => 'nullable|numeric|min:0',
             'precio_venta' => 'nullable|numeric|min:0',
@@ -500,7 +587,39 @@ class ProductoController extends Controller implements HasMiddleware
                 'array',
                 Rule::requiredIf(fn () => $request->boolean('tiene_variantes') && ($request->filled('variante_ids') || $request->filled('variantes'))),
             ],
-            'skus.*.sku' => 'required|string|unique:sku_variantes,sku,'.$producto->id.',producto_id',
+            'skus.*.sku' => [
+                'required',
+                'string',
+                'max:50',
+                function (string $attribute, mixed $value, Closure $fail) use ($ownerId, $request, $producto): void {
+                    $normalizado = SkuNormalizer::normalize(is_string($value) ? $value : null);
+                    if ($normalizado === '') {
+                        return;
+                    }
+
+                    $skus = $request->input('skus', []);
+                    $repetidos = collect(is_array($skus) ? $skus : [])
+                        ->pluck('sku')
+                        ->map(fn ($sku) => SkuNormalizer::normalize(is_string($sku) ? $sku : null))
+                        ->filter()
+                        ->countBy();
+
+                    if (($repetidos[$normalizado] ?? 0) > 1) {
+                        $fail('El SKU se repite en las combinaciones de variantes.');
+
+                        return;
+                    }
+
+                    $existe = SkuVariante::where('owner_id', $ownerId)
+                        ->where('sku_normalizado', $normalizado)
+                        ->where('producto_id', '!=', $producto->id)
+                        ->exists();
+
+                    if ($existe) {
+                        $fail('El SKU ya está registrado en esta empresa.');
+                    }
+                },
+            ],
             'skus.*.precio_venta' => 'nullable|numeric|min:0',
             'skus.*.precio_compra' => 'nullable|numeric|min:0',
             'skus.*.stock' => 'nullable|numeric|min:0',
@@ -541,7 +660,7 @@ class ProductoController extends Controller implements HasMiddleware
         $publicProfile = PublicProfile::where('user_id', Auth::user()->getOwnerId())->first();
 
         $updateData = array_intersect_key($validated, array_flip([
-            'codigo', 'nombre', 'descripcion', 'categoria_id', 'precio_compra',
+            'codigo', 'nombre', 'descripcion', 'marca', 'presentacion', 'categoria_id', 'precio_compra',
             'envio_gratis', 'envio_gratis_comuna', 'precio_envio',
             'precio_venta', 'comision_cajero_por_unidad', 'stock_minimo', 'fecha_vencimiento', 'activo', 'unidad_medida',
             'envase_retornable', 'envase_producto_id', 'tipo_envase', 'medida_pesable',

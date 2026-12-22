@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Backend\LookupProductByBarcodeRequest;
 use App\Models\Producto;
 use App\Services\OpenFoodFactsService;
+use App\Support\SkuNormalizer;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class ProductoBarcodeController extends Controller
@@ -17,8 +19,9 @@ class ProductoBarcodeController extends Controller
     ): JsonResponse {
         $codigoEAN = $request->validated('ean');
         $producto = Producto::query()
+            ->where('owner_id', Auth::user()->getOwnerId())
             ->with('categoria')
-            ->where('codigo', $codigoEAN)
+            ->where('codigo_normalizado', SkuNormalizer::normalize($codigoEAN))
             ->first();
 
         if ($producto) {
@@ -48,16 +51,16 @@ class ProductoBarcodeController extends Controller
     }
 
     /**
-     * @return array{nombre: string, marca: null, categoria: ?string, imagen: ?string, formato: ?string}
+     * @return array{nombre: string, marca: ?string, categoria: ?string, imagen: ?string, formato: ?string}
      */
     private function localProductData(Producto $producto): array
     {
         $image = $producto->imagen;
-        $format = $this->localProductFormat($producto);
+        $format = $producto->presentacion ?: $this->localProductFormat($producto);
 
         return [
             'nombre' => $producto->nombre,
-            'marca' => null,
+            'marca' => $producto->marca,
             'categoria' => $producto->categoria?->nombre,
             'imagen' => $image
                 ? (str_starts_with($image, 'https://') ? $image : Storage::disk('public')->url($image))

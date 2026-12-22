@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SkuNormalizer;
 use App\Traits\BelongsToOwner;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,17 @@ class SkuVariante extends Model
     use BelongsToOwner, HasFactory;
 
     protected $table = 'sku_variantes';
+
+    protected static function booted(): void
+    {
+        static::saving(function (SkuVariante $sku): void {
+            if ($sku->isDirty('sku') || ! $sku->exists) {
+                $sku->sku = SkuNormalizer::display($sku->sku);
+                $normalizado = SkuNormalizer::normalize($sku->sku);
+                $sku->sku_normalizado = $normalizado !== '' ? $normalizado : null;
+            }
+        });
+    }
 
     protected $fillable = [
         'producto_id',

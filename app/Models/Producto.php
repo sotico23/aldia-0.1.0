@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\SkuCatalogService;
+use App\Support\SkuNormalizer;
 use App\Traits\BelongsToOwner;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +31,8 @@ class Producto extends Model
         'unidad_medida',
         'nombre',
         'descripcion',
+        'marca',
+        'presentacion',
         'categoria_id',
         'precio_compra',
         'precio_venta',
@@ -64,9 +68,39 @@ class Producto extends Model
         'fecha_vencimiento',
     ];
 
-    public function costoEnvioPara(?string $comuna): int
+    protected static function booted(): void
     {
-        $normalizar = fn (?string $valor): string => (string) Str::of($valor ?? '')
+        static::saving(function (Producto $producto): void {
+            if ($producto->isDirty('codigo') || ! $producto->exists) {
+                $producto->codigo = SkuNormalizer::display($producto->codigo);
+                $normalizado = SkuNormalizer::normalize($producto->codigo);
+                $producto->codigo_normalizado = $normalizado !== '' ? $normalizado : null;
+            }
+        });
+
+        static::saved(function (Producto $producto): void {
+            $camposCatalogo = [
+                'codigo',
+                'nombre',
+                'descripcion',
+                'marca',
+                'presentacion',
+                'categoria_id',
+                'contenido_por_unidad',
+                'unidad_medida',
+                'peso_por_unidad',
+            ];
+
+            if (! $producto->wasRecentlyCreated && ! $producto->wasChanged($camposCatalogo)) {
+                return;
+            }
+
+            app(SkuCatalogService::class)->registrarDesdeProducto($producto);
+        });
+    }
+
+    public function costoEnvioPara(?string $comuna): int
+    {        $normalizar = fn (?string $valor): string => (string) Str::of($valor ?? '')
             ->replace('_', ' ')->ascii()->lower()->squish();
 
         $zona = $normalizar($this->envio_gratis_comuna);

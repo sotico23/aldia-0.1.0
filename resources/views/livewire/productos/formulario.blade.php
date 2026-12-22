@@ -2,6 +2,7 @@
     $tituloModal = $editando ? 'Editar producto' : 'Nuevo producto';
     $etiquetaModal = $editando ? 'Modificación de ficha' : 'Alta de producto';
     $decimalesMoneda = \App\Enums\Currency::fromCountry(auth()->user()->country ?? 'CL')->decimals();
+    $simboloMoneda = \App\Enums\Currency::fromCountry(auth()->user()->country ?? 'CL')->symbol();
     $stepPrecio = $decimalesMoneda === 0 ? '1' : '0.01';
     $esPesable = (bool) (($form['medida_pesable'] ?? false) || in_array($form['unidad_medida'] ?? 'unidad', ['kg', 'lt'], true));
     $stepCantidad = $esPesable ? 'any' : '1';
@@ -49,6 +50,14 @@
                                 @endforeach
                             </select>
                         </label>
+                        <label class="grid grid-cols-1 gap-1 text-sm text-violet-900">Marca / fabricante
+                            <input class="{{ $control }}" wire:model="form.marca" maxlength="120" placeholder="Ej: Marca del producto">
+                            @error('form.marca') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
+                        </label>
+                        <label class="grid grid-cols-1 gap-1 text-sm text-violet-900">Presentación
+                            <input class="{{ $control }}" wire:model="form.presentacion" maxlength="160" placeholder="Ej: 500 ml, 1 kg, 12 unidades">
+                            @error('form.presentacion') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
+                        </label>
                         <label class="grid grid-cols-1 gap-1 text-sm text-violet-900 sm:col-span-2 lg:col-span-3">Descripción
                             <textarea class="{{ $control }}" wire:model="form.descripcion" rows="2"></textarea>
                         </label>
@@ -66,6 +75,17 @@
                             <input class="{{ $control }}" type="number" min="0" step="{{ $stepPrecio }}" wire:model="form.precio_venta">
                             @error('form.precio_venta') <span class="text-xs text-destructive" role="alert">{{ $message }}</span> @enderror
                         </label>
+                        @if($precioSugerido)
+                            <div class="rounded-lg border border-emerald-200 bg-white p-3 text-xs text-emerald-900 sm:col-span-2 lg:col-span-3" role="note">
+                                <p>
+                                    Precio de venta sugerido orientativo:
+                                    <strong>{{ $simboloMoneda }}{{ number_format((float) $precioSugerido['valor'], $decimalesMoneda, ',', '.') }}</strong>
+                                    (rango {{ $simboloMoneda }}{{ number_format((float) $precioSugerido['min'], $decimalesMoneda, ',', '.') }} – {{ $simboloMoneda }}{{ number_format((float) $precioSugerido['max'], $decimalesMoneda, ',', '.') }},
+                                    {{ $precioSugerido['muestras'] }} empresas, dato anonimizado).
+                                </p>
+                                <button type="button" class="{{ $button }} mt-2" wire:click="aplicarPrecioSugerido">Usar precio sugerido</button>
+                            </div>
+                        @endif
                         <label class="grid grid-cols-1 gap-1 text-sm text-emerald-900">Comisión por unidad
                             <input class="{{ $control }}" type="number" min="0" step="{{ $stepPrecio }}" wire:model="form.comision_cajero_por_unidad">
                         </label>
@@ -326,18 +346,60 @@
     </div>
 
     @if($skuDuplicado)
+        @php
+            $origenCatalogo = ($skuDuplicado['origen'] ?? 'empresa') === 'catalogo';
+        @endphp
         <div class="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-labelledby="sku-duplicado-titulo">
             <div class="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl" x-trap.noscroll="true">
-                <header class="border-b border-amber-200 bg-amber-50 px-4 py-4 sm:px-6">
-                    <span class="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-amber-700">Código registrado</span>
-                    <h2 id="sku-duplicado-titulo" class="mt-2 text-lg font-bold text-slate-900">SKU ya registrado</h2>
+                <header class="border-b px-4 py-4 sm:px-6 {{ $origenCatalogo ? 'border-teal-200 bg-teal-50' : 'border-amber-200 bg-amber-50' }}">
+                    <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest {{ $origenCatalogo ? 'bg-teal-100 text-teal-700' : 'bg-amber-100 text-amber-700' }}">{{ $origenCatalogo ? 'Catálogo compartido' : 'Código registrado' }}</span>
+                    <h2 id="sku-duplicado-titulo" class="mt-2 text-lg font-bold text-slate-900">{{ $origenCatalogo ? 'Producto de referencia' : 'SKU ya registrado' }}</h2>
                 </header>
                 <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm text-slate-700 sm:p-6">
-                    <p>
-                        El código <strong class="break-all font-bold text-slate-900">{{ $skuDuplicado['codigo'] }}</strong> ya está registrado y pertenece al producto
-                        <strong class="break-words font-bold text-slate-900">"{{ $skuDuplicado['nombre'] }}"</strong>.
-                    </p>
-                    <p>¿Deseas autocompletar el formulario con los datos existentes o ingresar los campos manualmente?</p>
+                    @if($origenCatalogo)
+                        <p>
+                            El código <strong class="break-all font-bold text-slate-900">{{ $skuDuplicado['codigo'] }}</strong> ya existe en el catálogo de referencia de otras empresas. Puedes reutilizar solo sus datos maestros básicos y sanitizados.
+                        </p>
+                        <p>
+                            Producto de referencia:
+                            <strong class="break-words font-bold text-slate-900">"{{ $skuDuplicado['nombre'] }}"</strong>
+                        </p>
+                        @if(filled($skuDuplicado['marca'] ?? null))
+                            <p>Marca / fabricante: <strong class="text-slate-900">{{ $skuDuplicado['marca'] }}</strong></p>
+                        @endif
+                        @if(filled($skuDuplicado['presentacion'] ?? null))
+                            <p>Presentación: <strong class="text-slate-900">{{ $skuDuplicado['presentacion'] }}</strong></p>
+                        @endif
+                        @if(filled($skuDuplicado['categoria_sugerida'] ?? null))
+                            <p>Categoría sugerida: <strong class="text-slate-900">{{ $skuDuplicado['categoria_sugerida'] }}</strong></p>
+                        @endif
+                        @if(filled($skuDuplicado['descripcion'] ?? null))
+                            <p class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">Descripción de referencia: {{ $skuDuplicado['descripcion'] }}</p>
+                        @endif
+                        @if(filled($skuDuplicado['empresa'] ?? null))
+                            <p class="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">
+                                Empresa de origen (visible solo para administradores): <strong>{{ $skuDuplicado['empresa'] }}</strong>
+                            </p>
+                        @endif
+                        @if($precioSugerido)
+                            <p class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                                Precio de venta sugerido orientativo:
+                                <strong>{{ $simboloMoneda }}{{ number_format((float) $precioSugerido['valor'], $decimalesMoneda, ',', '.') }}</strong>
+                                (rango {{ $simboloMoneda }}{{ number_format((float) $precioSugerido['min'], $decimalesMoneda, ',', '.') }} – {{ $simboloMoneda }}{{ number_format((float) $precioSugerido['max'], $decimalesMoneda, ',', '.') }},
+                                {{ $precioSugerido['muestras'] }} empresas). Es opcional y puedes editarlo antes de guardar.
+                            </p>
+                        @endif
+                        <p class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                            No se copian precios de compra, costos, márgenes ni stock de otras empresas. Revisa los datos antes de guardar. Si es un medicamento o producto regulado, verifica su información y registro sanitario; el sistema no realiza validación clínica automática.
+                        </p>
+                        <p>¿Deseas autocompletar con estos datos maestros o ingresar los campos manualmente?</p>
+                    @else
+                        <p>
+                            El código <strong class="break-all font-bold text-slate-900">{{ $skuDuplicado['codigo'] }}</strong> ya está registrado y pertenece al producto
+                            <strong class="break-words font-bold text-slate-900">"{{ $skuDuplicado['nombre'] }}"</strong>.
+                        </p>
+                        <p>¿Deseas autocompletar el formulario con los datos existentes o ingresar los campos manualmente?</p>
+                    @endif
                 </div>
                 <footer class="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
                     <button type="button" class="{{ $button }} w-full justify-center bg-white sm:w-auto" wire:click="ingresarSkuManualmente" wire:loading.attr="disabled">Ingresar manualmente</button>

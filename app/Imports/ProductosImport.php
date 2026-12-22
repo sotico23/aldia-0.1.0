@@ -6,6 +6,7 @@ use App\Models\Almacen;
 use App\Models\Categoria;
 use App\Models\Inventario;
 use App\Models\Producto;
+use App\Support\SkuNormalizer;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,8 @@ class ProductosImport implements ToCollection, WithHeadingRow
 
             foreach ($rows as $row) {
                 $id = $row['id'] ?? null;
-                $codigo = $row['codigo'] ?? null;
+                $codigoRaw = $row['codigo'] ?? null;
+                $codigo = is_scalar($codigoRaw) ? SkuNormalizer::display((string) $codigoRaw) : null;
 
                 if (! $codigo && ! $id) {
                     continue;
@@ -54,17 +56,18 @@ class ProductosImport implements ToCollection, WithHeadingRow
                 $requiresAppointment = in_array(strtolower((string) ($row['requires_appointment'] ?? '')), ['si', 'sí', '1', 'true']);
                 $tieneVariantes = in_array(strtolower((string) ($row['tiene_variantes'] ?? '')), ['si', 'sí', '1', 'true']);
 
-                $match = [];
-                if ($id) {
-                    $match = ['id' => $id, 'owner_id' => $this->ownerId];
-                } else {
-                    $match = ['codigo' => $codigo, 'owner_id' => $this->ownerId];
-                }
+                $producto = $id
+                    ? Producto::where('owner_id', $this->ownerId)->find($id)
+                    : Producto::where('owner_id', $this->ownerId)
+                        ->where('codigo_normalizado', SkuNormalizer::normalize($codigo))
+                        ->first();
 
                 $data = [
-                    'codigo' => $codigo ?? ($id ? Producto::find($id)?->codigo : null),
+                    'codigo' => $codigo ?? $producto?->codigo,
                     'nombre' => $row['nombre'] ?? 'Sin Nombre',
                     'descripcion' => $row['descripcion'] ?? null,
+                    'marca' => $row['marca'] ?? null,
+                    'presentacion' => $row['presentacion'] ?? null,
                     'precio_compra' => isset($row['precio_compra']) ? (float) $row['precio_compra'] : 0.0,
                     'precio_venta' => isset($row['precio_venta']) ? (float) $row['precio_venta'] : 0.0,
                     'stock_minimo' => isset($row['stock_minimo']) ? (float) $row['stock_minimo'] : 0.0,
@@ -90,7 +93,12 @@ class ProductosImport implements ToCollection, WithHeadingRow
                     'mostrar_en_perfil' => in_array(strtolower((string) ($row['mostrar_en_perfil'] ?? '')), ['si', 'sí', '1', 'true']),
                 ];
 
-                $producto = Producto::updateOrCreate($match, $data);
+                if ($producto === null) {
+                    $data['owner_id'] = $this->ownerId;
+                    $producto = Producto::create($data);
+                } else {
+                    $producto->update($data);
+                }
 
                 // Sync stock to the first/latest inventory record
                 if (isset($row['stock'])) {
@@ -141,7 +149,7 @@ class ProductosImport implements ToCollection, WithHeadingRow
 
                 $envaseId = null;
                 if (! empty($rel['envase_codigo'])) {
-                    $envase = Producto::where('codigo', $rel['envase_codigo'])
+                    $envase = Producto::where('codigo_normalizado', SkuNormalizer::normalize((string) $rel['envase_codigo']))
                         ->where('owner_id', $this->ownerId)
                         ->first();
                     $envaseId = $envase?->id;
@@ -149,7 +157,7 @@ class ProductosImport implements ToCollection, WithHeadingRow
 
                 $parentId = null;
                 if (! empty($rel['parent_codigo'])) {
-                    $parent = Producto::where('codigo', $rel['parent_codigo'])
+                    $parent = Producto::where('codigo_normalizado', SkuNormalizer::normalize((string) $rel['parent_codigo']))
                         ->where('owner_id', $this->ownerId)
                         ->first();
                     $parentId = $parent?->id;

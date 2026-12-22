@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Backend;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Backend\LookupSkuRequest;
 use App\Models\Producto;
+use App\Models\SkuVariante;
+use App\Support\SkuNormalizer;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -18,11 +21,29 @@ class ProductoSkuLookupController extends Controller
     public function __invoke(LookupSkuRequest $request): JsonResponse
     {
         $codigo = $request->validated('codigo');
+        $codigoNormalizado = SkuNormalizer::normalize($codigo);
+        $ownerId = Auth::user()->getOwnerId();
 
         $producto = Producto::query()
-            ->where('codigo', $codigo)
+            ->where('owner_id', $ownerId)
+            ->where('codigo_normalizado', $codigoNormalizado)
             ->with(['categoria', 'skus.valores.varianteValor', 'inventarios.almacen'])
             ->first();
+
+        if ($producto === null) {
+            $skuVariante = SkuVariante::query()
+                ->where('owner_id', $ownerId)
+                ->where('sku_normalizado', $codigoNormalizado)
+                ->first();
+
+            if ($skuVariante !== null) {
+                $producto = Producto::query()
+                    ->where('owner_id', $ownerId)
+                    ->whereKey($skuVariante->producto_id)
+                    ->with(['categoria', 'skus.valores.varianteValor', 'inventarios.almacen'])
+                    ->first();
+            }
+        }
 
         if ($producto) {
             return response()->json([
@@ -76,6 +97,8 @@ class ProductoSkuLookupController extends Controller
             'codigo' => $producto->codigo,
             'nombre' => $producto->nombre,
             'descripcion' => $producto->descripcion,
+            'marca' => $producto->marca,
+            'presentacion' => $producto->presentacion,
             'categoria_id' => $producto->categoria_id,
             'categoria' => $producto->categoria?->nombre,
             'precio_compra' => (float) $producto->precio_compra,
