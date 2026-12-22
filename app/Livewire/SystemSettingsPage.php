@@ -286,6 +286,12 @@ class SystemSettingsPage extends Component
             );
         }
 
+        if (isset($fields['PUSHY_EATS_SECRET_API_KEY']) && ($this->values['PUSHY_EATS_ENABLED'] ?? 'false') === 'true') {
+            $rules['secrets.PUSHY_EATS_SECRET_API_KEY'][] = Rule::requiredIf(
+                blank(SystemSettings::get('PUSHY_EATS_SECRET_API_KEY', config('services.pushy.fallback.eats_secret_api_key')))
+            );
+        }
+
         if (isset($fields['DB_CONNECTION']) && ($this->databaseOverrideEnabled || $testingConnection)) {
             $rules['values.DB_CONNECTION'] = ['required', 'string', Rule::in(array_keys($fields['DB_CONNECTION']['options'] ?? []))];
             $rules['values.DB_DATABASE'] = ['required', 'string', 'max:255'];

@@ -80,7 +80,7 @@ class UserPushNotificationService
         $values = SystemSettings::values();
 
         return [
-            'enabled' => filter_var($values['PUSHY_ENABLED'] ?? config('services.pushy.fallback.enabled', false), FILTER_VALIDATE_BOOLEAN),
+            'enabled' => filter_var($values['PUSHY_EATS_ENABLED'] ?? config('services.pushy.fallback.eats_enabled', false), FILTER_VALIDATE_BOOLEAN),
             'secret_api_key' => (string) ($values['PUSHY_EATS_SECRET_API_KEY'] ?? config('services.pushy.fallback.eats_secret_api_key', '')),
         ];
     }

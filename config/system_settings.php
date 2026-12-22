@@ -466,6 +466,21 @@ return [
                     'config' => ['services.pushy.secret_api_key'],
                     'help' => 'Clave de la pestaña API Authentication de Pushy. Se guarda cifrada y nunca se envía a la APK.',
                 ],
+            ],
+        ],
+
+        'pushy_eats' => [
+            'label' => 'Pushy / Notificaciones de clientes (Eats)',
+            'description' => 'Avisos push de mensajes y cambios de estado para la app cliente aldia_eats. Registra en Pushy el paquete Android cl.aldia.aldia_eats.',
+            'fields' => [
+                'PUSHY_EATS_ENABLED' => [
+                    'label' => 'Activar notificaciones push para clientes',
+                    'type' => 'select',
+                    'options' => ['false' => 'Desactivadas', 'true' => 'Activadas'],
+                    'default' => env('PUSHY_EATS_ENABLED', false) ? 'true' : 'false',
+                    'config' => ['services.pushy.eats_enabled'],
+                    'cast' => 'boolean',
+                ],
                 'PUSHY_EATS_SECRET_API_KEY' => [
                     'label' => 'Pushy Secret API Key — APK clientes',
                     'type' => 'password',
