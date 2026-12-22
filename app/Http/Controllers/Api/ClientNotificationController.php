@@ -22,7 +22,7 @@ class ClientNotificationController extends Controller
                 if (is_string($link) && preg_match('#/conversaciones-pedidos/(\d+)/chat#', $link, $matches)) {
                     $conversationId ??= (int) $matches[1];
                 }
-                if (is_string($link) && preg_match('#/pedidos/(\d+)(?:$|[/?#])#', $link, $matches)) {
+                if (is_string($link) && preg_match('#/pedidos/(\d+)(?:$|[/?\\#])#', $link, $matches)) {
                     $orderId ??= (int) $matches[1];
                 }
 
