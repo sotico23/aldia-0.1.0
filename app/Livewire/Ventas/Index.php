@@ -418,7 +418,7 @@ class Index extends Component
             'ventas' => $ventas,
             'grupos' => $grupos,
             'resumen' => (clone $base)->selectRaw("COUNT(*) AS total, COUNT(CASE WHEN estado = 'pagada' THEN 1 END) AS pagadas, COUNT(CASE WHEN estado = 'pendiente' THEN 1 END) AS pendientes, COALESCE(SUM(CASE WHEN estado = 'pagada' THEN total ELSE 0 END), 0) AS ingresos")->first(),
-            'serie' => $this->serie($base),
+            'metricas' => $this->metricasVentas($base),
             'clientes' => $clientes->where(fn (Builder $query) => $query->where('activo', true)->orWhere('id', (int) ($this->form['cliente_id'] ?? 0)))->orderBy('nombre')->get(['id', 'nombre']),
             'almacenes' => $this->formOpen ? Almacen::where('owner_id', $owner)
                 ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', $this->form['almacen_ids'] ?? []))->orderBy('nombre')->get(['id', 'nombre']) : collect(),
@@ -573,20 +573,153 @@ class Index extends Component
         return preg_match('/^\d{4}-\d{2}-\d{2}$/D', $fecha) && checkdate((int) $partes[1], (int) $partes[2], (int) $partes[0]);
     }
 
-    private function serie(Builder $ventas): Collection
+    /**
+     * Calcula las métricas actuales y la proyección de ventas para el periodo seleccionado.
+     *
+     * @return array{
+     *     actuales: array<int, array{label: string, monto: float, cantidad: int, pagado: float}>,
+     *     proyeccion: array<int, array{label: string, monto: float}>,
+     *     resumen: array{
+     *         monto_actual: float,
+     *         cantidad_actual: int,
+     *         ticket_promedio: float,
+     *         pagado_actual: float,
+     *         variacion_actual: ?float,
+     *         proximo_monto: float,
+     *         total_proyectado: float,
+     *         variacion_proyectada: ?float
+     *     }
+     * }
+     */
+    private function metricasVentas(Builder $ventas): array
     {
         $hoy = CarbonImmutable::today();
-        $rangos = collect(range(5, 0))->map(fn (int $paso) => match ($this->periodo) {
-            'dia' => [$hoy->subDays($paso), $hoy->subDays($paso)->endOfDay(), $hoy->subDays($paso)->format('d/m')],
-            'semana' => [$hoy->subWeeks($paso)->startOfWeek(), $hoy->subWeeks($paso)->endOfWeek(), $hoy->subWeeks($paso)->startOfWeek()->format('d/m')],
-            default => [$hoy->startOfMonth()->subMonths($paso), $hoy->startOfMonth()->subMonths($paso)->endOfMonth(), $hoy->startOfMonth()->subMonths($paso)->format('m/Y')],
-        });
-        $montos = (clone $ventas)->whereBetween('fecha', [$rangos->first()[0], $rangos->last()[1]])
-            ->selectRaw('DATE(fecha) AS dia, SUM(total) AS monto')->groupBy('dia')->pluck('monto', 'dia');
+        $cantidadActual = 6;
+        $cantidadProyeccion = 3;
 
-        return $rangos->map(fn (array $rango) => [
-            'label' => $rango[2],
-            'monto' => $montos->filter(fn ($monto, $dia) => $dia >= $rango[0]->toDateString() && $dia <= $rango[1]->toDateString())->sum(),
-        ]);
+        $rangos = collect(range($cantidadActual - 1, 0))->map(fn (int $paso): array => $this->rangoPeriodo($hoy, $paso));
+
+        $registros = (clone $ventas)
+            ->whereBetween('fecha', [$rangos->first()['desde'], $rangos->last()['hasta']])
+            ->selectRaw("DATE(fecha) AS dia, SUM(total) AS monto, COUNT(*) AS cantidad, SUM(CASE WHEN estado = 'pagada' THEN total ELSE 0 END) AS pagado")
+            ->groupBy('dia')
+            ->get()
+            ->keyBy('dia');
+
+        $actuales = $rangos->map(function (array $rango) use ($registros): array {
+            $desde = $rango['desde']->toDateString();
+            $hasta = $rango['hasta']->toDateString();
+            $delRango = $registros->filter(fn ($registro, string $dia): bool => $dia >= $desde && $dia <= $hasta);
+
+            return [
+                'label' => $rango['label'],
+                'monto' => (float) $delRango->sum('monto'),
+                'cantidad' => (int) $delRango->sum('cantidad'),
+                'pagado' => (float) $delRango->sum('pagado'),
+            ];
+        })->values();
+
+        $proyeccion = collect($this->proyectarSerie($actuales->pluck('monto')->all(), $cantidadProyeccion))
+            ->map(fn (float $monto, int $indice): array => [
+                'label' => $this->etiquetaPeriodoFuturo($hoy, $indice + 1),
+                'monto' => round($monto, 2),
+            ])
+            ->values();
+
+        $ultimo = $actuales->last();
+        $anterior = $actuales->count() > 1 ? $actuales->get($actuales->count() - 2) : null;
+        $proximo = (float) ($proyeccion->first()['monto'] ?? 0);
+        $montoUltimo = (float) ($ultimo['monto'] ?? 0);
+        $cantidadUltimo = (int) ($ultimo['cantidad'] ?? 0);
+
+        return [
+            'actuales' => $actuales->all(),
+            'proyeccion' => $proyeccion->all(),
+            'resumen' => [
+                'monto_actual' => $montoUltimo,
+                'cantidad_actual' => $cantidadUltimo,
+                'ticket_promedio' => $cantidadUltimo > 0 ? $montoUltimo / $cantidadUltimo : 0.0,
+                'pagado_actual' => (float) ($ultimo['pagado'] ?? 0),
+                'variacion_actual' => $this->variacionPorcentual((float) ($anterior['monto'] ?? 0), $montoUltimo),
+                'proximo_monto' => $proximo,
+                'total_proyectado' => (float) $proyeccion->sum('monto'),
+                'variacion_proyectada' => $this->variacionPorcentual($montoUltimo, $proximo),
+            ],
+        ];
+    }
+
+    /**
+     * @return array{desde: CarbonImmutable, hasta: CarbonImmutable, label: string}
+     */
+    private function rangoPeriodo(CarbonImmutable $hoy, int $paso): array
+    {
+        return match ($this->periodo) {
+            'dia' => [
+                'desde' => $hoy->subDays($paso)->startOfDay(),
+                'hasta' => $hoy->subDays($paso)->endOfDay(),
+                'label' => $hoy->subDays($paso)->format('d/m'),
+            ],
+            'semana' => [
+                'desde' => $hoy->subWeeks($paso)->startOfWeek(),
+                'hasta' => $hoy->subWeeks($paso)->endOfWeek(),
+                'label' => $hoy->subWeeks($paso)->startOfWeek()->format('d/m'),
+            ],
+            default => [
+                'desde' => $hoy->startOfMonth()->subMonths($paso)->startOfMonth(),
+                'hasta' => $hoy->startOfMonth()->subMonths($paso)->endOfMonth(),
+                'label' => $hoy->startOfMonth()->subMonths($paso)->format('m/Y'),
+            ],
+        };
+    }
+
+    private function etiquetaPeriodoFuturo(CarbonImmutable $hoy, int $paso): string
+    {
+        return match ($this->periodo) {
+            'dia' => $hoy->addDays($paso)->format('d/m'),
+            'semana' => $hoy->startOfWeek()->addWeeks($paso)->format('d/m'),
+            default => $hoy->startOfMonth()->addMonths($paso)->format('m/Y'),
+        };
+    }
+
+    /**
+     * Proyecta los siguientes valores con regresión lineal simple sobre la serie histórica.
+     *
+     * @param  array<int, float>  $valores
+     * @return array<int, float>
+     */
+    private function proyectarSerie(array $valores, int $pasos): array
+    {
+        $n = count($valores);
+        $total = array_sum($valores);
+        if ($n === 0 || $total <= 0) {
+            return array_fill(0, $pasos, 0.0);
+        }
+
+        $xMedia = ($n - 1) / 2;
+        $yMedia = $total / $n;
+        $numerador = 0.0;
+        $denominador = 0.0;
+        foreach (array_values($valores) as $indice => $valor) {
+            $numerador += ($indice - $xMedia) * ((float) $valor - $yMedia);
+            $denominador += ($indice - $xMedia) ** 2;
+        }
+        $pendiente = $denominador > 0 ? $numerador / $denominador : 0.0;
+        $intercepto = $yMedia - ($pendiente * $xMedia);
+
+        $proyeccion = [];
+        for ($paso = 1; $paso <= $pasos; $paso++) {
+            $proyeccion[] = max(0.0, $intercepto + ($pendiente * (($n - 1) + $paso)));
+        }
+
+        return $proyeccion;
+    }
+
+    private function variacionPorcentual(float $anterior, float $actual): ?float
+    {
+        if ($anterior <= 0) {
+            return null;
+        }
+
+        return (($actual - $anterior) / $anterior) * 100;
     }
 }

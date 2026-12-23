@@ -5,7 +5,6 @@
     $money = static fn ($amount, $code = null) => \Illuminate\Support\Number::currency((float) $amount, in: $code ?: $moneda, locale: 'es_CL');
     $states = ['pagada' => 'Pagada', 'pendiente' => 'Pendiente', 'cancelada' => 'Cancelada', 'anulada' => 'Anulada', 'confirmado' => 'Confirmada', 'completada' => 'Completada', 'enviado' => 'Enviada', 'entregado' => 'Entregada', 'cancelado' => 'Cancelada'];
     $exportFilters = array_filter(['busqueda' => $busqueda, 'estado' => $estado, 'cliente_id' => $cliente, 'fechaDesde' => $desde, 'fechaHasta' => $hasta]);
-    $maximo = max(1, $serie->max('monto'));
     $gruposEtiquetas = ['pagadas' => 'Pagadas', 'no-pagadas' => 'No pagadas'];
 @endphp
 
@@ -49,27 +48,7 @@
         @endforeach
     </div>
 
-    <section class="space-y-3 rounded-lg border border-border bg-card p-4" aria-labelledby="evolucion-ventas">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="evolucion-ventas" class="font-semibold">Evolución de ventas</h2>
-            <select wire:model.live="periodo" class="{{ $control }}" aria-label="Periodo del gráfico">
-                <option value="mes">Por mes</option>
-                <option value="semana">Por semana</option>
-                <option value="dia">Por día</option>
-            </select>
-        </div>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            @foreach($serie as $punto)
-                <div class="space-y-1 text-xs">
-                    <div class="flex flex-wrap justify-between gap-x-2">
-                        <span class="text-muted-foreground">{{ $punto['label'] }}</span>
-                        <span class="font-semibold tabular-nums">{{ $money($punto['monto']) }}</span>
-                    </div>
-                    <progress class="h-2 w-full overflow-hidden rounded-full accent-primary" value="{{ max(0, $punto['monto']) }}" max="{{ $maximo }}" aria-hidden="true"></progress>
-                </div>
-            @endforeach
-        </div>
-    </section>
+    @include('livewire.ventas.graficos')
 
     <section class="space-y-4 rounded-lg border border-border bg-card p-4" aria-labelledby="listado-ventas">
         <div class="flex flex-wrap items-center justify-between gap-2">

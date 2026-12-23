@@ -524,3 +524,65 @@ test('ventas muestra exportar e importar en el menu de herramientas segun permis
         ->assertSee('Importar CSV o Excel')
         ->assertSee('busqueda=ABC123');
 });
+
+test('muestra gráficos de métricas actuales y proyección de ventas', function () {
+    $this->travelTo('2026-12-15 12:00:00');
+    $owner = User::factory()->create();
+    $owner->givePermissionTo(Permission::findOrCreate('ventas.ventas.viewAny'));
+    $this->actingAs($owner);
+    $ownerId = $owner->getOwnerId();
+
+    $montosPorMes = [
+        '2026-07-10' => 1000,
+        '2026-08-10' => 2000,
+        '2026-09-10' => 3000,
+        '2026-10-10' => 4000,
+        '2026-11-10' => 5000,
+        '2026-12-10' => 6000,
+    ];
+    foreach ($montosPorMes as $fecha => $total) {
+        Venta::factory()->for($owner, 'user')->create([
+            'owner_id' => $ownerId,
+            'fecha' => $fecha,
+            'total' => $total,
+            'estado' => 'pagada',
+        ]);
+    }
+
+    Livewire::test(Index::class)
+        ->assertSee('Métricas de ventas')
+        ->assertSee('Métricas actuales')
+        ->assertSee('Métricas a proyección')
+        ->assertSee('01/2027')
+        ->assertSee('07/2026')
+        ->assertViewHas('metricas', function (array $metricas): bool {
+            $actuales = collect($metricas['actuales']);
+            $proyeccion = collect($metricas['proyeccion']);
+
+            return $actuales->pluck('label')->all() === ['07/2026', '08/2026', '09/2026', '10/2026', '11/2026', '12/2026']
+                && (float) $actuales->last()['monto'] === 6000.0
+                && (int) $actuales->last()['cantidad'] === 1
+                && (float) $actuales->last()['pagado'] === 6000.0
+                && $proyeccion->pluck('label')->all() === ['01/2027', '02/2027', '03/2027']
+                && $proyeccion->pluck('monto')->map(fn ($monto): float => round((float) $monto, 2))->all() === [7000.0, 8000.0, 9000.0]
+                && round($metricas['resumen']['total_proyectado'], 2) === 24000.0
+                && round($metricas['resumen']['variacion_actual'], 2) === 20.0
+                && round($metricas['resumen']['variacion_proyectada'], 2) === 16.67;
+        });
+});
+
+test('la proyección de ventas queda en cero cuando no hay ventas', function () {
+    $this->travelTo('2026-12-15 12:00:00');
+    $owner = User::factory()->create();
+    $owner->givePermissionTo(Permission::findOrCreate('ventas.ventas.viewAny'));
+    $this->actingAs($owner);
+
+    Livewire::test(Index::class)
+        ->set('periodo', 'dia')
+        ->assertSee('Aún no hay ventas registradas')
+        ->assertViewHas('metricas', function (array $metricas): bool {
+            return collect($metricas['proyeccion'])->every(fn (array $punto): bool => (float) $punto['monto'] === 0.0)
+                && $metricas['resumen']['variacion_proyectada'] === null
+                && collect($metricas['actuales'])->last()['label'] === '15/12';
+        });
+});

@@ -120,6 +120,28 @@ export default [
         },
     },
     {
+        path: '/cotizaciones',
+        component: 'Backend/Cotizaciones/Index',
+        props: {
+            cotizaciones: paginate([{
+                id: 1, numero: 'COT-000001', cliente_id: cliente.id, cliente,
+                fecha: today, fecha_validez: today, subtotal: 14990, impuesto: 2848,
+                total: 17838, estado: 'borrador',
+                notas: 'Nota de prueba con un texto suficientemente largo para comprobar el ajuste en m��vil.',
+                detalles: [{
+                    producto_id: producto.id,
+                    descripcion: producto.nombre,
+                    cantidad: 1, precio: 14990,
+                }],
+                condiciones: 'Condiciones de pago: 50% al aprobar, 50% contra entrega.',
+                iva_personalizado: 19, descuento_tipo: null, descuento_monto: 0,
+            }]),
+            clientes: [cliente],
+            productos: [producto],
+            filters: {},
+        },
+    },
+    {
         path: '/pos',
         component: 'Backend/Pos/Index',
         ready: '!!document.querySelector(\'input[placeholder="Buscar producto o escanear..."]\')',

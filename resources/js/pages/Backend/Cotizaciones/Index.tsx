@@ -440,7 +440,7 @@ export default function Index({
                                     Sales Management System
                                 </span>
                             </div>
-                            <h1 className="text-3xl font-black tracking-tight text-foreground">
+                            <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
                                 Cotizaciones
                             </h1>
                             <p className="text-sm font-medium text-muted-foreground">
@@ -449,7 +449,7 @@ export default function Index({
                             </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                             <DataToolsDropdown
                                 modelName="Cotizaciones"
                                 canExport={canExport}
@@ -468,7 +468,7 @@ export default function Index({
                             {canCreate && (
                                 <Button
                                     onClick={handleNew}
-                                    className="h-9 rounded-full bg-primary px-5 font-bold shadow-lg shadow-primary/20 transition-all hover:bg-primary/90"
+                                    className="h-10 w-full rounded-full bg-primary px-5 font-bold shadow-lg shadow-primary/20 transition-all hover:bg-primary/90 sm:h-9 sm:w-auto"
                                 >
                                     <Plus className="mr-2 h-4 w-4" /> Nueva
                                     Cotización
@@ -480,14 +480,14 @@ export default function Index({
                     <div className="grid gap-6">
                         <Card className="overflow-hidden border-none shadow-xl shadow-foreground/5">
                             <CardHeader className="bg-gradient-to-r from-muted/50 to-transparent pb-4">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <ShoppingCart className="h-5 w-5 text-primary" />
-                                        <CardTitle>
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <div className="flex min-w-0 items-center gap-2">
+                                        <ShoppingCart className="h-5 w-5 shrink-0 text-primary" />
+                                        <CardTitle className="min-w-0">
                                             Historial de Presupuestos
                                         </CardTitle>
                                     </div>
-                                    <div className="flex items-center gap-3">
+                                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                                         <div className="flex items-center gap-1 rounded-lg border p-0.5">
                                             <Button
                                                 variant={
@@ -540,12 +540,12 @@ export default function Index({
                                             className="h-10 border-none bg-background/50 pr-10 pl-10 focus-visible:ring-primary/20"
                                         />
                                     </div>
-                                    <div className="flex gap-2">
+                                    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 sm:flex">
                                         <Select
                                             value={clienteFilter}
                                             onValueChange={setClienteFilter}
                                         >
-                                            <SelectTrigger className="h-10 w-full border-none bg-background/50 sm:w-[200px]">
+                                            <SelectTrigger className="h-10 w-full min-w-0 border-none bg-background/50 sm:w-[200px]">
                                                 <SelectValue placeholder="Cliente" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -566,7 +566,7 @@ export default function Index({
                                             value={estadoFilter}
                                             onValueChange={setEstadoFilter}
                                         >
-                                            <SelectTrigger className="h-10 w-full border-none bg-background/50 sm:w-[160px]">
+                                            <SelectTrigger className="h-10 w-full min-w-0 border-none bg-background/50 sm:w-[160px]">
                                                 <SelectValue placeholder="Estado" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -1090,15 +1090,15 @@ export default function Index({
 
                 {/* Create/Edit dialog */}
                 <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                    <DialogContent className="max-h-[90vh] max-w-[95vw] overflow-y-auto border-none p-0 shadow-2xl md:max-w-5xl">
-                        <DialogHeader className="bg-gradient-to-r from-primary/10 to-transparent p-6 pb-2 text-left">
+                    <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden border-none p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] md:max-w-5xl">
+                        <DialogHeader className="shrink-0 border-b bg-gradient-to-r from-primary/10 to-transparent p-4 pr-12 text-left sm:p-6 sm:pr-12">
                             <div className="mb-1 flex items-center gap-2">
-                                <Calculator className="h-5 w-5 text-primary" />
+                                <Calculator className="h-5 w-5 shrink-0 text-primary" />
                                 <span className="text-[10px] font-black tracking-widest text-primary/70 uppercase">
                                     Financial Document
                                 </span>
                             </div>
-                            <DialogTitle className="text-2xl font-black tracking-tight text-primary">
+                            <DialogTitle className="text-xl font-black tracking-tight text-primary sm:text-2xl">
                                 {editando
                                     ? `Editar Cotización ${editando.numero}`
                                     : 'Nueva Cotización de Venta'}
@@ -1107,9 +1107,10 @@ export default function Index({
 
                         <form
                             onSubmit={handleSubmit}
-                            className="max-h-[85vh] overflow-y-auto p-6 pt-2"
+                            className="flex min-h-0 flex-1 flex-col overflow-hidden"
                         >
-                            <div className="grid gap-6 py-4">
+                            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+                                <div className="grid gap-6">
                                 <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
                                     <div className="space-y-2">
                                         <Label className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
@@ -1212,7 +1213,7 @@ export default function Index({
 
                                 {/* Detalle de Productos */}
                                 <div className="space-y-4 border-t pt-6">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
                                         <h3 className="flex items-center gap-2 text-xs font-black tracking-widest text-primary uppercase">
                                             <Package className="h-4 w-4" />{' '}
                                             Líneas de Cotización
@@ -1233,13 +1234,13 @@ export default function Index({
                                         {data.detalles.map((detalle, idx) => (
                                             <div
                                                 key={idx}
-                                                className="group relative grid grid-cols-12 gap-3 rounded-2xl border border-transparent bg-muted/20 p-4 transition-all hover:border-primary/20"
+                                                className="group relative grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-3 rounded-2xl border border-transparent bg-muted/20 p-3 transition-all hover:border-primary/20 sm:p-4 md:grid-cols-12"
                                             >
-                                                <div className="col-span-12 space-y-1 md:col-span-5">
+                                                <div className="col-span-3 min-w-0 space-y-1 md:col-span-6">
                                                     <Label className="text-[10px] font-bold text-muted-foreground uppercase">
                                                         Producto / Descripción
                                                     </Label>
-                                                    <div className="flex gap-2">
+                                                    <div className="flex flex-col gap-2 sm:flex-row">
                                                         <Select
                                                             value={
                                                                 detalle.producto_id?.toString() ||
@@ -1255,7 +1256,7 @@ export default function Index({
                                                                 )
                                                             }
                                                         >
-                                                            <SelectTrigger className="h-9 border-none bg-background/50 font-medium">
+                                                            <SelectTrigger className="h-9 min-w-0 border-none bg-background/50 font-medium sm:flex-1">
                                                                 <SelectValue placeholder="Seleccionar producto..." />
                                                             </SelectTrigger>
                                                             <SelectContent>
@@ -1292,11 +1293,11 @@ export default function Index({
                                                                 )
                                                             }
                                                             placeholder="Descripción personalizada..."
-                                                            className="h-9 border-none bg-background/50 font-medium"
+                                                            className="h-9 min-w-0 border-none bg-background/50 font-medium sm:flex-1"
                                                         />
                                                     </div>
                                                 </div>
-                                                <div className="col-span-4 space-y-1 md:col-span-2">
+                                                <div className="col-span-1 min-w-0 space-y-1 md:col-span-2">
                                                     <Label className="text-[10px] font-bold text-muted-foreground uppercase">
                                                         Cant.
                                                     </Label>
@@ -1315,10 +1316,10 @@ export default function Index({
                                                                 ) || 0,
                                                             )
                                                         }
-                                                        className="h-9 border-none bg-background/50 font-bold"
+                                                        className="h-9 min-w-0 border-none bg-background/50 font-bold"
                                                     />
                                                 </div>
-                                                <div className="col-span-4 space-y-1 md:col-span-3">
+                                                <div className="col-span-1 min-w-0 space-y-1 md:col-span-3">
                                                     <Label className="text-[10px] font-bold text-muted-foreground uppercase">
                                                         Precio Unit.
                                                     </Label>
@@ -1353,11 +1354,11 @@ export default function Index({
                                                                               0,
                                                                 )
                                                             }
-                                                            className="h-9 border-none bg-background/50 pl-6 font-bold"
+                                                            className="h-9 min-w-0 border-none bg-background/50 pl-6 font-bold"
                                                         />
                                                     </div>
                                                 </div>
-                                                <div className="col-span-3 flex items-end justify-end pb-1 md:col-span-1">
+                                                <div className="col-span-1 flex items-end justify-end pb-1 md:col-span-1">
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
@@ -1376,7 +1377,7 @@ export default function Index({
                                 </div>
 
                                 {/* Totales y Notas */}
-                                <div className="grid grid-cols-1 gap-8 border-t pt-8 md:grid-cols-2">
+                                <div className="grid grid-cols-1 gap-6 border-t pt-6 sm:gap-8 sm:pt-8 md:grid-cols-2">
                                     <div className="space-y-6">
                                         <div className="space-y-2">
                                             <Label className="flex items-center gap-2 text-xs font-bold tracking-wider text-muted-foreground uppercase">
@@ -1412,7 +1413,7 @@ export default function Index({
                                         </div>
                                     </div>
 
-                                    <div className="space-y-4 rounded-3xl border border-muted/50 bg-muted/10 p-6">
+                                    <div className="space-y-4 rounded-2xl border border-muted/50 bg-muted/10 p-4 sm:rounded-3xl sm:p-6">
                                         <div className="flex items-center justify-between text-sm">
                                             <span className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                                                 Subtotal Neto
@@ -1422,8 +1423,8 @@ export default function Index({
                                             </span>
                                         </div>
 
-                                        <div className="grid grid-cols-2 items-center gap-4">
-                                            <div className="flex items-center gap-2">
+                                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                            <div className="flex min-w-0 items-center gap-2">
                                                 <span className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                                                     Descuento
                                                 </span>
@@ -1441,7 +1442,7 @@ export default function Index({
                                                         )
                                                     }
                                                 >
-                                                    <SelectTrigger className="h-7 w-24 border-none bg-background py-0 text-[10px] font-black">
+                                                    <SelectTrigger className="h-8 w-full min-w-0 border-none bg-background py-0 text-[10px] font-black sm:h-7 sm:w-28">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -1471,11 +1472,11 @@ export default function Index({
                                                         ),
                                                     )
                                                 }
-                                                className="h-8 border-none bg-background text-right text-xs font-bold"
+                                                className="h-9 w-full border-none bg-background text-right text-xs font-bold sm:h-8 sm:w-28"
                                             />
                                         </div>
 
-                                        <div className="flex items-center justify-between border-t border-dashed pt-2 text-sm">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed pt-2 text-sm">
                                             <div className="flex items-center gap-2">
                                                 <span className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                                                     IVA
@@ -1505,31 +1506,32 @@ export default function Index({
                                             </span>
                                         </div>
 
-                                        <div className="flex items-center justify-between border-t-2 border-primary/20 pt-4">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-primary/20 pt-4">
                                             <span className="text-xs font-black tracking-widest text-primary uppercase">
                                                 Total Final
                                             </span>
-                                            <span className="font-mono text-2xl font-black text-primary">
+                                            <span className="font-mono text-xl font-black text-primary sm:text-2xl">
                                                 {formatCurrency(data.total)}
                                             </span>
                                         </div>
                                     </div>
                                 </div>
+                                </div>
                             </div>
 
-                            <DialogFooter className="gap-2 border-t pt-6">
+                            <DialogFooter className="shrink-0 flex-col gap-2 border-t bg-background px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     onClick={() => setIsOpen(false)}
-                                    className="rounded-full px-8 font-bold"
+                                    className="h-11 w-full rounded-full font-bold sm:h-auto sm:w-auto sm:px-8"
                                 >
                                     Cancelar
                                 </Button>
                                 <Button
                                     type="submit"
                                     disabled={processing}
-                                    className="rounded-full bg-primary px-12 font-bold shadow-lg shadow-primary/20 hover:bg-primary/90"
+                                    className="h-11 w-full rounded-full bg-primary px-6 font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 sm:h-auto sm:w-auto sm:px-12"
                                 >
                                     <Check className="mr-2 h-4 w-4" />{' '}
                                     {editando
@@ -1543,15 +1545,15 @@ export default function Index({
 
                 {/* View dialog */}
                 <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
-                    <DialogContent className="max-h-[90vh] max-w-[95vw] overflow-y-auto border-none p-0 shadow-2xl md:max-w-4xl">
+                    <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden border-none p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] md:max-w-4xl">
                         {viendo && (
                             <>
-                                <DialogHeader className="relative overflow-visible bg-slate-950 p-10 text-left">
-                                    <div className="absolute top-0 right-0 p-10 opacity-10">
-                                        <ShoppingCart className="h-40 w-40 rotate-12 text-white" />
+                                <DialogHeader className="relative shrink-0 overflow-hidden bg-slate-950 p-[clamp(0.75rem,3vh,2.5rem)] pr-12 text-left md:pr-14">
+                                    <div className="pointer-events-none absolute top-0 right-0 hidden p-6 opacity-10 sm:block md:p-10">
+                                        <ShoppingCart className="h-24 w-24 rotate-12 text-white md:h-40 md:w-40" />
                                     </div>
                                     <div className="relative z-10">
-                                        <div className="mb-4 flex items-center gap-3">
+                                        <div className="mb-2 flex flex-wrap items-center gap-2 sm:mb-3 sm:gap-3">
                                             <Badge className="border-none bg-primary px-4 py-1 text-[10px] font-black tracking-widest text-white uppercase">
                                                 PRESUPUESTO {viendo.numero}
                                             </Badge>
@@ -1566,10 +1568,10 @@ export default function Index({
                                                 }
                                             </Badge>
                                         </div>
-                                        <DialogTitle className="mb-2 text-4xl font-black tracking-tight text-white">
+                                        <DialogTitle className="mb-2 text-xl font-black tracking-tight text-white sm:text-2xl md:text-4xl">
                                             Resumen de Cotización
                                         </DialogTitle>
-                                        <div className="flex items-center gap-6 text-xs font-bold tracking-widest text-slate-400 uppercase">
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[10px] font-bold tracking-widest text-slate-400 uppercase sm:gap-x-6 sm:text-xs">
                                             <span className="flex items-center gap-2">
                                                 <Calendar className="h-4 w-4" />{' '}
                                                 Emitida:{' '}
@@ -1588,13 +1590,13 @@ export default function Index({
                                     </div>
                                 </DialogHeader>
 
-                                <div className="space-y-10 p-10">
-                                    <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
+                                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-[clamp(0.75rem,3vh,2.5rem)] sm:space-y-6 sm:px-6 md:space-y-10 md:px-10">
+                                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-10">
                                         <div className="space-y-4">
                                             <h3 className="text-[10px] font-black tracking-[0.2em] text-primary uppercase">
                                                 Información del Cliente
                                             </h3>
-                                            <div className="space-y-2 rounded-3xl border border-muted/50 bg-muted/20 p-6">
+                                            <div className="space-y-2 rounded-2xl border border-muted/50 bg-muted/20 p-4 sm:rounded-3xl sm:p-6">
                                                 <p className="text-xl font-black text-foreground">
                                                     {viendo.cliente?.nombre ||
                                                         'General'}
@@ -1605,15 +1607,15 @@ export default function Index({
                                                 </div>
                                             </div>
                                         </div>
-                                        <div className="space-y-4 text-right">
+                                        <div className="space-y-4 text-left md:text-right">
                                             <h3 className="text-[10px] font-black tracking-[0.2em] text-primary uppercase">
                                                 Consolidado Financiero
                                             </h3>
-                                            <div className="space-y-1 rounded-3xl border border-primary/10 bg-primary/5 p-6">
+                                            <div className="space-y-1 rounded-2xl border border-primary/10 bg-primary/5 p-4 sm:rounded-3xl sm:p-6">
                                                 <p className="text-[10px] font-black tracking-widest text-muted-foreground uppercase">
                                                     Monto Total a Facturar
                                                 </p>
-                                                <p className="font-mono text-3xl font-black text-primary">
+                                                <p className="font-mono text-2xl font-black text-primary sm:text-3xl">
                                                     {formatCurrency(
                                                         viendo.total,
                                                     )}
@@ -1626,20 +1628,20 @@ export default function Index({
                                         <h3 className="text-[10px] font-black tracking-[0.2em] text-primary uppercase">
                                             Detalle de Partidas
                                         </h3>
-                                        <div className="overflow-x-auto rounded-3xl border border-muted/50 shadow-sm">
-                                            <table className="w-full text-sm">
+                                        <div className="overflow-x-auto rounded-2xl border border-muted/50 shadow-sm sm:rounded-3xl">
+                                            <table className="w-full min-w-[560px] text-sm">
                                                 <thead className="border-b border-muted/50 bg-muted/50 text-[10px] font-black tracking-widest text-muted-foreground uppercase">
                                                     <tr>
-                                                        <th className="px-6 py-4 text-left">
+                                                        <th className="px-3 py-3 text-left sm:px-6 sm:py-4">
                                                             Descripción del Item
                                                         </th>
-                                                        <th className="px-6 py-4 text-center">
+                                                        <th className="px-3 py-3 text-center sm:px-6 sm:py-4">
                                                             Cant.
                                                         </th>
-                                                        <th className="px-6 py-4 text-right">
+                                                        <th className="px-3 py-3 text-right sm:px-6 sm:py-4">
                                                             Unitario
                                                         </th>
-                                                        <th className="px-6 py-4 text-right">
+                                                        <th className="px-3 py-3 text-right sm:px-6 sm:py-4">
                                                             Subtotal
                                                         </th>
                                                     </tr>
@@ -1651,20 +1653,20 @@ export default function Index({
                                                                 key={i}
                                                                 className="transition-colors hover:bg-muted/10"
                                                             >
-                                                                <td className="px-6 py-4 font-bold text-foreground">
+                                                                <td className="px-3 py-3 font-bold text-foreground sm:px-6 sm:py-4">
                                                                     {
                                                                         d.descripcion
                                                                     }
                                                                 </td>
-                                                                <td className="px-6 py-4 text-center font-mono font-bold text-muted-foreground">
+                                                                <td className="px-3 py-3 text-center font-mono font-bold text-muted-foreground sm:px-6 sm:py-4">
                                                                     {d.cantidad}
                                                                 </td>
-                                                                <td className="px-6 py-4 text-right font-mono text-muted-foreground">
+                                                                <td className="px-3 py-3 text-right font-mono text-muted-foreground sm:px-6 sm:py-4">
                                                                     {formatCurrency(
                                                                         d.precio,
                                                                     )}
                                                                 </td>
-                                                                <td className="px-6 py-4 text-right font-mono font-bold text-primary">
+                                                                <td className="px-3 py-3 text-right font-mono font-bold text-primary sm:px-6 sm:py-4">
                                                                     {formatCurrency(
                                                                         d.cantidad *
                                                                             d.precio,
@@ -1679,7 +1681,7 @@ export default function Index({
                                     </div>
 
                                     {(viendo.condiciones || viendo.notas) && (
-                                        <div className="grid grid-cols-1 gap-10 border-t pt-10 md:grid-cols-2">
+                                        <div className="grid grid-cols-1 gap-6 border-t pt-6 md:grid-cols-2 md:gap-10 md:pt-10">
                                             {viendo.condiciones && (
                                                 <div className="space-y-3">
                                                     <h3 className="flex items-center gap-2 text-[10px] font-black tracking-[0.2em] text-primary uppercase">
@@ -1706,16 +1708,16 @@ export default function Index({
                                     )}
                                 </div>
 
-                                <DialogFooter className="items-center justify-between border-t bg-muted/10 p-10">
-                                    <p className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground italic">
-                                        <AlertCircle className="h-3 w-3" />{' '}
+                                <DialogFooter className="shrink-0 items-stretch gap-3 border-t bg-muted/10 px-3 py-[clamp(0.5rem,2vh,1.5rem)] sm:flex-row sm:items-center sm:justify-between sm:px-4 md:px-10">
+                                    <p className="flex items-center justify-center gap-2 text-center text-[10px] font-bold text-muted-foreground italic sm:justify-start sm:text-left">
+                                        <AlertCircle className="h-3 w-3 shrink-0" />{' '}
                                         Validéz legal según normativa vigente.
                                     </p>
-                                    <div className="flex gap-3">
+                                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:gap-3">
                                         <Button
                                             variant="outline"
                                             onClick={() => setIsViewOpen(false)}
-                                            className="h-11 rounded-full px-10 font-black"
+                                            className="h-10 w-full rounded-full px-5 font-black sm:h-11 sm:w-auto sm:px-6 md:px-10"
                                         >
                                             Cerrar
                                         </Button>
@@ -1723,8 +1725,9 @@ export default function Index({
                                             href={`/cotizaciones/${viendo.id}/pdf`}
                                             target="_blank"
                                             rel="noreferrer"
+                                            className="w-full sm:w-auto"
                                         >
-                                            <Button className="h-11 rounded-full bg-primary px-10 font-black">
+                                            <Button className="h-10 w-full rounded-full bg-primary px-5 font-black sm:h-11 sm:w-auto sm:px-6 md:px-10">
                                                 <Printer className="mr-2 h-4 w-4" />{' '}
                                                 Imprimir Documento
                                             </Button>
