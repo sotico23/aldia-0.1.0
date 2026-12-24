@@ -5,19 +5,19 @@
     $materiales = $bom->materiales ?? [];
     $formatearCantidad = static fn ($valor): string => rtrim(rtrim(number_format((float) $valor, 3, ',', '.'), '0'), ',');
 @endphp
-<div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrarDetalle">
-    <section class="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="bom-detalle-titulo" x-trap.noscroll="true">
-        <header class="relative shrink-0 overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-4 py-5 text-white sm:px-6 sm:py-6">
+<div class="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-slate-950/60 p-2 backdrop-blur-sm sm:items-center sm:p-3" wire:keydown.escape.window="cerrarDetalle">
+    <section class="flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[92dvh]" role="dialog" aria-modal="true" aria-labelledby="bom-detalle-titulo" x-trap.noscroll="true">
+        <header class="relative shrink-0 overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-4 py-[clamp(0.75rem,3vh,1.5rem)] pr-12 text-white sm:px-6">
             <span aria-hidden="true" class="pointer-events-none absolute -right-2 top-1/2 hidden -translate-y-1/2 select-none text-[130px] leading-none opacity-10 sm:block">🧾</span>
             <button type="button" wire:click="cerrarDetalle" aria-label="Cerrar detalle" class="absolute right-4 top-4 rounded-full bg-white/15 p-1.5 text-white transition hover:bg-white/30">
                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 0 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
             </button>
             <span class="inline-flex rounded-full bg-white/20 px-3 py-1 text-[10px] font-bold uppercase tracking-widest">Detalle de composición</span>
-            <h2 id="bom-detalle-titulo" class="mt-3 text-2xl font-black uppercase tracking-tight sm:text-3xl">{{ $bom->nombre }}</h2>
+            <h2 id="bom-detalle-titulo" class="mt-2 break-words pr-8 text-xl font-black uppercase tracking-tight sm:text-2xl lg:text-3xl">{{ $bom->nombre }}</h2>
             <p class="mt-1 text-sm text-white/80">{{ $configTipo[0] }} · {{ $bom->producto_final ?: 'Sin producto final' }}</p>
         </header>
 
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6 sm:py-5">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div class="rounded-xl border border-violet-200 bg-violet-50 p-4">
                     <p class="text-[10px] font-bold uppercase tracking-widest text-violet-500">Cantidad</p>
@@ -73,7 +73,7 @@
             @endif
         </div>
 
-        <footer class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-4 sm:px-6">
+        <footer class="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6 sm:py-4">
             <div class="w-full sm:w-auto">
                 @can('mrp.boms.edit')
                     <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="editar({{ $bom->id }})">Editar composición</button>

@@ -291,7 +291,7 @@ export default function Index({
                                 Supply Chain Division
                             </span>
                         </div>
-                        <h1 className="text-3xl font-black tracking-tight text-foreground">
+                        <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
                             Proveedores
                         </h1>
                         <p className="text-sm font-medium text-muted-foreground">
@@ -300,7 +300,7 @@ export default function Index({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                         <div className="flex gap-1 rounded-xl bg-muted/30 p-1">
                             <Button
                                 variant={
@@ -398,12 +398,12 @@ export default function Index({
                                 className="h-11 rounded-2xl border-none bg-background pl-12 shadow-sm focus-visible:ring-primary/20"
                             />
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex w-full gap-2 md:w-auto">
                             <Select
                                 value={categoriaFilter}
                                 onValueChange={setCategoriaFilter}
                             >
-                                <SelectTrigger className="h-11 w-full rounded-2xl border-none bg-background font-bold shadow-sm md:w-[200px]">
+                                <SelectTrigger className="h-11 w-full flex-1 rounded-2xl border-none bg-background font-bold shadow-sm md:w-[200px] md:flex-none">
                                     <SelectValue placeholder="Categoría" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -598,7 +598,7 @@ export default function Index({
                         </div>
                     ) : (
                         <div className="overflow-x-auto rounded-3xl border border-muted bg-background shadow-sm">
-                            <table className="w-full text-xs sm:text-sm">
+                            <table className="w-full min-w-[640px] text-xs sm:text-sm">
                                 <thead>
                                     <tr className="border-b bg-muted/5 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
                                         <th className="px-4 py-3 text-left">
@@ -734,15 +734,15 @@ export default function Index({
             </div>
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-y-auto rounded-[40px] border-none p-0 shadow-2xl">
-                    <DialogHeader className="shrink-0 bg-gradient-to-r from-primary/10 to-transparent p-4 pb-2 text-left sm:p-6 sm:pb-3">
+                <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] sm:rounded-[40px] md:max-w-4xl">
+                    <DialogHeader className="shrink-0 bg-gradient-to-r from-primary/10 to-transparent px-4 py-[clamp(0.75rem,3vh,1.5rem)] pr-12 text-left sm:px-6 sm:pr-14">
                         <div className="mb-1 flex items-center gap-2">
                             <Briefcase className="h-5 w-5 text-primary" />
                             <span className="text-[10px] font-black tracking-widest text-primary/70 uppercase">
                                 Partnership Enrollment
                             </span>
                         </div>
-                        <DialogTitle className="text-2xl font-black tracking-tight text-primary sm:text-3xl">
+                        <DialogTitle className="text-xl font-black tracking-tight text-primary sm:text-2xl md:text-3xl">
                             {editando
                                 ? 'Actualizar Proveedor'
                                 : 'Registrar Nuevo Proveedor'}
@@ -757,7 +757,7 @@ export default function Index({
                         onSubmit={handleSubmit}
                         className="flex min-h-0 flex-1 flex-col overflow-hidden"
                     >
-                        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6">
                             <div className="grid grid-cols-1 gap-4 py-3 md:grid-cols-2 md:gap-6">
                                 <div className="space-y-4">
                                     <h3 className="flex items-center gap-2 text-[11px] font-black tracking-widest text-primary uppercase">
@@ -1025,19 +1025,19 @@ export default function Index({
                             </div>
                         </div>
 
-                        <DialogFooter className="shrink-0 gap-2 border-t px-4 py-4 font-black uppercase sm:px-6">
+                        <DialogFooter className="shrink-0 gap-2 border-t bg-muted/10 px-4 py-[clamp(0.5rem,2vh,1rem)] font-black uppercase sm:flex-row sm:px-6">
                             <Button
                                 type="button"
                                 variant="ghost"
                                 onClick={() => setIsOpen(false)}
-                                className="rounded-full px-6"
+                                className="w-full rounded-full px-6 sm:w-auto"
                             >
                                 Cancelar
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={processing}
-                                className="rounded-full bg-primary px-10 shadow-lg shadow-primary/20 hover:bg-primary/90"
+                                className="w-full rounded-full bg-primary px-6 shadow-lg shadow-primary/20 hover:bg-primary/90 sm:w-auto sm:px-10"
                             >
                                 <CheckCircle2 className="mr-2 h-4 w-4" />{' '}
                                 {editando
@@ -1050,31 +1050,31 @@ export default function Index({
             </Dialog>
 
             <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
-                <DialogContent className="max-h-[85vh] max-w-[90vw] overflow-y-auto border-none p-0 shadow-xl md:max-w-2xl">
+                <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden border-none p-0 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] md:max-w-2xl">
                     {viendo && (
                         <>
-                            <DialogHeader className="relative overflow-hidden bg-gradient-to-br from-emerald-800 to-emerald-900 px-4 py-4 md:px-6 md:py-5">
+                            <DialogHeader className="relative shrink-0 overflow-hidden bg-gradient-to-br from-emerald-800 to-emerald-900 px-4 py-[clamp(0.75rem,3vh,1.25rem)] pr-12 text-left sm:px-6 sm:pr-14">
                                 <div className="absolute top-0 right-0 p-3 opacity-15 md:p-4">
                                     <Building2 className="h-12 w-12 rotate-12 text-white md:h-16 md:w-16" />
                                 </div>
-                                <div className="relative z-10 flex items-center justify-between pr-16">
-                                    <div>
+                                <div className="relative z-10 flex flex-col gap-2 pr-2 sm:flex-row sm:items-start sm:justify-between sm:pr-10">
+                                    <div className="min-w-0">
                                         <Badge className="mb-1 border-white/30 bg-white/20 px-2 py-0.5 text-[8px] font-bold tracking-widest text-white uppercase md:px-3 md:text-[10px]">
                                             Proveedor
                                         </Badge>
-                                        <DialogTitle className="text-xl font-black tracking-tight text-white md:text-2xl">
+                                        <DialogTitle className="text-lg font-black tracking-tight text-white sm:text-xl md:text-2xl">
                                             {viendo.nombre}
                                         </DialogTitle>
                                     </div>
                                     <Badge
-                                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${viendo.activo ? 'bg-green-500' : 'bg-red-500'}`}
+                                        className={`w-fit shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${viendo.activo ? 'bg-green-500' : 'bg-red-500'}`}
                                     >
                                         {viendo.activo ? 'Activo' : 'Inactivo'}
                                     </Badge>
                                 </div>
                             </DialogHeader>
-                            <div className="space-y-4 px-4 py-4 md:px-6 md:py-6">
-                                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 md:px-6">
+                                <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-4">
                                     <div className="space-y-1 rounded-2xl bg-muted/30 p-3">
                                         <span className="text-[8px] font-black tracking-widest text-muted-foreground uppercase">
                                             RUT / NIT
@@ -1117,12 +1117,15 @@ export default function Index({
                                             Contacto
                                         </h3>
                                         <div className="space-y-2">
-                                            <div className="flex items-center justify-between border-b border-muted py-1.5">
-                                                <span className="text-[10px] font-medium text-muted-foreground">
+                                            <div className="flex items-center justify-between gap-2 border-b border-muted py-1.5">
+                                                <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
                                                     Teléfono:
                                                 </span>
-                                                <span className="flex items-center gap-1.5 text-xs font-bold">
-                                                    {viendo.telefono || '---'}
+                                                <span className="flex min-w-0 items-center justify-end gap-1.5 text-right text-xs font-bold">
+                                                    <span className="break-words">
+                                                        {viendo.telefono ||
+                                                            '---'}
+                                                    </span>
                                                     {viendo.telefono && (
                                                         <WhatsAppButton
                                                             phone={
@@ -1135,19 +1138,19 @@ export default function Index({
                                                     )}
                                                 </span>
                                             </div>
-                                            <div className="flex items-center justify-between border-b border-muted py-1.5">
-                                                <span className="text-[10px] font-medium text-muted-foreground">
+                                            <div className="flex items-center justify-between gap-2 border-b border-muted py-1.5">
+                                                <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
                                                     Email:
                                                 </span>
-                                                <span className="text-xs font-bold text-primary">
+                                                <span className="min-w-0 text-right text-xs font-bold break-all text-primary">
                                                     {viendo.email || '---'}
                                                 </span>
                                             </div>
-                                            <div className="flex items-center justify-between border-b border-muted py-1.5">
-                                                <span className="text-[10px] font-medium text-muted-foreground">
+                                            <div className="flex items-center justify-between gap-2 border-b border-muted py-1.5">
+                                                <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
                                                     Sitio Web:
                                                 </span>
-                                                <span className="text-xs font-bold">
+                                                <span className="min-w-0 text-right text-xs font-bold break-all">
                                                     {viendo.sitio_web || '---'}
                                                 </span>
                                             </div>
@@ -1202,11 +1205,11 @@ export default function Index({
                                     </div>
                                 )}
                             </div>
-                            <DialogFooter className="border-t bg-muted/10 p-4">
+                            <DialogFooter className="shrink-0 gap-2 border-t bg-muted/10 px-4 py-[clamp(0.5rem,2vh,1rem)] sm:flex-row sm:px-6">
                                 <Button
                                     variant="outline"
                                     onClick={() => setIsViewOpen(false)}
-                                    className="rounded-full px-6 font-bold"
+                                    className="w-full rounded-full px-6 font-bold sm:w-auto"
                                 >
                                     Cerrar
                                 </Button>
@@ -1216,7 +1219,7 @@ export default function Index({
                                             setIsViewOpen(false);
                                             handleEdit(viendo);
                                         }}
-                                        className="rounded-full bg-primary px-8 font-black"
+                                        className="w-full rounded-full bg-primary px-6 font-black sm:w-auto sm:px-8"
                                     >
                                         Editar Proveedor
                                     </Button>

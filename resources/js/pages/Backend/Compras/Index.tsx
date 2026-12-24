@@ -309,7 +309,7 @@ export default function Index({
                                 Procurement & Sourcing Hub
                             </span>
                         </div>
-                        <h1 className="text-3xl font-black tracking-tight text-foreground">
+                        <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
                             Ordenes de Compra
                         </h1>
                         <p className="text-sm font-medium text-muted-foreground">
@@ -318,7 +318,7 @@ export default function Index({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                         <input
                             type="file"
                             ref={csvInputRef}
@@ -394,12 +394,12 @@ export default function Index({
                                 className="h-11 rounded-2xl border-none bg-background pr-12 pl-12 shadow-sm focus-visible:ring-primary/20"
                             />
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex w-full gap-2 md:w-auto">
                             <Select
                                 value={estadoFilter}
                                 onValueChange={setEstadoFilter}
                             >
-                                <SelectTrigger className="h-11 w-full rounded-2xl border-none bg-background font-bold shadow-sm sm:w-[180px]">
+                                <SelectTrigger className="h-11 w-full flex-1 rounded-2xl border-none bg-background font-bold shadow-sm sm:w-[180px] sm:flex-none">
                                     <SelectValue placeholder="Estado" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -431,8 +431,8 @@ export default function Index({
                     </div>
 
                     <Card className="overflow-hidden rounded-[32px] border-none shadow-xl shadow-foreground/5">
-                        <CardHeader className="flex flex-row items-center justify-between px-6 py-4">
-                            <div>
+                        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-6">
+                            <div className="min-w-0">
                                 <CardTitle>Ordenes de Compra</CardTitle>
                                 <CardDescription>
                                     {compras.data.length} registros encontrados
@@ -468,7 +468,7 @@ export default function Index({
                         <CardContent className="p-0">
                             {viewMode === 'table' ? (
                                 <div className="overflow-x-auto">
-                                    <table className="w-full text-sm">
+                                    <table className="w-full min-w-[760px] text-sm">
                                         <thead>
                                             <tr className="border-b bg-muted/5 text-[11px] font-black tracking-wider text-muted-foreground uppercase">
                                                 <th className="px-6 py-4 text-left">
@@ -547,7 +547,7 @@ export default function Index({
                                                             </span>
                                                         </td>
                                                         <td className="px-6 py-4 text-right">
-                                                            <div className="flex justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                                            <div className="flex justify-end gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                                                                 {canEdit && (
                                                                     <Button
                                                                         variant="ghost"
@@ -674,7 +674,7 @@ export default function Index({
                                     )}
                                 </div>
                             )}
-                            <div className="border-t border-muted/50 bg-muted/5 p-6">
+                            <div className="border-t border-muted/50 bg-muted/5 p-4 sm:p-6">
                                 <Pagination
                                     links={compras.links}
                                     meta={compras.meta}
@@ -686,15 +686,15 @@ export default function Index({
             </div>
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent className="max-w-[95vw] overflow-y-auto rounded-[40px] border-none p-0 shadow-2xl md:max-w-4xl">
-                    <DialogHeader className="bg-gradient-to-r from-primary/10 to-transparent p-8 pb-4 text-left">
+                <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] sm:rounded-[40px] md:max-w-4xl">
+                    <DialogHeader className="shrink-0 bg-gradient-to-r from-primary/10 to-transparent px-4 py-[clamp(0.75rem,3vh,1.5rem)] pr-12 text-left sm:px-6 sm:pr-14 lg:px-8">
                         <div className="mb-1 flex items-center gap-2">
                             <ShoppingCart className="h-5 w-5 text-primary" />
                             <span className="text-[10px] font-black tracking-widest text-primary/70 uppercase">
                                 Procurement Officer Panel
                             </span>
                         </div>
-                        <DialogTitle className="text-3xl font-black tracking-tight text-primary">
+                        <DialogTitle className="text-xl font-black tracking-tight text-primary sm:text-2xl md:text-3xl">
                             {editando
                                 ? 'Editar Orden de Compra'
                                 : 'Nueva Orden de Compra'}
@@ -707,181 +707,69 @@ export default function Index({
 
                     <form
                         onSubmit={handleSubmit}
-                        className="max-h-[80vh] overflow-y-auto p-8 pt-2"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden"
                     >
-                        <div className="grid grid-cols-1 gap-10 py-4 md:grid-cols-2">
-                            <div className="space-y-6">
-                                <h3 className="flex items-center gap-2 text-[11px] font-black tracking-widest text-primary uppercase">
-                                    <Receipt className="h-4 w-4" /> Encabezado
-                                    de Orden
-                                </h3>
-                                <div className="space-y-4">
-                                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-                                        <div className="space-y-2">
-                                            <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                                Número de Orden *
-                                            </Label>
-                                            <Input
-                                                value={data.numero}
-                                                onChange={(e) =>
-                                                    setData(
-                                                        'numero',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                required
-                                                className="h-12 rounded-2xl border-none bg-muted/30 font-bold"
-                                                placeholder="OC-0001"
-                                            />
+                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 lg:px-8">
+                            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-10">
+                                <div className="space-y-6">
+                                    <h3 className="flex items-center gap-2 text-[11px] font-black tracking-widest text-primary uppercase">
+                                        <Receipt className="h-4 w-4" />{' '}
+                                        Encabezado de Orden
+                                    </h3>
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+                                            <div className="space-y-2">
+                                                <Label className="text-xs font-bold text-muted-foreground uppercase">
+                                                    Número de Orden *
+                                                </Label>
+                                                <Input
+                                                    value={data.numero}
+                                                    onChange={(e) =>
+                                                        setData(
+                                                            'numero',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    required
+                                                    className="h-12 rounded-2xl border-none bg-muted/30 font-bold"
+                                                    placeholder="OC-0001"
+                                                />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label className="text-xs font-bold text-muted-foreground uppercase">
+                                                    Fecha Emisión
+                                                </Label>
+                                                <Input
+                                                    type="date"
+                                                    value={data.fecha}
+                                                    onChange={(e) =>
+                                                        setData(
+                                                            'fecha',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    required
+                                                    className="h-12 rounded-2xl border-none bg-muted/30 text-center font-bold"
+                                                />
+                                            </div>
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                                Fecha Emisión
+                                                Proveedor Asociado *
                                             </Label>
-                                            <Input
-                                                type="date"
-                                                value={data.fecha}
-                                                onChange={(e) =>
-                                                    setData(
-                                                        'fecha',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                required
-                                                className="h-12 rounded-2xl border-none bg-muted/30 text-center font-bold"
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                            Proveedor Asociado *
-                                        </Label>
-                                        <Select
-                                            value={String(data.proveedor_id)}
-                                            onValueChange={(v) =>
-                                                setData('proveedor_id', v)
-                                            }
-                                        >
-                                            <SelectTrigger className="h-12 rounded-2xl border-none bg-muted/30 font-bold">
-                                                <SelectValue placeholder="Seleccione proveedor..." />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {proveedors.map((p) => (
-                                                    <SelectItem
-                                                        key={p.id}
-                                                        value={String(p.id)}
-                                                    >
-                                                        {p.nombre}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                            Almacén de Destino *
-                                        </Label>
-                                        <Select
-                                            value={String(data.almacen_id)}
-                                            onValueChange={(v) =>
-                                                setData('almacen_id', v)
-                                            }
-                                        >
-                                            <SelectTrigger className="h-12 rounded-2xl border-none bg-muted/30 font-bold">
-                                                <SelectValue placeholder="Seleccione almacén..." />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {almacenes.map((a) => (
-                                                    <SelectItem
-                                                        key={a.id}
-                                                        value={String(a.id)}
-                                                    >
-                                                        {a.nombre}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                            Estado de Recepción
-                                        </Label>
-                                        <Select
-                                            value={data.estado}
-                                            onValueChange={(v: any) =>
-                                                setData('estado', v)
-                                            }
-                                        >
-                                            <SelectTrigger className="h-12 rounded-2xl border-2 border-none border-primary/20 bg-muted/10 font-bold">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {ESTADOS.map((e) => (
-                                                    <SelectItem
-                                                        key={e.value}
-                                                        value={e.value}
-                                                    >
-                                                        {e.label}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="space-y-6">
-                                <h3 className="flex items-center gap-2 text-[11px] font-black tracking-widest text-primary uppercase">
-                                    <Package className="h-4 w-4" /> Líneas de
-                                    Compra
-                                </h3>
-                                <div className="custom-scrollbar max-h-[300px] space-y-4 overflow-y-auto pr-2">
-                                    {data.productos.map((prod, idx) => (
-                                        <div
-                                            key={idx}
-                                            className="group/prod relative space-y-3 rounded-2xl border border-muted/50 bg-muted/10 p-4"
-                                        >
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-destructive text-white opacity-0 transition-opacity group-hover/prod:opacity-100"
-                                                onClick={() =>
-                                                    removeProducto(idx)
-                                                }
-                                            >
-                                                <X className="h-3 w-3" />
-                                            </Button>
                                             <Select
-                                                value={String(prod.producto_id)}
-                                                onValueChange={(v) => {
-                                                    const newProds = [
-                                                        ...data.productos,
-                                                    ];
-                                                    newProds[idx].producto_id =
-                                                        v;
-                                                    newProds[
-                                                        idx
-                                                    ].precio_unitario =
-                                                        normalizarPrecio(
-                                                            productos.find(
-                                                                (p) =>
-                                                                    String(
-                                                                        p.id,
-                                                                    ) === v,
-                                                            )?.precio_venta,
-                                                        );
-                                                    setData(
-                                                        'productos',
-                                                        newProds,
-                                                    );
-                                                }}
+                                                value={String(
+                                                    data.proveedor_id,
+                                                )}
+                                                onValueChange={(v) =>
+                                                    setData('proveedor_id', v)
+                                                }
                                             >
-                                                <SelectTrigger className="h-10 rounded-xl border-none bg-background font-bold shadow-sm">
-                                                    <SelectValue placeholder="Producto..." />
+                                                <SelectTrigger className="h-12 rounded-2xl border-none bg-muted/30 font-bold">
+                                                    <SelectValue placeholder="Seleccione proveedor..." />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {productos.map((p) => (
+                                                    {proveedors.map((p) => (
                                                         <SelectItem
                                                             key={p.id}
                                                             value={String(p.id)}
@@ -891,118 +779,244 @@ export default function Index({
                                                     ))}
                                                 </SelectContent>
                                             </Select>
-                                            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3">
-                                                <div className="space-y-1">
-                                                    <Label className="px-1 text-[9px] font-black text-muted-foreground uppercase">
-                                                        Cant.
-                                                    </Label>
-                                                    <Input
-                                                        type="number"
-                                                        min="1"
-                                                        step="1"
-                                                        value={prod.cantidad}
-                                                        onChange={(e) => {
-                                                            const newProds = [
-                                                                ...data.productos,
-                                                            ];
-                                                            newProds[
-                                                                idx
-                                                            ].cantidad =
-                                                                parseInt(
-                                                                    e.target
-                                                                        .value,
-                                                                ) || 0;
-                                                            setData(
-                                                                'productos',
-                                                                newProds,
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label className="text-xs font-bold text-muted-foreground uppercase">
+                                                Almacén de Destino *
+                                            </Label>
+                                            <Select
+                                                value={String(data.almacen_id)}
+                                                onValueChange={(v) =>
+                                                    setData('almacen_id', v)
+                                                }
+                                            >
+                                                <SelectTrigger className="h-12 rounded-2xl border-none bg-muted/30 font-bold">
+                                                    <SelectValue placeholder="Seleccione almacén..." />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {almacenes.map((a) => (
+                                                        <SelectItem
+                                                            key={a.id}
+                                                            value={String(a.id)}
+                                                        >
+                                                            {a.nombre}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label className="text-xs font-bold text-muted-foreground uppercase">
+                                                Estado de Recepción
+                                            </Label>
+                                            <Select
+                                                value={data.estado}
+                                                onValueChange={(v: any) =>
+                                                    setData('estado', v)
+                                                }
+                                            >
+                                                <SelectTrigger className="h-12 rounded-2xl border-2 border-none border-primary/20 bg-muted/10 font-bold">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {ESTADOS.map((e) => (
+                                                        <SelectItem
+                                                            key={e.value}
+                                                            value={e.value}
+                                                        >
+                                                            {e.label}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-6">
+                                    <h3 className="flex items-center gap-2 text-[11px] font-black tracking-widest text-primary uppercase">
+                                        <Package className="h-4 w-4" /> Líneas
+                                        de Compra
+                                    </h3>
+                                    <div className="space-y-4 sm:pr-2">
+                                        {data.productos.map((prod, idx) => (
+                                            <div
+                                                key={idx}
+                                                className="group/prod relative space-y-3 rounded-2xl border border-muted/50 bg-muted/10 p-4"
+                                            >
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-destructive text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover/prod:opacity-100 sm:focus-visible:opacity-100"
+                                                    onClick={() =>
+                                                        removeProducto(idx)
+                                                    }
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </Button>
+                                                <Select
+                                                    value={String(
+                                                        prod.producto_id,
+                                                    )}
+                                                    onValueChange={(v) => {
+                                                        const newProds = [
+                                                            ...data.productos,
+                                                        ];
+                                                        newProds[
+                                                            idx
+                                                        ].producto_id = v;
+                                                        newProds[
+                                                            idx
+                                                        ].precio_unitario =
+                                                            normalizarPrecio(
+                                                                productos.find(
+                                                                    (p) =>
+                                                                        String(
+                                                                            p.id,
+                                                                        ) === v,
+                                                                )?.precio_venta,
                                                             );
-                                                        }}
-                                                        className="h-10 rounded-xl border-none bg-background text-center font-black shadow-sm"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label className="px-1 text-[9px] font-black text-muted-foreground uppercase">
-                                                        P. Unitario
-                                                    </Label>
-                                                    <Input
-                                                        type="number"
-                                                        min="0"
-                                                        step={stepPrecio}
-                                                        value={
-                                                            prod.precio_unitario
-                                                        }
-                                                        onChange={(e) => {
-                                                            const newProds = [
-                                                                ...data.productos,
-                                                            ];
-                                                            newProds[
-                                                                idx
-                                                            ].precio_unitario =
-                                                                currency.decimals ===
-                                                                0
-                                                                    ? Math.trunc(
-                                                                          parseFloat(
+                                                        setData(
+                                                            'productos',
+                                                            newProds,
+                                                        );
+                                                    }}
+                                                >
+                                                    <SelectTrigger className="h-10 rounded-xl border-none bg-background font-bold shadow-sm">
+                                                        <SelectValue placeholder="Producto..." />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {productos.map((p) => (
+                                                            <SelectItem
+                                                                key={p.id}
+                                                                value={String(
+                                                                    p.id,
+                                                                )}
+                                                            >
+                                                                {p.nombre}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3">
+                                                    <div className="space-y-1">
+                                                        <Label className="px-1 text-[9px] font-black text-muted-foreground uppercase">
+                                                            Cant.
+                                                        </Label>
+                                                        <Input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            value={
+                                                                prod.cantidad
+                                                            }
+                                                            onChange={(e) => {
+                                                                const newProds =
+                                                                    [
+                                                                        ...data.productos,
+                                                                    ];
+                                                                newProds[
+                                                                    idx
+                                                                ].cantidad =
+                                                                    parseInt(
+                                                                        e.target
+                                                                            .value,
+                                                                    ) || 0;
+                                                                setData(
+                                                                    'productos',
+                                                                    newProds,
+                                                                );
+                                                            }}
+                                                            className="h-10 rounded-xl border-none bg-background text-center font-black shadow-sm"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label className="px-1 text-[9px] font-black text-muted-foreground uppercase">
+                                                            P. Unitario
+                                                        </Label>
+                                                        <Input
+                                                            type="number"
+                                                            min="0"
+                                                            step={stepPrecio}
+                                                            value={
+                                                                prod.precio_unitario
+                                                            }
+                                                            onChange={(e) => {
+                                                                const newProds =
+                                                                    [
+                                                                        ...data.productos,
+                                                                    ];
+                                                                newProds[
+                                                                    idx
+                                                                ].precio_unitario =
+                                                                    currency.decimals ===
+                                                                    0
+                                                                        ? Math.trunc(
+                                                                              parseFloat(
+                                                                                  e
+                                                                                      .target
+                                                                                      .value,
+                                                                              ),
+                                                                          ) || 0
+                                                                        : parseFloat(
                                                                               e
                                                                                   .target
                                                                                   .value,
-                                                                          ),
-                                                                      ) || 0
-                                                                    : parseFloat(
-                                                                          e
-                                                                              .target
-                                                                              .value,
-                                                                      ) || 0;
-                                                            setData(
-                                                                'productos',
-                                                                newProds,
-                                                            );
-                                                        }}
-                                                        className="h-10 rounded-xl border-none bg-background text-right font-black shadow-sm"
-                                                    />
+                                                                          ) ||
+                                                                          0;
+                                                                setData(
+                                                                    'productos',
+                                                                    newProds,
+                                                                );
+                                                            }}
+                                                            className="h-10 rounded-xl border-none bg-background text-right font-black shadow-sm"
+                                                        />
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    ))}
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        className="h-12 w-full rounded-2xl border-2 border-dashed text-[10px] font-black text-primary uppercase transition-all hover:bg-primary/5"
-                                        onClick={addProducto}
-                                    >
-                                        <Plus className="mr-2 h-4 w-4" />{' '}
-                                        Agregar Ítem
-                                    </Button>
+                                        ))}
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="h-12 w-full rounded-2xl border-2 border-dashed text-[10px] font-black text-primary uppercase transition-all hover:bg-primary/5"
+                                            onClick={addProducto}
+                                        >
+                                            <Plus className="mr-2 h-4 w-4" />{' '}
+                                            Agregar Ítem
+                                        </Button>
+                                    </div>
                                 </div>
+                            </div>
+
+                            <div className="mt-6 space-y-2 border-t pt-6">
+                                <Label className="text-xs font-bold text-muted-foreground uppercase">
+                                    Observaciones de la Orden
+                                </Label>
+                                <textarea
+                                    value={data.notas}
+                                    onChange={(e) =>
+                                        setData('notas', e.target.value)
+                                    }
+                                    className="flex min-h-[100px] w-full rounded-3xl border-none bg-muted/30 px-6 py-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                                    placeholder="Especifique términos especiales de entrega o recepción..."
+                                />
                             </div>
                         </div>
 
-                        <div className="mt-6 space-y-2 border-t pt-6">
-                            <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                Observaciones de la Orden
-                            </Label>
-                            <textarea
-                                value={data.notas}
-                                onChange={(e) =>
-                                    setData('notas', e.target.value)
-                                }
-                                className="flex min-h-[100px] w-full rounded-3xl border-none bg-muted/30 px-6 py-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
-                                placeholder="Especifique términos especiales de entrega o recepción..."
-                            />
-                        </div>
-
-                        <DialogFooter className="mt-8 gap-2 border-t pt-6 font-black uppercase">
+                        <DialogFooter className="shrink-0 gap-2 border-t bg-muted/10 px-4 py-[clamp(0.5rem,2vh,1rem)] font-black uppercase sm:flex-row sm:px-6 lg:px-8">
                             <Button
                                 type="button"
                                 variant="ghost"
                                 onClick={() => setIsOpen(false)}
-                                className="rounded-full px-8"
+                                className="w-full rounded-full px-6 sm:w-auto sm:px-8"
                             >
                                 Cancelar
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={processing}
-                                className="rounded-full bg-primary px-12 shadow-lg shadow-primary/20 hover:bg-primary/90"
+                                className="w-full rounded-full bg-primary px-6 shadow-lg shadow-primary/20 hover:bg-primary/90 sm:w-auto sm:px-10 lg:px-12"
                             >
                                 <CheckCircle2 className="mr-2 h-4 w-4" />{' '}
                                 {editando

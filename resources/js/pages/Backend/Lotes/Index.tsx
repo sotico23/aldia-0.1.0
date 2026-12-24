@@ -251,7 +251,7 @@ export default function Index({
                                 Batch & Inventory Control
                             </span>
                         </div>
-                        <h1 className="text-3xl font-black tracking-tight text-foreground">
+                        <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
                             Gestión de Lotes
                         </h1>
                         <p className="text-sm font-medium text-muted-foreground">
@@ -260,7 +260,7 @@ export default function Index({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                         <input
                             type="file"
                             ref={csvInputRef}
@@ -336,12 +336,12 @@ export default function Index({
                                 className="h-11 rounded-2xl border-none bg-background pr-12 pl-12 shadow-sm focus-visible:ring-primary/20"
                             />
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex w-full gap-2 md:w-auto">
                             <Select
                                 value={estadoFilter}
                                 onValueChange={setEstadoFilter}
                             >
-                                <SelectTrigger className="h-11 w-full rounded-2xl border-none bg-background font-bold shadow-sm sm:w-[180px]">
+                                <SelectTrigger className="h-11 w-full flex-1 rounded-2xl border-none bg-background font-bold shadow-sm sm:w-[180px] sm:flex-none">
                                     <SelectValue placeholder="Estado" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -374,7 +374,7 @@ export default function Index({
 
                     <Card className="overflow-hidden rounded-[32px] border-none shadow-xl shadow-foreground/5">
                         <CardHeader className="border-b pb-4">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                                 <CardTitle className="flex items-center gap-2">
                                     <Layers className="h-5 w-5 text-primary" />
                                     Listado de Lotes
@@ -410,7 +410,7 @@ export default function Index({
                         <CardContent className="p-0">
                             {viewMode === 'table' ? (
                                 <div className="overflow-x-auto">
-                                    <table className="w-full text-sm">
+                                    <table className="w-full min-w-[720px] text-sm">
                                         <thead>
                                             <tr className="border-b bg-muted/5 text-[11px] font-black tracking-wider text-muted-foreground uppercase">
                                                 <th className="px-6 py-4 text-left">
@@ -503,7 +503,7 @@ export default function Index({
                                                             </div>
                                                         </td>
                                                         <td className="px-6 py-4 text-right">
-                                                            <div className="flex justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                                            <div className="flex justify-end gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                                                                 {canEdit && (
                                                                     <Button
                                                                         variant="ghost"
@@ -631,7 +631,7 @@ export default function Index({
                                     )}
                                 </div>
                             )}
-                            <div className="border-t border-muted/50 bg-muted/5 p-6">
+                            <div className="border-t border-muted/50 bg-muted/5 p-4 sm:p-6">
                                 <Pagination
                                     links={lotes.links}
                                     meta={lotes.meta}
@@ -643,15 +643,15 @@ export default function Index({
             </div>
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent className="max-w-[95vw] overflow-y-auto rounded-[40px] border-none p-0 shadow-2xl md:max-w-3xl">
-                    <DialogHeader className="bg-gradient-to-r from-primary/10 to-transparent p-8 pb-4 text-left">
+                <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] sm:rounded-[40px] md:max-w-3xl">
+                    <DialogHeader className="shrink-0 bg-gradient-to-r from-primary/10 to-transparent px-4 py-[clamp(0.75rem,3vh,1.5rem)] pr-12 text-left sm:px-6 sm:pr-14 lg:px-8">
                         <div className="mb-1 flex items-center gap-2">
                             <Layers className="h-5 w-5 text-primary" />
                             <span className="text-[10px] font-black tracking-widest text-primary/70 uppercase">
                                 Traceability Control Unit
                             </span>
                         </div>
-                        <DialogTitle className="text-3xl font-black tracking-tight text-primary">
+                        <DialogTitle className="text-xl font-black tracking-tight text-primary sm:text-2xl md:text-3xl">
                             {editando
                                 ? 'Editar Lote de Producción'
                                 : 'Registrar Nuevo Lote'}
@@ -662,152 +662,161 @@ export default function Index({
                         </DialogDescription>
                     </DialogHeader>
 
-                    <form onSubmit={handleSubmit} className="p-8 pt-2">
-                        <div className="grid grid-cols-1 gap-8 py-4 md:grid-cols-2">
-                            <div className="space-y-6">
-                                <h3 className="flex items-center gap-2 text-[11px] font-black tracking-widest text-primary uppercase">
-                                    <Hash className="h-4 w-4" /> Identificación
-                                </h3>
-                                <div className="space-y-4">
-                                    <div className="space-y-2">
-                                        <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                            Número de Lote *
-                                        </Label>
-                                        <Input
-                                            value={data.numero_lote}
-                                            onChange={(e) =>
-                                                setData(
-                                                    'numero_lote',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            required
-                                            className="h-12 rounded-2xl border-none bg-muted/30 font-bold"
-                                            placeholder="Ej: LOT-2024-001"
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                            Producto / Descripción
-                                        </Label>
-                                        <Input
-                                            value={data.producto}
-                                            onChange={(e) =>
-                                                setData(
-                                                    'producto',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            className="h-12 rounded-2xl border-none bg-muted/30 font-bold"
-                                            placeholder="Nombre o SKU del producto"
-                                        />
-                                    </div>
-                                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+                    <form
+                        onSubmit={handleSubmit}
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+                    >
+                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 lg:px-8">
+                            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
+                                <div className="space-y-6">
+                                    <h3 className="flex items-center gap-2 text-[11px] font-black tracking-widest text-primary uppercase">
+                                        <Hash className="h-4 w-4" />{' '}
+                                        Identificación
+                                    </h3>
+                                    <div className="space-y-4">
                                         <div className="space-y-2">
                                             <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                                Cantidad Inicial
+                                                Número de Lote *
                                             </Label>
                                             <Input
-                                                type="number"
-                                                value={data.cantidad}
+                                                value={data.numero_lote}
                                                 onChange={(e) =>
                                                     setData(
-                                                        'cantidad',
-                                                        parseInt(
-                                                            e.target.value,
-                                                        ),
+                                                        'numero_lote',
+                                                        e.target.value,
                                                     )
                                                 }
                                                 required
-                                                className="h-12 rounded-2xl border-none bg-muted/30 text-center font-bold"
+                                                className="h-12 rounded-2xl border-none bg-muted/30 font-bold"
+                                                placeholder="Ej: LOT-2024-001"
                                             />
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-xs font-bold text-muted-foreground uppercase">
-                                                Estado
+                                                Producto / Descripción
                                             </Label>
-                                            <Select
-                                                value={data.estado}
-                                                onValueChange={(v: any) =>
-                                                    setData('estado', v)
+                                            <Input
+                                                value={data.producto}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'producto',
+                                                        e.target.value,
+                                                    )
                                                 }
-                                            >
-                                                <SelectTrigger className="h-12 rounded-2xl border-2 border-none border-primary/20 bg-muted/10 font-bold">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {ESTADOS.map((e) => (
-                                                        <SelectItem
-                                                            key={e.value}
-                                                            value={e.value}
-                                                        >
-                                                            {e.label}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                                className="h-12 rounded-2xl border-none bg-muted/30 font-bold"
+                                                placeholder="Nombre o SKU del producto"
+                                            />
+                                        </div>
+                                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+                                            <div className="space-y-2">
+                                                <Label className="text-xs font-bold text-muted-foreground uppercase">
+                                                    Cantidad Inicial
+                                                </Label>
+                                                <Input
+                                                    type="number"
+                                                    value={data.cantidad}
+                                                    onChange={(e) =>
+                                                        setData(
+                                                            'cantidad',
+                                                            parseInt(
+                                                                e.target.value,
+                                                            ),
+                                                        )
+                                                    }
+                                                    required
+                                                    className="h-12 rounded-2xl border-none bg-muted/30 text-center font-bold"
+                                                />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label className="text-xs font-bold text-muted-foreground uppercase">
+                                                    Estado
+                                                </Label>
+                                                <Select
+                                                    value={data.estado}
+                                                    onValueChange={(v: any) =>
+                                                        setData('estado', v)
+                                                    }
+                                                >
+                                                    <SelectTrigger className="h-12 rounded-2xl border-2 border-none border-primary/20 bg-muted/10 font-bold">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {ESTADOS.map((e) => (
+                                                            <SelectItem
+                                                                key={e.value}
+                                                                value={e.value}
+                                                            >
+                                                                {e.label}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div className="space-y-6">
-                                <h3 className="flex items-center gap-2 text-[11px] font-black tracking-widest text-primary uppercase">
-                                    <Calendar className="h-4 w-4" /> Control de
-                                    Tiempo
-                                </h3>
-                                <div className="space-y-4 rounded-[40px] border-2 border-dashed border-primary/20 bg-primary/5 p-8">
-                                    <div className="space-y-2 text-center">
-                                        <Label className="text-xs font-black text-muted-foreground uppercase">
-                                            Fecha de Vencimiento (Opcional)
-                                        </Label>
-                                        <Input
-                                            type="date"
-                                            value={data.fecha_vencimiento}
-                                            onChange={(e) =>
-                                                setData(
-                                                    'fecha_vencimiento',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            className="mt-2 h-12 rounded-2xl border-none bg-background text-center font-black shadow-sm focus:ring-primary/20"
-                                        />
-                                        <p className="mt-3 px-4 text-[9px] font-medium text-muted-foreground">
-                                            El sistema alertará automáticamente
-                                            cuando el lote se encuentre próximo
-                                            a expirar.
-                                        </p>
-                                    </div>
-                                    <div className="mt-4 space-y-2 border-t border-primary/10 pt-4">
-                                        <Label className="text-xs font-black text-muted-foreground uppercase">
-                                            Notas Internas / Control Calidad
-                                        </Label>
-                                        <textarea
-                                            value={data.notas}
-                                            onChange={(e) =>
-                                                setData('notas', e.target.value)
-                                            }
-                                            className="mt-2 flex min-h-[120px] w-full rounded-[24px] border-none bg-background px-5 py-4 text-sm font-medium shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
-                                            placeholder="Detalles de inspección, procedencia, etc."
-                                        />
+                                <div className="space-y-6">
+                                    <h3 className="flex items-center gap-2 text-[11px] font-black tracking-widest text-primary uppercase">
+                                        <Calendar className="h-4 w-4" /> Control
+                                        de Tiempo
+                                    </h3>
+                                    <div className="space-y-4 rounded-3xl border-2 border-dashed border-primary/20 bg-primary/5 p-4 sm:rounded-[40px] sm:p-6 lg:p-8">
+                                        <div className="space-y-2 text-center">
+                                            <Label className="text-xs font-black text-muted-foreground uppercase">
+                                                Fecha de Vencimiento (Opcional)
+                                            </Label>
+                                            <Input
+                                                type="date"
+                                                value={data.fecha_vencimiento}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'fecha_vencimiento',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="mt-2 h-12 rounded-2xl border-none bg-background text-center font-black shadow-sm focus:ring-primary/20"
+                                            />
+                                            <p className="mt-3 px-4 text-[9px] font-medium text-muted-foreground">
+                                                El sistema alertará
+                                                automáticamente cuando el lote
+                                                se encuentre próximo a expirar.
+                                            </p>
+                                        </div>
+                                        <div className="mt-4 space-y-2 border-t border-primary/10 pt-4">
+                                            <Label className="text-xs font-black text-muted-foreground uppercase">
+                                                Notas Internas / Control Calidad
+                                            </Label>
+                                            <textarea
+                                                value={data.notas}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'notas',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="mt-2 flex min-h-[120px] w-full rounded-[24px] border-none bg-background px-5 py-4 text-sm font-medium shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                                                placeholder="Detalles de inspección, procedencia, etc."
+                                            />
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <DialogFooter className="mt-8 gap-2 border-t pt-6 font-black uppercase">
+                        <DialogFooter className="shrink-0 gap-2 border-t bg-muted/10 px-4 py-[clamp(0.5rem,2vh,1rem)] font-black uppercase sm:flex-row sm:px-6 lg:px-8">
                             <Button
                                 type="button"
                                 variant="ghost"
                                 onClick={() => setIsOpen(false)}
-                                className="rounded-full px-8"
+                                className="w-full rounded-full px-6 sm:w-auto sm:px-8"
                             >
                                 Cancelar
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={processing}
-                                className="rounded-full bg-primary px-12 shadow-lg shadow-primary/20 hover:bg-primary/90"
+                                className="w-full rounded-full bg-primary px-6 shadow-lg shadow-primary/20 hover:bg-primary/90 sm:w-auto sm:px-10 lg:px-12"
                             >
                                 <CheckCircle2 className="mr-2 h-4 w-4" />{' '}
                                 {editando

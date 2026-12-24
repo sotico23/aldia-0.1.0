@@ -374,7 +374,7 @@ export default function Index({
                 {/* Header Section with Quick Stats */}
                 <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                     <div>
-                        <h1 className="text-3xl font-black tracking-tight text-foreground">
+                        <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
                             Control General de Inventario
                         </h1>
                         <p className="text-sm font-medium text-muted-foreground">
@@ -383,7 +383,7 @@ export default function Index({
                         </p>
                     </div>
 
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
                         <BulkActions
                             baseUrl="/inventarios"
                             modelName="Inventarios"
@@ -707,7 +707,7 @@ export default function Index({
 
                             {viewMode === 'table' ? (
                                 <div className="overflow-x-auto">
-                                    <table className="w-full">
+                                    <table className="w-full min-w-[720px]">
                                         <thead>
                                             <tr className="border-b bg-muted/5 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
                                                 <th className="px-6 py-4 text-left">
@@ -1263,7 +1263,7 @@ export default function Index({
                         </CardHeader>
                         <CardContent className="p-0">
                             {viewingProjection ? (
-                                <div className="relative z-10 space-y-8 p-6">
+                                <div className="relative z-10 space-y-6 p-4 sm:space-y-8 sm:p-6">
                                     <div className="space-y-1">
                                         <h4 className="text-2xl font-black tracking-tight text-foreground">
                                             {viewingProjection.nombre}
@@ -1401,7 +1401,7 @@ export default function Index({
                                     </div>
                                 </div>
                             ) : (
-                                <div className="relative z-10 flex flex-col items-center justify-center space-y-4 p-20 text-center">
+                                <div className="relative z-10 flex flex-col items-center justify-center space-y-4 p-8 text-center sm:p-20">
                                     <div className="flex h-16 w-16 animate-bounce items-center justify-center rounded-full bg-primary/10">
                                         <ArrowDownZA className="h-8 w-8 text-primary" />
                                     </div>
@@ -1423,8 +1423,8 @@ export default function Index({
 
             {/* View Details Modal */}
             <Dialog open={showViewModal} onOpenChange={setShowViewModal}>
-                <DialogContent className="max-h-[85vh] w-[95vw] max-w-md border-none p-0 shadow-2xl sm:max-w-lg">
-                    <DialogHeader className="bg-gradient-to-r from-emerald-500/10 to-transparent p-3 pb-2 text-left sm:p-4">
+                <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden border-none p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] md:max-w-lg">
+                    <DialogHeader className="shrink-0 bg-gradient-to-r from-emerald-500/10 to-transparent px-3 py-[clamp(0.75rem,3vh,1rem)] pr-12 text-left sm:px-4 sm:pr-14">
                         <div className="mb-1 flex items-center gap-2">
                             <Eye className="h-4 w-4 text-emerald-500" />
                             <span className="text-[9px] font-black tracking-widest text-emerald-500/70 uppercase">
@@ -1436,8 +1436,8 @@ export default function Index({
                         </DialogTitle>
                     </DialogHeader>
 
-                    <div className="max-h-[calc(85vh-80px)] space-y-3 overflow-y-auto p-3 sm:p-4">
-                        <div className="grid grid-cols-2 gap-3">
+                    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 sm:p-4">
+                        <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
                             <div className="space-y-0.5">
                                 <p className="text-[9px] font-black text-muted-foreground uppercase">
                                     Código SKU
@@ -1512,12 +1512,12 @@ export default function Index({
                                     <p className="text-[9px] font-black text-muted-foreground uppercase">
                                         Proyección
                                     </p>
-                                    <div className="flex justify-between gap-1">
+                                    <div className="grid grid-cols-3 gap-1 sm:grid-cols-5">
                                         {viewingItem.projection.map(
                                             (p, idx) => (
                                                 <div
                                                     key={idx}
-                                                    className="flex-1 rounded bg-muted/20 p-1.5 text-center"
+                                                    className="min-w-0 rounded bg-muted/20 p-1.5 text-center"
                                                 >
                                                     <p className="text-[8px] font-bold text-muted-foreground">
                                                         {p.name}
@@ -1538,7 +1538,7 @@ export default function Index({
                                     <p className="text-[9px] font-black text-muted-foreground uppercase">
                                         Stock por Bodega
                                     </p>
-                                    <div className="max-h-[120px] space-y-1 overflow-y-auto rounded-lg border border-muted/20 p-2">
+                                    <div className="space-y-1 rounded-lg border border-muted/20 p-2">
                                         {viewingItem.inventarios.map(
                                             (inv, idx) => (
                                                 <div
@@ -1580,12 +1580,12 @@ export default function Index({
                             )}
                     </div>
 
-                    <DialogFooter className="gap-2 border-t p-2 sm:p-3">
+                    <DialogFooter className="shrink-0 gap-2 border-t bg-muted/10 px-3 py-[clamp(0.5rem,2vh,0.75rem)] sm:flex-row sm:px-4">
                         <Button
                             type="button"
                             variant="outline"
                             onClick={() => setShowViewModal(false)}
-                            className="h-8 text-xs font-bold"
+                            className="h-9 w-full text-xs font-bold sm:w-auto"
                         >
                             Cerrar
                         </Button>
@@ -1605,7 +1605,7 @@ export default function Index({
                                 setAjuste('');
                                 setIsOpen(true);
                             }}
-                            className="h-8 bg-primary text-xs font-bold"
+                            className="h-9 w-full bg-primary text-xs font-bold sm:w-auto"
                         >
                             <Pencil className="mr-1 h-3 w-3" /> Editar
                         </Button>
@@ -1615,8 +1615,8 @@ export default function Index({
 
             {/* Create/Edit dialog */}
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent className="max-h-[85vh] w-[95vw] max-w-2xl border-none p-0 shadow-2xl">
-                    <DialogHeader className="bg-gradient-to-r from-primary/10 to-transparent p-3 pb-2 text-left sm:p-4">
+                <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden border-none p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] md:max-w-2xl">
+                    <DialogHeader className="shrink-0 bg-gradient-to-r from-primary/10 to-transparent px-3 py-[clamp(0.75rem,3vh,1rem)] pr-12 text-left sm:px-4 sm:pr-14">
                         <div className="mb-1 flex items-center gap-2">
                             <History className="h-4 w-4 text-primary" />
                             <span className="text-[9px] font-black tracking-widest text-primary/70 uppercase">
@@ -1632,150 +1632,156 @@ export default function Index({
 
                     <form
                         onSubmit={handleSubmit}
-                        className="max-h-[calc(85vh-120px)] overflow-y-auto p-3 sm:p-4"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden"
                     >
-                        <div className="grid gap-4">
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-                                    Producto / Artículo SKUs *
-                                </Label>
-                                <Select
-                                    value={data.producto_id}
-                                    onValueChange={handleProductoSelect}
-                                >
-                                    <SelectTrigger className="h-9 border-none bg-muted/30 text-sm font-bold focus-visible:ring-primary/20">
-                                        <SelectValue placeholder="Seleccione el producto..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {productos.map((p: Producto) => (
-                                            <SelectItem
-                                                key={p.id}
-                                                value={p.id.toString()}
-                                            >
-                                                {p.nombre} ({p.codigo})
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                {errors.producto_id && (
-                                    <p className="text-[9px] font-bold text-destructive">
-                                        {errors.producto_id}
-                                    </p>
-                                )}
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-                                    Bodega *
-                                </Label>
-                                <Select
-                                    value={data.almacen_id}
-                                    onValueChange={handleAlmacenChange}
-                                >
-                                    <SelectTrigger className="h-9 border-none bg-muted/30 text-sm font-bold">
-                                        <SelectValue placeholder="Seleccione la bodega..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {almacenes.map((a) => (
-                                            <SelectItem
-                                                key={a.id}
-                                                value={a.id.toString()}
-                                            >
-                                                {a.nombre}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                {errors.almacen_id && (
-                                    <p className="text-[9px] font-bold text-destructive">
-                                        {errors.almacen_id}
-                                    </p>
-                                )}
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                <div className="space-y-1.5 rounded-xl border border-emerald-500/10 bg-emerald-500/5 p-3">
-                                    <Label className="text-[9px] font-black tracking-widest text-emerald-600 uppercase">
-                                        Ajuste
+                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
+                            <div className="grid gap-4">
+                                <div className="space-y-1.5">
+                                    <Label className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                                        Producto / Artículo SKUs *
                                     </Label>
-                                    <div className="flex items-center gap-2">
-                                        <Input
-                                            type="text"
-                                            value={ajuste}
-                                            onChange={handleAjusteInputChange}
-                                            className="h-9 border-none bg-background text-center text-lg font-black text-emerald-600 shadow-inner"
-                                            placeholder="+/- (ej: -288)"
-                                        />
-                                        <Plus className="h-4 w-4 text-emerald-500/40" />
-                                    </div>
-                                    <p className="text-[8px] leading-tight text-muted-foreground italic">
-                                        Sumar/restar
-                                    </p>
+                                    <Select
+                                        value={data.producto_id}
+                                        onValueChange={handleProductoSelect}
+                                    >
+                                        <SelectTrigger className="h-9 border-none bg-muted/30 text-sm font-bold focus-visible:ring-primary/20">
+                                            <SelectValue placeholder="Seleccione el producto..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {productos.map((p: Producto) => (
+                                                <SelectItem
+                                                    key={p.id}
+                                                    value={p.id.toString()}
+                                                >
+                                                    {p.nombre} ({p.codigo})
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    {errors.producto_id && (
+                                        <p className="text-[9px] font-bold text-destructive">
+                                            {errors.producto_id}
+                                        </p>
+                                    )}
                                 </div>
-                                <div className="space-y-1.5 rounded-xl border border-primary/10 bg-primary/5 p-3">
-                                    <Label className="text-[9px] font-black tracking-widest text-primary uppercase">
-                                        Cantidad
+
+                                <div className="space-y-1.5">
+                                    <Label className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                                        Bodega *
                                     </Label>
-                                    <div className="flex items-center gap-2">
-                                        <Input
-                                            type="number"
-                                            value={data.cantidad}
-                                            onChange={(e) =>
-                                                setData(
-                                                    'cantidad',
-                                                    parseInt(e.target.value) ||
-                                                        0,
-                                                )
-                                            }
-                                            className="h-9 border-none bg-background text-center text-lg font-black text-primary shadow-inner"
-                                            required
-                                        />
-                                        <Edit3 className="h-4 w-4 text-primary/40" />
-                                    </div>
-                                    <p className="text-[8px] leading-tight text-muted-foreground italic">
-                                        Stock final
-                                    </p>
+                                    <Select
+                                        value={data.almacen_id}
+                                        onValueChange={handleAlmacenChange}
+                                    >
+                                        <SelectTrigger className="h-9 border-none bg-muted/30 text-sm font-bold">
+                                            <SelectValue placeholder="Seleccione la bodega..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {almacenes.map((a) => (
+                                                <SelectItem
+                                                    key={a.id}
+                                                    value={a.id.toString()}
+                                                >
+                                                    {a.nombre}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    {errors.almacen_id && (
+                                        <p className="text-[9px] font-bold text-destructive">
+                                            {errors.almacen_id}
+                                        </p>
+                                    )}
                                 </div>
-                                <div className="space-y-1.5 rounded-xl border border-amber-500/10 bg-amber-500/5 p-3">
-                                    <Label className="text-[9px] font-black tracking-widest text-amber-600 uppercase">
-                                        Mínimo
-                                    </Label>
-                                    <div className="flex items-center gap-2">
-                                        <Input
-                                            type="number"
-                                            value={data.cantidad_minima}
-                                            onChange={(e) =>
-                                                setData(
-                                                    'cantidad_minima',
-                                                    parseInt(e.target.value) ||
-                                                        0,
-                                                )
-                                            }
-                                            className="h-9 border-none bg-background text-center text-lg font-black text-amber-600 shadow-inner"
-                                            required
-                                        />
-                                        <AlertTriangle className="h-4 w-4 text-amber-500/40" />
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                    <div className="space-y-1.5 rounded-xl border border-emerald-500/10 bg-emerald-500/5 p-3">
+                                        <Label className="text-[9px] font-black tracking-widest text-emerald-600 uppercase">
+                                            Ajuste
+                                        </Label>
+                                        <div className="flex items-center gap-2">
+                                            <Input
+                                                type="text"
+                                                value={ajuste}
+                                                onChange={
+                                                    handleAjusteInputChange
+                                                }
+                                                className="h-9 border-none bg-background text-center text-lg font-black text-emerald-600 shadow-inner"
+                                                placeholder="+/- (ej: -288)"
+                                            />
+                                            <Plus className="h-4 w-4 text-emerald-500/40" />
+                                        </div>
+                                        <p className="text-[8px] leading-tight text-muted-foreground italic">
+                                            Sumar/restar
+                                        </p>
                                     </div>
-                                    <p className="text-[8px] leading-tight text-muted-foreground italic">
-                                        Alerta
-                                    </p>
+                                    <div className="space-y-1.5 rounded-xl border border-primary/10 bg-primary/5 p-3">
+                                        <Label className="text-[9px] font-black tracking-widest text-primary uppercase">
+                                            Cantidad
+                                        </Label>
+                                        <div className="flex items-center gap-2">
+                                            <Input
+                                                type="number"
+                                                value={data.cantidad}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'cantidad',
+                                                        parseInt(
+                                                            e.target.value,
+                                                        ) || 0,
+                                                    )
+                                                }
+                                                className="h-9 border-none bg-background text-center text-lg font-black text-primary shadow-inner"
+                                                required
+                                            />
+                                            <Edit3 className="h-4 w-4 text-primary/40" />
+                                        </div>
+                                        <p className="text-[8px] leading-tight text-muted-foreground italic">
+                                            Stock final
+                                        </p>
+                                    </div>
+                                    <div className="space-y-1.5 rounded-xl border border-amber-500/10 bg-amber-500/5 p-3">
+                                        <Label className="text-[9px] font-black tracking-widest text-amber-600 uppercase">
+                                            Mínimo
+                                        </Label>
+                                        <div className="flex items-center gap-2">
+                                            <Input
+                                                type="number"
+                                                value={data.cantidad_minima}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'cantidad_minima',
+                                                        parseInt(
+                                                            e.target.value,
+                                                        ) || 0,
+                                                    )
+                                                }
+                                                className="h-9 border-none bg-background text-center text-lg font-black text-amber-600 shadow-inner"
+                                                required
+                                            />
+                                            <AlertTriangle className="h-4 w-4 text-amber-500/40" />
+                                        </div>
+                                        <p className="text-[8px] leading-tight text-muted-foreground italic">
+                                            Alerta
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
-                        <DialogFooter className="gap-2 border-t p-2 sm:p-3">
+                        <DialogFooter className="shrink-0 gap-2 border-t bg-muted/10 px-3 py-[clamp(0.5rem,2vh,0.75rem)] sm:flex-row sm:px-4">
                             <Button
                                 type="button"
                                 variant="ghost"
                                 onClick={() => setIsOpen(false)}
-                                className="h-8 text-sm font-bold"
+                                className="h-9 w-full text-sm font-bold sm:w-auto"
                             >
                                 Cancelar
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={processing}
-                                className="h-8 rounded-full bg-primary px-6 text-sm font-bold shadow-lg shadow-primary/20 hover:bg-primary/90"
+                                className="h-9 w-full rounded-full bg-primary px-6 text-sm font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 sm:w-auto"
                             >
                                 <Check className="mr-1.5 h-3.5 w-3.5" />
                                 {editando ? 'Actualizar' : 'Confirmar'}

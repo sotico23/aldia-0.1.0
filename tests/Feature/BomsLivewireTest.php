@@ -1,15 +1,26 @@
 <?php
 
+use App\Exports\BomsExport;
 use App\Livewire\Boms\Index;
 use App\Models\Bom;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
+use Maatwebsite\Excel\Excel as ExcelFormat;
+use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
-    foreach (['mrp.boms.viewAny', 'mrp.boms.create', 'mrp.boms.edit', 'mrp.boms.delete'] as $permiso) {
+    foreach ([
+        'mrp.boms.viewAny',
+        'mrp.boms.create',
+        'mrp.boms.edit',
+        'mrp.boms.delete',
+        'mrp.boms.export',
+        'mrp.boms.import',
+    ] as $permiso) {
         $this->user->givePermissionTo(Permission::firstOrCreate(['name' => $permiso]));
     }
     $this->actingAs($this->user);
@@ -233,4 +244,133 @@ test('una acción rechaza composiciones de otra empresa', function () {
 
     expect(fn () => Livewire::test(Index::class)->call('editar', $ajena->id))
         ->toThrow(ModelNotFoundException::class);
+});
+
+test('exporta composiciones en CSV y Excel respetando empresa y filtros', function () {
+    Bom::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'nombre' => 'BOM Receta Exportable',
+        'tipo' => 'recipe',
+        'producto_final' => 'Producto Exportable',
+        'cantidad' => 2,
+        'activo' => true,
+        'materiales' => [['nombre' => 'Harina', 'cantidad' => 1, 'unidad' => 'kg', 'costo_unitario' => 1000]],
+    ]);
+    Bom::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'nombre' => 'BOM Kit Exportable',
+        'tipo' => 'kit',
+        'cantidad' => 1,
+        'activo' => false,
+        'materiales' => [],
+    ]);
+    $otro = User::factory()->create();
+    Bom::create([
+        'owner_id' => $otro->getOwnerId(),
+        'nombre' => 'BOM Ajena Exportable',
+        'tipo' => 'bom',
+        'cantidad' => 1,
+        'activo' => true,
+        'materiales' => [],
+    ]);
+
+    $csv = Excel::raw(new BomsExport, ExcelFormat::CSV);
+    expect($csv)
+        ->toContain('BOM Receta Exportable')
+        ->toContain('BOM Kit Exportable')
+        ->toContain('Harina')
+        ->not->toContain('BOM Ajena Exportable');
+
+    $filtrado = Excel::raw(new BomsExport(['tipo' => 'recipe']), ExcelFormat::CSV);
+    expect($filtrado)
+        ->toContain('BOM Receta Exportable')
+        ->not->toContain('BOM Kit Exportable');
+
+    $this->get(route('boms.export'))->assertOk();
+    $this->get(route('boms.exportExcel'))->assertOk();
+});
+
+test('importa composiciones desde CSV por Livewire y por ruta', function () {
+    $contenido = <<<'CSV'
+Nombre,Tipo,Producto Final,Cantidad,Activo,Notas,Materiales
+"BOM Importado Livewire",recipe,"Producto Importado",2,1,"Nota importada","[{""nombre"":""Harina"",""cantidad"":3,""unidad"":""kg"",""base_cantidad"":1,""base_unidad"":""kg"",""base_costo"":1000,""costo_unitario"":1000,""costo_total"":3000}]"
+CSV;
+
+    Livewire::test(Index::class)
+        ->set('archivo', UploadedFile::fake()->createWithContent('composiciones.csv', $contenido))
+        ->call('importar')
+        ->assertHasNoErrors()
+        ->assertSet('mensaje', 'Composiciones importadas correctamente.');
+
+    $bom = Bom::where('nombre', 'BOM Importado Livewire')->sole();
+    expect($bom->owner_id)->toBe($this->user->getOwnerId())
+        ->and($bom->tipo)->toBe('recipe')
+        ->and($bom->producto_final)->toBe('Producto Importado')
+        ->and((int) $bom->cantidad)->toBe(2)
+        ->and($bom->activo)->toBeTrue()
+        ->and($bom->materiales)->toHaveCount(1)
+        ->and($bom->materiales[0]['nombre'])->toBe('Harina')
+        ->and((float) $bom->materiales[0]['costo_total'])->toBe(3000.0);
+
+    $contenidoRuta = <<<'CSV'
+Nombre,Tipo,Producto Final,Cantidad,Activo,Notas,Materiales
+"BOM Importado Ruta",kit,"Kit Importado",1,0,"",""
+CSV;
+
+    $respuesta = $this->post(route('boms.import'), [
+        'archivo' => UploadedFile::fake()->createWithContent('composiciones.csv', $contenidoRuta),
+    ]);
+    $respuesta->assertRedirect()->assertSessionHas('success');
+
+    $ruta = Bom::where('nombre', 'BOM Importado Ruta')->sole();
+    expect($ruta->owner_id)->toBe($this->user->getOwnerId())
+        ->and($ruta->tipo)->toBe('kit')
+        ->and($ruta->activo)->toBeFalse();
+});
+
+test('la vista de composiciones ofrece herramientas y un único scroll en sus modales', function () {
+    $this->withoutVite();
+    $bom = Bom::create([
+        'owner_id' => $this->user->getOwnerId(),
+        'user_id' => $this->user->id,
+        'nombre' => 'BOM Responsivo',
+        'tipo' => 'bom',
+        'cantidad' => 1,
+        'activo' => true,
+        'materiales' => [['nombre' => 'Tornillo', 'cantidad' => 2, 'unidad' => 'unid', 'costo_unitario' => 500]],
+    ]);
+
+    $this->get(route('boms.index'))
+        ->assertOk()
+        ->assertSee('Herramientas')
+        ->assertSee('Exportar CSV')
+        ->assertSee('Exportar Excel')
+        ->assertSee('Importar CSV o Excel');
+
+    Livewire::test(Index::class)
+        ->call('ver', $bom->id)
+        ->assertSeeHtml('max-h-[calc(100dvh-1rem)]')
+        ->assertSeeHtml('overscroll-contain')
+        ->assertSeeHtml('flex-col-reverse')
+        ->call('cerrarDetalle')
+        ->call('abrirCanvas')
+        ->assertSeeHtml('--canvas-h:')
+        ->call('cerrarCanvas')
+        ->call('nueva')
+        ->assertSeeHtml('overscroll-contain');
+});
+
+test('exige permisos de exportación e importación de composiciones', function () {
+    $sinPermisos = User::factory()->create();
+    $sinPermisos->givePermissionTo(Permission::firstOrCreate(['name' => 'mrp.boms.viewAny']));
+    $this->actingAs($sinPermisos);
+
+    $this->get(route('boms.export'))->assertForbidden();
+    $this->get(route('boms.exportExcel'))->assertForbidden();
+    $this->post(route('boms.import'))->assertForbidden();
+    $this->post(route('boms.importExcel'))->assertForbidden();
+
+    Livewire::test(Index::class)
+        ->call('importar')
+        ->assertForbidden();
 });

@@ -7,6 +7,10 @@ use App\Http\Controllers\Backend\PlanificacionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['permission:mrp.boms.viewAny'])->group(function () {
+    Route::get('boms/export', [BomController::class, 'exportCsv'])->name('boms.export');
+    Route::get('boms/export-excel', [BomController::class, 'exportExcel'])->name('boms.exportExcel');
+    Route::post('boms/import', [BomController::class, 'importCsv'])->name('boms.import');
+    Route::post('boms/import-excel', [BomController::class, 'importExcel'])->name('boms.importExcel');
     Route::resource('boms', BomController::class)->except(['create', 'show', 'edit'])->middleware('ownership:bom');
 });
 

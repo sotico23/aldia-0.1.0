@@ -198,7 +198,7 @@ export default function Index({
                                 Gestión de calidad
                             </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                             <BulkActions
                                 baseUrl="/calidad"
                                 modelName="Controles"
@@ -299,7 +299,7 @@ export default function Index({
                             {viewMode === 'table' ? (
                                 <>
                                     <div className="hidden min-w-0 overflow-x-auto md:block">
-                                        <table className="w-full text-xs sm:text-sm">
+                                        <table className="w-full min-w-[560px] text-xs sm:text-sm">
                                             <thead>
                                                 <tr className="border-b">
                                                     <th className="py-2 pr-2 text-left font-medium">
@@ -609,133 +609,143 @@ export default function Index({
                 </div>
             </AppLayout>
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent
-                    className="w-[95vw] max-w-lg overflow-y-auto p-3 sm:p-6"
-                    style={{ maxHeight: '85vh' }}
-                >
-                    <DialogHeader className="mb-2 sm:mb-4">
-                        <DialogTitle className="text-base sm:text-lg">
+                <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-2xl border-none p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] sm:rounded-3xl md:max-w-lg">
+                    <DialogHeader className="shrink-0 border-b bg-gradient-to-r from-primary/10 to-transparent px-4 py-3 pr-12 text-left sm:px-6 sm:py-4">
+                        <DialogTitle className="text-base font-black sm:text-lg">
                             {editando ? 'Editar' : 'Nuevo'} Control
                         </DialogTitle>
                     </DialogHeader>
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="space-y-1.5 sm:space-y-2">
-                                <Label className="text-xs sm:text-sm">
-                                    Lote
-                                </Label>
-                                <Input
-                                    value={data.lote}
-                                    onChange={(e) =>
-                                        setData('lote', e.target.value)
-                                    }
-                                    className="h-10 text-xs sm:text-sm"
-                                />
-                            </div>
-                            <div className="space-y-1.5 sm:space-y-2">
-                                <Label className="text-xs sm:text-sm">
-                                    Producto
-                                </Label>
-                                <div className="flex gap-2">
+                    <form
+                        onSubmit={handleSubmit}
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+                    >
+                        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div className="space-y-1.5 sm:space-y-2">
+                                    <Label className="text-xs sm:text-sm">
+                                        Lote
+                                    </Label>
                                     <Input
-                                        value={data.producto}
+                                        value={data.lote}
                                         onChange={(e) =>
-                                            setData('producto', e.target.value)
+                                            setData('lote', e.target.value)
                                         }
-                                        className="h-10 flex-1 text-xs sm:text-sm"
+                                        className="h-10 text-xs sm:text-sm"
+                                    />
+                                </div>
+                                <div className="space-y-1.5 sm:space-y-2">
+                                    <Label className="text-xs sm:text-sm">
+                                        Producto
+                                    </Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            value={data.producto}
+                                            onChange={(e) =>
+                                                setData(
+                                                    'producto',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-10 flex-1 text-xs sm:text-sm"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div className="space-y-1.5 sm:space-y-2">
+                                    <Label className="text-xs sm:text-sm">
+                                        Tipo
+                                    </Label>
+                                    <Input
+                                        value={data.tipo}
+                                        onChange={(e) =>
+                                            setData('tipo', e.target.value)
+                                        }
+                                        className="h-10 text-xs sm:text-sm"
+                                    />
+                                </div>
+                                <div className="space-y-1.5 sm:space-y-2">
+                                    <Label className="text-xs sm:text-sm">
+                                        Resultado
+                                    </Label>
+                                    <select
+                                        value={data.resultado}
+                                        onChange={(e) =>
+                                            setData('resultado', e.target.value)
+                                        }
+                                        className="flex h-10 w-full rounded-md border bg-background px-3 py-2 text-xs sm:text-sm"
+                                    >
+                                        {resultados.map((r) => (
+                                            <option key={r} value={r}>
+                                                {r}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div className="space-y-1.5 sm:space-y-2">
+                                    <Label className="text-xs sm:text-sm">
+                                        Cantidad Muestra
+                                    </Label>
+                                    <Input
+                                        type="number"
+                                        min="0"
+                                        value={data.cantidad_muestra}
+                                        onChange={(e) =>
+                                            setData(
+                                                'cantidad_muestra',
+                                                parseInt(e.target.value),
+                                            )
+                                        }
+                                        className="h-10 text-xs sm:text-sm"
+                                    />
+                                </div>
+                                <div className="space-y-1.5 sm:space-y-2">
+                                    <Label className="text-xs sm:text-sm">
+                                        Defectuosos
+                                    </Label>
+                                    <Input
+                                        type="number"
+                                        min="0"
+                                        value={data.cantidad_defectuosa}
+                                        onChange={(e) =>
+                                            setData(
+                                                'cantidad_defectuosa',
+                                                parseInt(e.target.value),
+                                            )
+                                        }
+                                        className="h-10 text-xs sm:text-sm"
                                     />
                                 </div>
                             </div>
-                        </div>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="space-y-1.5 sm:space-y-2">
                                 <Label className="text-xs sm:text-sm">
-                                    Tipo
+                                    Fecha
                                 </Label>
                                 <Input
-                                    value={data.tipo}
+                                    type="date"
+                                    value={data.fecha}
                                     onChange={(e) =>
-                                        setData('tipo', e.target.value)
-                                    }
-                                    className="h-10 text-xs sm:text-sm"
-                                />
-                            </div>
-                            <div className="space-y-1.5 sm:space-y-2">
-                                <Label className="text-xs sm:text-sm">
-                                    Resultado
-                                </Label>
-                                <select
-                                    value={data.resultado}
-                                    onChange={(e) =>
-                                        setData('resultado', e.target.value)
-                                    }
-                                    className="flex h-10 w-full rounded-md border bg-background px-3 py-2 text-xs sm:text-sm"
-                                >
-                                    {resultados.map((r) => (
-                                        <option key={r} value={r}>
-                                            {r}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="space-y-1.5 sm:space-y-2">
-                                <Label className="text-xs sm:text-sm">
-                                    Cantidad Muestra
-                                </Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    value={data.cantidad_muestra}
-                                    onChange={(e) =>
-                                        setData(
-                                            'cantidad_muestra',
-                                            parseInt(e.target.value),
-                                        )
-                                    }
-                                    className="h-10 text-xs sm:text-sm"
-                                />
-                            </div>
-                            <div className="space-y-1.5 sm:space-y-2">
-                                <Label className="text-xs sm:text-sm">
-                                    Defectuosos
-                                </Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    value={data.cantidad_defectuosa}
-                                    onChange={(e) =>
-                                        setData(
-                                            'cantidad_defectuosa',
-                                            parseInt(e.target.value),
-                                        )
+                                        setData('fecha', e.target.value)
                                     }
                                     className="h-10 text-xs sm:text-sm"
                                 />
                             </div>
                         </div>
-                        <div className="space-y-1.5 sm:space-y-2">
-                            <Label className="text-xs sm:text-sm">Fecha</Label>
-                            <Input
-                                type="date"
-                                value={data.fecha}
-                                onChange={(e) =>
-                                    setData('fecha', e.target.value)
-                                }
-                                className="h-10 text-xs sm:text-sm"
-                            />
-                        </div>
-                        <DialogFooter className="flex-col gap-2 sm:flex-row">
+                        <DialogFooter className="shrink-0 flex-col gap-2 border-t border-border/60 bg-muted/30 px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => setIsOpen(false)}
-                                className="w-full sm:w-auto"
+                                className="h-10 w-full sm:h-9 sm:w-auto"
                             >
                                 Cancelar
                             </Button>
-                            <Button type="submit" className="w-full sm:w-auto">
+                            <Button
+                                type="submit"
+                                className="h-10 w-full sm:h-9 sm:w-auto"
+                            >
                                 Guardar
                             </Button>
                         </DialogFooter>

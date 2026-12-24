@@ -4,6 +4,7 @@ namespace App\Livewire\Boms;
 
 use App\Helpers\SearchHelper;
 use App\Http\Controllers\Backend\BomController;
+use App\Imports\BomsImport;
 use App\Models\Bom;
 use App\Traits\RecuerdaVistaListado;
 use Illuminate\Contracts\View\View;
@@ -14,12 +15,14 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
 
 #[Title('Composiciones')]
 class Index extends Component
 {
-    use RecuerdaVistaListado, WithPagination;
+    use RecuerdaVistaListado, WithFileUploads, WithPagination;
 
     private const CLAVE_LISTADO = 'boms';
 
@@ -85,6 +88,8 @@ class Index extends Component
     public ?int $detalle = null;
 
     public array $form = [];
+
+    public $archivo = null;
 
     public function boot(): void
     {
@@ -365,6 +370,27 @@ class Index extends Component
         Gate::authorize('mrp.boms.delete');
         $controller->eliminarBom($this->boms()->findOrFail($id));
         $this->mensaje = 'Composición eliminada correctamente.';
+        $this->resetPage();
+    }
+
+    public function importar(): void
+    {
+        Gate::authorize('mrp.boms.import');
+        $this->validate([
+            'archivo' => 'required|file|mimes:csv,txt,xlsx,xls|max:12288',
+        ]);
+
+        $this->mensaje = '';
+
+        try {
+            Excel::import(new BomsImport, $this->archivo);
+            $this->mensaje = 'Composiciones importadas correctamente.';
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->addError('archivo', 'No se pudo importar el archivo. Verifica el formato e inténtalo nuevamente.');
+        }
+
+        $this->reset('archivo');
         $this->resetPage();
     }
 

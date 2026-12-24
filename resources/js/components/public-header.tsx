@@ -221,6 +221,27 @@ export function PublicHeader({
                     )}
                 </Link>
 
+                {(showLogin || canRegister) && (
+                    <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 xl:hidden">
+                        {showLogin && (
+                            <Link
+                                href={login()}
+                                className="inline-flex min-h-10 items-center justify-center rounded-full border border-gray-200 px-3 text-xs font-semibold whitespace-nowrap text-gray-700 transition-colors hover:bg-gray-50 sm:px-4 sm:text-sm"
+                            >
+                                Iniciar sesión
+                            </Link>
+                        )}
+                        {canRegister && (
+                            <Link
+                                href={register()}
+                                className="inline-flex min-h-10 items-center justify-center rounded-full bg-gray-900 px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-gray-800 sm:px-4 sm:text-sm"
+                            >
+                                Regístrate gratis
+                            </Link>
+                        )}
+                    </div>
+                )}
+
                 <nav
                     aria-label="Navegación principal"
                     className="hidden min-w-0 items-center justify-end gap-4 xl:flex"
@@ -319,11 +340,6 @@ export function PublicHeader({
                             </Link>
                         ))}
                     </div>
-                    {(showLogin || canRegister) && (
-                        <div className="border-t border-gray-100 pt-3">
-                            {accountLinks(true)}
-                        </div>
-                    )}
                 </div>
             </nav>
         </header>

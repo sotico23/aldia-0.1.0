@@ -536,7 +536,7 @@ export default function Index({
 
                 <Card>
                     <CardHeader className="p-3 pb-0">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <CardTitle className="text-sm font-bold">
                                 Control de Vacíos
                             </CardTitle>
@@ -618,7 +618,7 @@ export default function Index({
                                 </p>
                             ) : (
                                 <div className="overflow-x-auto">
-                                    <table className="w-full text-xs">
+                                    <table className="w-full min-w-[640px] text-xs">
                                         <thead>
                                             <tr className="border-b text-muted-foreground">
                                                 <th className="px-2 py-1.5 text-left font-medium">
@@ -853,8 +853,8 @@ export default function Index({
             </div>
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
-                <DialogContent className="p-0 sm:max-w-md">
-                    <DialogHeader className="p-4 pb-1">
+                <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-2xl border-none p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] md:max-w-md">
+                    <DialogHeader className="shrink-0 border-b bg-muted/10 px-4 py-3 pr-12 text-left">
                         <DialogTitle className="text-base">
                             {editando ? 'Editar Vacío' : 'Nuevo Vacío'}
                         </DialogTitle>
@@ -864,8 +864,11 @@ export default function Index({
                                 : 'Ingrese los datos del vacío'}
                         </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={handleSubmit}>
-                        <div className="grid gap-3 px-4 pb-1">
+                    <form
+                        onSubmit={handleSubmit}
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+                    >
+                        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
                             {!editando && (
                                 <div className="grid gap-1">
                                     <Label className="text-xs">Producto</Label>
@@ -875,7 +878,7 @@ export default function Index({
                                             setData('producto_id', v)
                                         }
                                     >
-                                        <SelectTrigger className="h-8 text-xs">
+                                        <SelectTrigger className="h-9 text-sm">
                                             <SelectValue placeholder="Seleccionar producto" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -891,7 +894,7 @@ export default function Index({
                                     </Select>
                                 </div>
                             )}
-                            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div className="grid gap-1">
                                     <Label className="text-xs">Cantidad</Label>
                                     <Input
@@ -904,7 +907,7 @@ export default function Index({
                                             )
                                         }
                                         required
-                                        className="h-8 text-xs"
+                                        className="h-9 text-sm"
                                     />
                                 </div>
                                 <div className="grid gap-1">
@@ -919,7 +922,7 @@ export default function Index({
                                             )
                                         }
                                         required
-                                        className="h-8 text-xs"
+                                        className="h-9 text-sm"
                                     />
                                 </div>
                             </div>
@@ -929,7 +932,7 @@ export default function Index({
                                     value={data.estado}
                                     onValueChange={(v) => setData('estado', v)}
                                 >
-                                    <SelectTrigger className="h-8 text-xs">
+                                    <SelectTrigger className="h-9 text-sm">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -949,7 +952,7 @@ export default function Index({
                                         setData('ubicacion', e.target.value)
                                     }
                                     placeholder="Ej: Bodega A"
-                                    className="h-8 text-xs"
+                                    className="h-9 text-sm"
                                 />
                             </div>
                             <div className="grid gap-1">
@@ -960,16 +963,16 @@ export default function Index({
                                         setData('observaciones', e.target.value)
                                     }
                                     placeholder="Notas adicionales"
-                                    className="h-8 text-xs"
+                                    className="h-9 text-sm"
                                 />
                             </div>
                         </div>
-                        <DialogFooter className="border-t bg-muted/10 p-4 pt-3">
+                        <DialogFooter className="shrink-0 gap-2 border-t bg-muted/10 px-4 py-[clamp(0.5rem,2vh,1rem)] sm:flex-row">
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="h-8 text-xs"
+                                className="h-9 w-full text-xs sm:w-auto"
                                 onClick={() => setIsOpen(false)}
                             >
                                 Cancelar
@@ -977,7 +980,7 @@ export default function Index({
                             <Button
                                 type="submit"
                                 size="sm"
-                                className="h-8 text-xs"
+                                className="h-9 w-full text-xs sm:w-auto"
                             >
                                 <Check className="mr-1 h-3.5 w-3.5" />
                                 Guardar

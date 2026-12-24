@@ -1,10 +1,15 @@
 @php
-    $control = 'min-h-9 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring';
+    $control = 'min-h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring';
     $button = 'inline-flex min-h-9 items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50';
     $primary = 'inline-flex min-h-9 items-center justify-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50';
     $money = static fn ($amount) => \Illuminate\Support\Number::currency((float) $amount, in: 'CLP', locale: 'es_CL');
     $cantidad = static fn ($valor): string => rtrim(rtrim(number_format((float) $valor, 3, ',', '.'), '0'), ',');
     $tipos = \App\Livewire\Boms\Index::TIPOS;
+    $filtrosExportacion = array_filter([
+        'search' => $busqueda,
+        'tipo' => $tipo,
+        'activo' => $activo,
+    ], static fn ($valor): bool => $valor !== null && $valor !== '');
 @endphp
 
 <div class="mx-auto max-w-screen-2xl space-y-5 px-4 py-5 sm:px-6">
@@ -14,6 +19,17 @@
             <p class="text-sm text-muted-foreground">Listas de materiales, recetas, kits y fórmulas con costo estimado.</p>
         </div>
         <div class="flex w-full flex-wrap gap-2 sm:w-auto">
+            <x-data-tools-dropdown
+                model-name="Composiciones"
+                label="Herramientas"
+                :export-csv-url="route('boms.export', $filtrosExportacion)"
+                :export-excel-url="route('boms.exportExcel', $filtrosExportacion)"
+                :can-export="(bool) auth()->user()?->can('mrp.boms.export')"
+                :can-import="(bool) auth()->user()?->can('mrp.boms.import')"
+                import-method="importar"
+                import-property="archivo"
+                :max-size-mb="12"
+            />
             @can('mrp.boms.create')
                 <button type="button" class="{{ $button }} w-full justify-center sm:w-auto" wire:click="abrirCanvas">🧩 Lienzo de materiales</button>
                 <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nueva">Nueva composición</button>
@@ -24,6 +40,10 @@
     @if($mensaje)
         <p class="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700" role="status">{{ $mensaje }}</p>
     @endif
+
+    @error('archivo')
+        <p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{{ $message }}</p>
+    @enderror
 
     <section class="space-y-4 rounded-lg border border-border bg-card p-4" aria-labelledby="listado-boms">
         <div class="flex flex-wrap items-center justify-between gap-2">

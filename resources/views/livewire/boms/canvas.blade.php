@@ -11,21 +11,22 @@
     $decimalesMoneda = \App\Enums\Currency::fromCountry(auth()->user()->country ?? 'CL')->decimals();
     $stepPrecio = $decimalesMoneda === 0 ? '1' : '0.01';
     $unidadesDiscretas = ['unid', 'pieza', 'porción', 'paq', 'docena', 'caja'];
+    $canvasAlto = max(560, (int) (collect($materiales)->max(fn ($material): int => (int) ($material['y'] ?? 40) + 360) ?? 560));
 @endphp
 
-<div class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-950/70 p-3 backdrop-blur-sm sm:items-center" wire:keydown.escape.window="cerrarCanvas">
-    <section class="flex max-h-[94dvh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="bom-canvas-titulo" x-trap.noscroll="true">
-        <header class="relative shrink-0 overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-4 py-5 text-white sm:px-6 sm:py-6">
+<div class="fixed inset-0 z-[60] flex items-start justify-center overflow-hidden bg-slate-950/70 p-2 backdrop-blur-sm sm:items-center sm:p-3" wire:keydown.escape.window="cerrarCanvas">
+    <section class="flex max-h-[calc(100dvh-1rem)] w-full max-w-7xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[94dvh]" role="dialog" aria-modal="true" aria-labelledby="bom-canvas-titulo" x-trap.noscroll="true">
+        <header class="relative shrink-0 overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-teal-700 px-4 py-[clamp(0.75rem,3vh,1.5rem)] pr-12 text-white sm:px-6">
             <span aria-hidden="true" class="pointer-events-none absolute -right-2 top-1/2 hidden -translate-y-1/2 select-none text-[130px] leading-none opacity-10 sm:block">🧩</span>
             <button type="button" wire:click="cerrarCanvas" aria-label="Cerrar lienzo" class="absolute right-4 top-4 rounded-full bg-white/15 p-1.5 text-white transition hover:bg-white/30">
                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 0 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
             </button>
             <span class="inline-flex rounded-full bg-white/20 px-3 py-1 text-[10px] font-bold uppercase tracking-widest">Lienzo de composición</span>
-            <h2 id="bom-canvas-titulo" class="mt-3 text-2xl font-black uppercase tracking-tight sm:text-3xl">{{ $form['nombre'] ?: 'Nueva composición' }}</h2>
+            <h2 id="bom-canvas-titulo" class="mt-2 break-words pr-8 text-xl font-black uppercase tracking-tight sm:text-2xl lg:text-3xl">{{ $form['nombre'] ?: 'Nueva composición' }}</h2>
             <p class="mt-1 text-sm text-white/80">{{ $configTipo[0] }} · agrega materiales, distribúyelos en el lienzo y construye el producto final.</p>
         </header>
 
-        <div class="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6 sm:py-5">
             @if($errors->any())
                 <div class="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
                     <p class="font-semibold">Revisa la composición antes de guardar:</p>
@@ -39,15 +40,15 @@
 
             <div class="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-violet-200 bg-white p-4 sm:grid-cols-3">
                 <label class="grid gap-1 text-xs font-semibold text-slate-700">Nombre de la composición *
-                    <input class="h-9 rounded-md border border-slate-200 px-2 text-sm" wire:model="form.nombre" required maxlength="255" placeholder="Ej: BOM bicicleta urbana">
+                    <input class="h-9 w-full min-w-0 rounded-md border border-slate-200 px-2 text-sm" wire:model="form.nombre" required maxlength="255" placeholder="Ej: BOM bicicleta urbana">
                     @error('form.nombre') <span class="text-[11px] font-semibold text-destructive" role="alert">{{ $message }}</span> @enderror
                 </label>
                 <label class="grid gap-1 text-xs font-semibold text-slate-700">{{ $configTipo[1] }}
-                    <input class="h-9 rounded-md border border-slate-200 px-2 text-sm" wire:model="form.producto_final" maxlength="255" placeholder="Nombre del producto final">
+                    <input class="h-9 w-full min-w-0 rounded-md border border-slate-200 px-2 text-sm" wire:model="form.producto_final" maxlength="255" placeholder="Nombre del producto final">
                     @error('form.producto_final') <span class="text-[11px] font-semibold text-destructive" role="alert">{{ $message }}</span> @enderror
                 </label>
                 <label class="grid gap-1 text-xs font-semibold text-slate-700">Cantidad a producir
-                    <input class="h-9 rounded-md border border-slate-200 px-2 text-sm" type="number" min="1" wire:model="form.cantidad">
+                    <input class="h-9 w-full min-w-0 rounded-md border border-slate-200 px-2 text-sm" type="number" min="1" wire:model="form.cantidad">
                     @error('form.cantidad') <span class="text-[11px] font-semibold text-destructive" role="alert">{{ $message }}</span> @enderror
                 </label>
             </div>
@@ -63,8 +64,8 @@
                             + Agregar material
                         </button>
                     </div>
-                    <div class="lg:h-[560px] lg:overflow-auto">
-                        <div class="relative flex flex-col gap-3 p-3 lg:block lg:min-h-[560px] lg:min-w-[640px] lg:p-0">
+                    <div class="lg:overflow-x-auto lg:overflow-y-hidden">
+                        <div class="relative flex flex-col gap-3 p-3 lg:block lg:min-h-[var(--canvas-h)] lg:min-w-[640px] lg:p-0" style="--canvas-h: {{ $canvasAlto }}px">
                             @foreach($materiales as $i => $material)
                                 <div class="w-full rounded-xl border bg-white p-3 shadow-lg lg:absolute lg:w-72"
                                      style="left: {{ (int) ($material['x'] ?? 40) }}px; top: {{ (int) ($material['y'] ?? 40) }}px; border-color: {{ $this->colorMaterial($i) }}"
@@ -146,7 +147,7 @@
                 <aside class="space-y-4">
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                         <label class="grid gap-1 text-xs text-emerald-900">Precio de venta del producto final
-                            <input class="h-9 rounded-md border border-emerald-200 bg-white px-2 text-sm font-bold" type="number" min="0" step="{{ $stepPrecio }}" wire:model.live="precioFinal" placeholder="Ej: 3500">
+                            <input class="h-9 w-full min-w-0 rounded-md border border-emerald-200 bg-white px-2 text-sm font-bold" type="number" min="0" step="{{ $stepPrecio }}" wire:model.live="precioFinal" placeholder="Ej: 3500">
                         </label>
                         <div class="mt-3 space-y-1 border-t border-emerald-200 pt-3 text-xs">
                             <div class="flex justify-between gap-2"><span class="text-emerald-700">Costo de materiales usados</span><span class="font-bold text-emerald-900">{{ number_format($costoTotal, 0, ',', '.') }}</span></div>

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Backend;
 
+use App\Exports\BomsExport;
 use App\Http\Controllers\Controller;
+use App\Imports\BomsImport;
 use App\Livewire\Boms\Index as BomsIndex;
 use App\Models\Bom;
 use Illuminate\Http\RedirectResponse;
@@ -11,6 +13,7 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\Response;
 
 class BomController extends Controller implements HasMiddleware
@@ -21,6 +24,8 @@ class BomController extends Controller implements HasMiddleware
             new Middleware('permission:mrp.boms.create', only: ['create', 'store']),
             new Middleware('permission:mrp.boms.edit', only: ['edit', 'update']),
             new Middleware('permission:mrp.boms.delete', only: ['destroy']),
+            new Middleware('permission:mrp.boms.export', only: ['exportCsv', 'exportExcel']),
+            new Middleware('permission:mrp.boms.import', only: ['importCsv', 'importExcel']),
         ];
     }
 
@@ -106,5 +111,54 @@ class BomController extends Controller implements HasMiddleware
         }
 
         $bom->delete();
+    }
+
+    public function exportCsv(Request $request)
+    {
+        $filtros = $this->filtrosExportacion($request);
+
+        return Excel::download(
+            new BomsExport($filtros),
+            'composiciones_'.now()->format('Ymd_His').'.csv',
+            \Maatwebsite\Excel\Excel::CSV,
+        );
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $filtros = $this->filtrosExportacion($request);
+
+        return Excel::download(
+            new BomsExport($filtros),
+            'composiciones_'.now()->format('Ymd_His').'.xlsx',
+        );
+    }
+
+    public function importCsv(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'archivo' => 'required|file|mimes:csv,txt,xlsx,xls|max:12288',
+        ]);
+
+        try {
+            Excel::import(new BomsImport, $request->file('archivo'));
+
+            return redirect()->back()->with('success', 'Composiciones importadas correctamente.');
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()->back()->with('error', 'Error al importar: '.$exception->getMessage());
+        }
+    }
+
+    public function importExcel(Request $request): RedirectResponse
+    {
+        return $this->importCsv($request);
+    }
+
+    /** @return array<string, mixed> */
+    private function filtrosExportacion(Request $request): array
+    {
+        return $request->only(['search', 'tipo', 'activo']);
     }
 }
