@@ -7,8 +7,6 @@ import {
     Store,
     Package,
     ShoppingCart,
-    Award,
-    Bot,
     ShieldCheck,
     FileText,
     Building2,
@@ -23,6 +21,8 @@ import {
     CalendarCheck,
     Briefcase,
     Tags,
+    Activity,
+    Gift,
     Target,
     Megaphone,
     Headset,
@@ -39,7 +39,13 @@ import {
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
-import { canAny } from '@/config/navigation';
+import {
+    adminNavItems,
+    canAny,
+    filterNavItems,
+    mainNavItems,
+} from '@/config/navigation';
+import type { NavItem } from '@/config/navigation';
 
 interface Shortcut {
     id: string;
@@ -49,351 +55,215 @@ interface Shortcut {
     color: string;
     bg: string;
     hoverBorder: string;
-    permission?: string | string[];
     group: string;
+    role?: string;
+    permission?: string | string[];
 }
 
-const ALL_SHORTCUTS: Shortcut[] = [
-    // Left Sidebar Items
-    {
-        id: 'categorias',
-        title: 'Categorías',
-        href: '/categorias',
-        icon: Tags,
-        color: 'text-emerald-600',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-200',
-        permission: 'comercial.categorias.viewAny',
-        group: 'Base Comercial',
-    },
-    {
-        id: 'productos',
-        title: 'Productos',
-        href: '/productos',
-        icon: Package,
-        color: 'text-purple-600',
-        bg: 'bg-purple-50',
-        hoverBorder: 'hover:border-purple-200',
-        permission: 'comercial.productos.viewAny',
-        group: 'Base Comercial',
-    },
-    {
-        id: 'clientes',
-        title: 'Clientes',
-        href: '/clientes',
-        icon: Users,
-        color: 'text-emerald-600',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-200',
-        permission: 'comercial.clientes.viewAny',
-        group: 'Base Comercial',
-    },
-    {
-        id: 'ventas',
-        title: 'Ventas (SFA)',
-        href: '/ventas',
-        icon: Banknote,
-        color: 'text-emerald-600',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-200',
-        permission: 'ventas.ventas.viewAny',
-        group: 'Base Comercial',
-    },
-    {
-        id: 'cotizaciones',
-        title: 'Cotizaciones',
-        href: '/cotizaciones',
-        icon: FileText,
-        color: 'text-slate-600',
-        bg: 'bg-slate-50',
-        hoverBorder: 'hover:border-slate-200',
-        permission: 'comercial.cotizaciones.viewAny',
-        group: 'Base Comercial',
-    },
-    {
-        id: 'inventarios',
-        title: 'Almacenes',
-        href: '/inventarios',
-        icon: Building2,
-        color: 'text-emerald-600',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-200',
-        permission: 'inventario.inventarios.viewAny',
-        group: 'Operaciones',
-    },
-    {
-        id: 'almacenes',
-        title: 'Almacenes (WMS)',
-        href: '/almacenes',
-        icon: Building2,
-        color: 'text-emerald-600',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-200',
-        permission: 'inventario.almacenes.viewAny',
-        group: 'Base Comercial',
-    },
-    {
-        id: 'prospectos',
-        title: 'Leads & Pipeline',
-        href: '/prospectos',
-        icon: Target,
-        color: 'text-blue-600',
-        bg: 'bg-blue-50',
-        hoverBorder: 'hover:border-blue-200',
-        permission: 'comercial.prospectos.viewAny',
-        group: 'CRM & Ventas',
-    },
-    {
-        id: 'oportunidades',
-        title: 'Oportunidades',
-        href: '/oportunidades',
-        icon: Briefcase,
-        color: 'text-violet-600',
-        bg: 'bg-violet-50',
-        hoverBorder: 'hover:border-violet-200',
-        permission: 'comercial.oportunidades.viewAny',
-        group: 'CRM & Ventas',
-    },
-    {
-        id: 'campanas',
-        title: 'Campañas',
-        href: '/campanas',
-        icon: Megaphone,
-        color: 'text-orange-600',
-        bg: 'bg-orange-50',
-        hoverBorder: 'hover:border-orange-200',
-        permission: 'comercial.campanas.viewAny',
-        group: 'CRM & Ventas',
-    },
-    {
-        id: 'call-center',
-        title: 'Call Center',
-        href: '/call-center',
-        icon: Headset,
-        color: 'text-cyan-600',
-        bg: 'bg-cyan-50',
-        hoverBorder: 'hover:border-cyan-200',
-        permission: 'comercial.call-center.viewAny',
-        group: 'CRM & Ventas',
-    },
-    {
-        id: 'tickets',
-        title: 'Tickets Soporte',
-        href: '/tickets',
-        icon: Ticket,
-        color: 'text-rose-600',
-        bg: 'bg-rose-50',
-        hoverBorder: 'hover:border-rose-200',
-        permission: 'comercial.tickets.viewAny',
-        group: 'CRM & Ventas',
-    },
-    {
-        id: 'compras',
-        title: 'Órdenes de Compra',
-        href: '/compras',
-        icon: ShoppingCart,
-        color: 'text-emerald-600',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-200',
-        permission: 'inventario.compras.viewAny',
-        group: 'Operaciones',
-    },
-    {
-        id: 'produccion',
-        title: 'Producción',
-        href: '/ordenes-produccion',
-        icon: Wrench,
-        color: 'text-amber-600',
-        bg: 'bg-amber-50',
-        hoverBorder: 'hover:border-amber-200',
-        permission: 'mrp.produccion.viewAny',
-        group: 'Operaciones',
-    },
-    {
-        id: 'facturacion',
-        title: 'Facturación',
-        href: '/facturacion',
-        icon: FileText,
-        color: 'text-rose-600',
-        bg: 'bg-rose-50',
-        hoverBorder: 'hover:border-rose-200',
-        permission: 'finanzas.facturacion.viewAny',
-        group: 'Finanzas',
-    },
-    {
-        id: 'cobranzas',
-        title: 'Cobranzas',
-        href: '/cobranzas',
-        icon: CreditCard,
-        color: 'text-orange-600',
-        bg: 'bg-orange-50',
-        hoverBorder: 'hover:border-orange-200',
-        permission: 'finanzas.cobranzas.viewAny',
-        group: 'Finanzas',
-    },
-    {
-        id: 'empleados',
-        title: 'Empleados',
-        href: '/empleados',
-        icon: UsersRound,
-        color: 'text-pink-600',
-        bg: 'bg-pink-50',
-        hoverBorder: 'hover:border-pink-200',
-        permission: 'rrhh.empleados.viewAny',
-        group: 'RRHH',
-    },
-    {
-        id: 'asistencia',
-        title: 'Asistencia',
-        href: '/asistencia',
-        icon: Clock,
-        color: 'text-emerald-600',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-200',
-        permission: 'rrhh.asistencia.viewAny',
-        group: 'RRHH',
-    },
-    {
-        id: 'proyectos',
-        title: 'Proyectos',
-        href: '/proyectos',
-        icon: ClipboardList,
-        color: 'text-teal-600',
-        bg: 'bg-teal-50',
-        hoverBorder: 'hover:border-teal-200',
-        permission: 'proyectos.proyectos.viewAny',
-        group: 'Proyectos',
-    },
-    {
-        id: 'entregas',
-        title: 'Logística',
-        href: '/entregas',
-        icon: Truck,
-        color: 'text-zinc-600',
-        bg: 'bg-zinc-50',
-        hoverBorder: 'hover:border-zinc-200',
-        permission: 'flota.entregas.viewAny',
-        group: 'Logística',
-    },
-    {
-        id: 'pos',
-        title: 'Punto de Venta',
-        href: '/pos',
-        icon: Store,
-        color: 'text-fuchsia-600',
-        bg: 'bg-fuchsia-50',
-        hoverBorder: 'hover:border-fuchsia-200',
-        permission: 'ventas.pos.viewAny',
-        group: 'Tienda',
-    },
-    {
-        id: 'citas',
-        title: 'Agendar Cita',
-        href: '/appointments',
-        icon: CalendarCheck,
-        color: 'text-rose-600',
-        bg: 'bg-rose-50',
-        hoverBorder: 'hover:border-rose-200',
-        permission: 'citas.citas.viewAny',
-        group: 'Servicios',
-    },
-    {
-        id: 'cursos',
-        title: 'Cursos',
-        href: '/cursos',
-        icon: GraduationCap,
-        color: 'text-violet-600',
-        bg: 'bg-violet-50',
-        hoverBorder: 'hover:border-violet-200',
-        permission: 'lms.cursos.viewAny',
-        group: 'Educación',
-    },
+const LEGACY_SHORTCUT_PATHS: Record<string, string> = {
+    categorias: '/categorias',
+    productos: '/productos',
+    clientes: '/clientes',
+    ventas: '/ventas',
+    cotizaciones: '/cotizaciones',
+    inventarios: '/inventarios',
+    almacenes: '/almacenes',
+    prospectos: '/prospectos',
+    oportunidades: '/oportunidades',
+    campanas: '/campanas',
+    'call-center': '/call-center',
+    tickets: '/tickets',
+    compras: '/compras',
+    produccion: '/ordenes-produccion',
+    facturacion: '/facturacion',
+    cobranzas: '/cobranzas',
+    empleados: '/empleados',
+    asistencia: '/asistencia',
+    proyectos: '/proyectos',
+    entregas: '/entregas',
+    pos: '/pos',
+    citas: '/appointments',
+    cursos: '/cursos',
+    perfil: '/profile',
+    notificaciones_config: '/settings/notifications',
+    sii: '/sii',
+    marketplace: '/tienda',
+    mis_pedidos: '/mis-pedidos',
+    mis_ventas: '/pedidos-recibidos',
+    recomienda: '/afiliados/recomendar',
+    automatiza: '/canales',
+};
 
-    // Right Sidebar Items
+const ICON_BY_PATH: Record<string, any> = {
+    '/dashboard': Building2,
+    '/categorias': Tags,
+    '/productos': Package,
+    '/clientes': Users,
+    '/almacenes': Building2,
+    '/prospectos': Target,
+    '/oportunidades': Briefcase,
+    '/cotizaciones': FileText,
+    '/ventas': Banknote,
+    '/campanas': Megaphone,
+    '/call-center': Headset,
+    '/tickets': Ticket,
+    '/inventarios': Building2,
+    '/movimientos': Activity,
+    '/lotes': Package,
+    '/proveedors': Truck,
+    '/compras': ShoppingCart,
+    '/vacios': Package,
+    '/boms': Wrench,
+    '/ordenes-produccion': Wrench,
+    '/calidad': ShieldCheck,
+    '/planificacion': CalendarCheck,
+    '/facturacion': FileText,
+    '/cobranzas': CreditCard,
+    '/pagos': CreditCard,
+    '/contabilidad': FileText,
+    '/impuestos': FileText,
+    '/billeteras': CreditCard,
+    '/empleados': UsersRound,
+    '/nominas': Banknote,
+    '/asistencia': Clock,
+    '/prestamos': CreditCard,
+    '/prestamos/cuotas-pendientes': Clock,
+    '/reclutamiento': UsersRound,
+    '/evaluaciones': ClipboardList,
+    '/proyectos': ClipboardList,
+    '/hitos': ClipboardList,
+    '/timesheets': Clock,
+    '/gastos-proyecto': CreditCard,
+    '/vehiculos': Truck,
+    '/conductores': UsersRound,
+    '/entregas': Truck,
+    '/pos': Store,
+    '/appointments': CalendarCheck,
+    '/services': Briefcase,
+    '/cursos': GraduationCap,
+    '/raffles': Gift,
+    '/profile': User,
+    '/mi-informacion': User,
+    '/settings/notifications': Bell,
+};
+
+const STATIC_SHORTCUTS: Shortcut[] = [
     {
-        id: 'perfil',
-        title: 'Mi Perfil',
-        href: '/profile',
+        id: 'footer:mi-informacion',
+        title: 'Mi Información',
+        href: '/mi-informacion',
         icon: User,
         color: 'text-slate-700',
         bg: 'bg-slate-100',
         hoverBorder: 'hover:border-slate-300',
-        group: 'Ajustes Personales',
+        group: 'Pie del sidebar',
     },
     {
-        id: 'notificaciones_config',
-        title: 'Notificaciones',
-        href: '/settings/notifications',
-        icon: Bell,
-        color: 'text-amber-500',
-        bg: 'bg-amber-50',
-        hoverBorder: 'hover:border-amber-200',
-        group: 'Ajustes Personales',
+        id: 'footer:configuracion-web',
+        title: 'Configuración Web',
+        href: '/configuracion-web',
+        icon: Settings,
+        color: 'text-slate-700',
+        bg: 'bg-slate-100',
+        hoverBorder: 'hover:border-slate-300',
+        group: 'Pie del sidebar',
+        permission: [
+            'admin.web-settings.viewAny',
+            'admin.configuracion.viewAny',
+        ],
     },
     {
-        id: 'sii',
-        title: 'SII (DTE)',
-        href: '/sii',
-        icon: ShieldCheck,
-        color: 'text-emerald-700',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-300',
-        permission: 'finanzas.sii.viewAny',
-        group: 'SII',
-    },
-    {
-        id: 'marketplace',
-        title: 'Marketplace',
-        href: '/tienda',
-        icon: Store,
-        color: 'text-orange-500',
-        bg: 'bg-orange-50',
-        hoverBorder: 'hover:border-orange-200',
-        group: 'Social',
-    },
-    {
-        id: 'mis_pedidos',
-        title: 'Mis Pedidos',
-        href: '/mis-pedidos',
-        icon: Package,
-        color: 'text-emerald-500',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-200',
-        group: 'Social',
-    },
-    {
-        id: 'mis_ventas',
-        title: 'Mis Ventas',
-        href: '/pedidos-recibidos',
-        icon: ShoppingCart,
-        color: 'text-emerald-500',
-        bg: 'bg-emerald-50',
-        hoverBorder: 'hover:border-emerald-200',
-        permission: 'comercial.oportunidades.viewAny',
-        group: 'Social',
-    },
-    {
-        id: 'recomienda',
-        title: 'Recompensas',
-        href: '/afiliados/recomendar',
-        icon: Award,
-        color: 'text-yellow-600',
-        bg: 'bg-yellow-50',
-        hoverBorder: 'hover:border-yellow-200',
-        group: 'Social',
-    },
-    {
-        id: 'automatiza',
-        title: 'Automatizaciones',
-        href: '/canales',
-        icon: Bot,
-        color: 'text-purple-600',
-        bg: 'bg-purple-50',
-        hoverBorder: 'hover:border-purple-200',
-        permission: 'sistema.automatizaciones.viewAny',
-        group: 'Sistema',
+        id: 'footer:login-apk',
+        title: 'Login y APK',
+        href: '/configuracion-web/login-y-apk',
+        icon: Settings,
+        color: 'text-slate-700',
+        bg: 'bg-slate-100',
+        hoverBorder: 'hover:border-slate-300',
+        group: 'Pie del sidebar',
+        role: 'Master',
     },
 ];
+
+function getSidebarShortcuts(
+    roles: string[] = [],
+    permissions: string[] = [],
+): Shortcut[] {
+    const sidebarItems = [...mainNavItems, ...adminNavItems()].map((item) =>
+        item.title === 'Pagos en Línea' && roles.includes('Master')
+            ? {
+                  ...item,
+                  items: [
+                      ...(item.items ?? []),
+                      {
+                          title: 'Pasarelas de la plataforma',
+                          href: '/pasarelas-plataforma',
+                      },
+                  ],
+              }
+            : item,
+    );
+    const permittedItems = filterNavItems(sidebarItems, permissions);
+    const shortcuts: Shortcut[] = [];
+
+    const visit = (items: NavItem[], section: string, parent?: string) => {
+        for (const item of items) {
+            const href =
+                typeof item.href === 'string' ? item.href : item.href.url;
+            if (item.items?.length) {
+                visit(
+                    item.items,
+                    section,
+                    parent ? `${parent} / ${item.title}` : item.title,
+                );
+            } else if (href.startsWith('/') && !href.startsWith('//')) {
+                shortcuts.push({
+                    id: `route:${href}`,
+                    title: item.title,
+                    href,
+                    icon: ICON_BY_PATH[href] ?? Briefcase,
+                    color: 'text-emerald-700',
+                    bg: 'bg-emerald-50',
+                    hoverBorder: 'hover:border-emerald-200',
+                    group: parent ? `${section} / ${parent}` : section,
+                });
+            }
+        }
+    };
+
+    for (const item of permittedItems) {
+        const href = typeof item.href === 'string' ? item.href : item.href.url;
+        if (item.items?.length) {
+            visit(item.items, item.title);
+        } else if (href.startsWith('/') && !href.startsWith('//')) {
+            shortcuts.push({
+                id: `route:${href}`,
+                title: item.title,
+                href,
+                icon: ICON_BY_PATH[href] ?? Briefcase,
+                color: 'text-emerald-700',
+                bg: 'bg-emerald-50',
+                hoverBorder: 'hover:border-emerald-200',
+                group: item.group ?? 'General',
+            });
+        }
+    }
+
+    return [
+        ...shortcuts,
+        ...STATIC_SHORTCUTS.filter((shortcut) => {
+            if (shortcut.role && !roles.includes(shortcut.role)) return false;
+            if (
+                shortcut.permission &&
+                !permissions.includes('*') &&
+                !canAny(shortcut.permission, permissions)
+            ) {
+                return false;
+            }
+            return true;
+        }),
+    ];
+}
 
 // Reemplazar iconos que falten o fallen
 const FallbackIcon = ({ className }: { className?: string }) => (
@@ -406,30 +276,37 @@ export default function QuickAccessWidget() {
         () => auth.user.permissions || [],
         [auth.user.permissions],
     );
-
-    // Filter shortcuts by user permissions
     const availableShortcuts = useMemo(() => {
-        return ALL_SHORTCUTS.filter((shortcut) => {
-            if (!shortcut.permission) return true;
-            return canAny(shortcut.permission, userPermissions);
-        });
-    }, [userPermissions]);
+        return getSidebarShortcuts(auth.user.roles || [], userPermissions);
+    }, [auth.user.roles, userPermissions]);
 
-    const defaultSelection = ['ventas', 'asistencia', 'productos', 'citas'];
+    const defaultSelection = [
+        'route:/ventas',
+        'route:/asistencia',
+        'route:/productos',
+        'route:/appointments',
+    ];
 
     const [selectedIds, setSelectedIds] = useState<string[]>(() => {
         const saved = localStorage.getItem(`quick_access_${auth.user.id}`);
         if (saved) {
             try {
-                return JSON.parse(saved);
+                const savedIds = JSON.parse(saved) as string[];
+                return savedIds.map((id) =>
+                    id.startsWith('route:') ||
+                    id.startsWith('footer:') ||
+                    id.startsWith('master:')
+                        ? id
+                        : LEGACY_SHORTCUT_PATHS[id]
+                          ? `route:${LEGACY_SHORTCUT_PATHS[id]}`
+                          : id,
+                );
             } catch {
                 return defaultSelection;
             }
         }
         return defaultSelection;
     });
-    const [isLoaded] = useState(true);
-
     const toggleShortcut = (id: string) => {
         const newSelection = selectedIds.includes(id)
             ? selectedIds.filter((x) => x !== id)
@@ -441,8 +318,6 @@ export default function QuickAccessWidget() {
             JSON.stringify(newSelection),
         );
     };
-
-    if (!isLoaded) return null;
 
     const visibleShortcuts = availableShortcuts.filter((s) =>
         selectedIds.includes(s.id),
