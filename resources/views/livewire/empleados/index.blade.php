@@ -8,10 +8,17 @@
     <header class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-bold">Empleados</h1>
         <div class="flex w-full flex-wrap gap-2 sm:w-auto">
-            @can('rrhh.empleados.export')
-                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('empleados.export', $filtros) }}">Exportar CSV</a>
-                <a class="{{ $button }} w-full justify-center sm:w-auto" href="{{ route('empleados.exportExcel', $filtros) }}">Exportar Excel</a>
-            @endcan
+            <x-data-tools-dropdown
+                model-name="Empleados"
+                label="Herramientas"
+                :export-csv-url="route('empleados.export', $filtros)"
+                :export-excel-url="route('empleados.exportExcel', $filtros)"
+                :can-export="(bool) auth()->user()?->can('rrhh.empleados.export')"
+                :can-import="(bool) auth()->user()?->can('rrhh.empleados.import')"
+                import-method="importar"
+                import-property="archivo"
+                :max-size-mb="12"
+            />
             @can('rrhh.empleados.create')
                 <button class="{{ $primary }} w-full justify-center sm:w-auto" type="button" wire:click="nuevo">Nuevo empleado</button>
             @endcan
@@ -107,16 +114,9 @@
         {{ $empleados->links() }}
     </section>
 
-    @can('rrhh.empleados.import')
-        <details class="rounded-lg border border-border bg-card p-4">
-            <summary class="cursor-pointer font-semibold">Importar empleados</summary>
-            <form class="mt-3 flex flex-wrap items-end gap-3" wire:submit="importar">
-                <label class="min-w-0 text-sm">Archivo CSV o Excel<input class="{{ $input }}" type="file" wire:model="archivo" accept=".csv,.txt,.xls,.xlsx" required></label>
-                <button class="{{ $button }} w-full justify-center sm:w-auto" type="submit" wire:loading.attr="disabled" wire:target="archivo,importar">Importar</button>
-                @error('archivo') <p class="w-full text-sm text-destructive" role="alert">{{ $message }}</p> @enderror
-            </form>
-        </details>
-    @endcan
+    @error('archivo')
+        <p class="rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">{{ $message }}</p>
+    @enderror
 
     @if($formulario)
         @include('livewire.empleados.formulario')
