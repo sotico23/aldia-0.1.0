@@ -8,6 +8,7 @@ import {
     AlertCircle,
 } from 'lucide-react';
 import { useState } from 'react';
+import { BulkActions } from '@/components/shared/BulkActions';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -31,6 +32,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
 import { getLocalDateString } from '@/lib/utils';
@@ -55,6 +57,9 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 export default function CuotasPendientes({ cuotas }: { cuotas: Cuota[] }) {
+    const { hasPermission } = usePermissions();
+    const canImport = hasPermission('rrhh.prestamos.import');
+    const canExport = hasPermission('rrhh.prestamos.export');
     const [isPagarOpen, setIsPagarOpen] = useState(false);
     const [isNominaOpen, setIsNominaOpen] = useState(false);
     const [cuotaSeleccionada, setCuotaSeleccionada] = useState<Cuota | null>(
@@ -138,12 +143,20 @@ export default function CuotasPendientes({ cuotas }: { cuotas: Cuota[] }) {
                                 {cuotas.length} cuotas por vencer este mes
                             </p>
                         </div>
-                        <Link href="/prestamos">
-                            <Button variant="outline" size="sm">
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Volver a Préstamos
-                            </Button>
-                        </Link>
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+                            <BulkActions
+                                baseUrl="/prestamos/cuotas-pendientes"
+                                modelName="Cuotas Pendientes"
+                                canImport={canImport}
+                                canExport={canExport}
+                            />
+                            <Link href="/prestamos">
+                                <Button variant="outline" size="sm">
+                                    <ArrowLeft className="mr-2 h-4 w-4" />
+                                    Volver a Préstamos
+                                </Button>
+                            </Link>
+                        </div>
                     </div>
 
                     {/* Resumen */}

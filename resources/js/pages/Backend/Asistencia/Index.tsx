@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -42,6 +41,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -192,6 +192,8 @@ export default function Index({
     const canCreate = hasPermission('rrhh.asistencia.create');
     const canEdit = hasPermission('rrhh.asistencia.edit');
     const canDelete = hasPermission('rrhh.asistencia.delete');
+    const canImport = hasPermission('rrhh.asistencia.import');
+    const canExport = hasPermission('rrhh.asistencia.export');
 
     // Filtros de resumen local
     const [statsEmpleadoId, setStatsEmpleadoId] = useState(
@@ -535,7 +537,7 @@ export default function Index({
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Asistencia de Empleados" />
-            <div className="mx-auto max-w-7xl space-y-6 p-6 w-full min-w-0">
+            <div className="mx-auto w-full max-w-7xl min-w-0 space-y-6 p-6">
                 {/* Header */}
                 <div className="flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-center">
                     <div>
@@ -549,10 +551,12 @@ export default function Index({
                             trabajadores.
                         </p>
                     </div>
-                    <div className="flex items-center gap-3 self-start md:self-auto">
+                    <div className="flex w-full flex-wrap items-center gap-3 self-start md:w-auto md:justify-end md:self-auto">
                         <BulkActions
                             baseUrl="/asistencia"
                             modelName="Asistencia"
+                            canImport={canImport}
+                            canExport={canExport}
                         />
                         {canCreate && (
                             <Button

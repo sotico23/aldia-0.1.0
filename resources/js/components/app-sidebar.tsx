@@ -1,5 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Settings, User } from 'lucide-react';
+import { useEffect } from 'react';
+import { toast } from 'sonner';
 import { NavMain } from '@/components/nav-main';
 import {
     Sidebar,
@@ -9,6 +11,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import {
     mainNavItems,
@@ -19,9 +22,52 @@ import { dashboard } from '@/routes';
 import AppLogo from './app-logo';
 
 export function AppSidebar() {
-    const { auth } = usePage().props as {
-        auth: { user: { permissions?: string[]; is_trial_active?: boolean; roles?: string[] } };
+    const page = usePage();
+    const { auth } = page.props as {
+        auth: {
+            user: {
+                id: number;
+                permissions?: string[];
+                is_trial_active?: boolean;
+                roles?: string[];
+            };
+        };
     };
+    const url = page.url;
+    const { state, isMobile, openMobileLeft } = useSidebar();
+
+    useEffect(() => {
+        const noticeDismissed = localStorage.getItem(
+            `sidebar_help_dismissed_${auth.user.id}`,
+        );
+        const sidebarClosed = isMobile
+            ? !openMobileLeft
+            : state === 'collapsed';
+
+        if (noticeDismissed || !sidebarClosed) {
+            return;
+        }
+
+        const noticeId = toast.info('El menú lateral está cerrado', {
+            description:
+                'Pulsa el botón de menú junto a Dashboard para ver las secciones y accesos.',
+            duration: Infinity,
+            action: {
+                label: 'No mostrar más',
+                onClick: () => {
+                    localStorage.setItem(
+                        `sidebar_help_dismissed_${auth.user.id}`,
+                        'true',
+                    );
+                    toast.dismiss(noticeId);
+                },
+            },
+        });
+
+        return () => {
+            toast.dismiss(noticeId);
+        };
+    }, [auth.user.id, isMobile, openMobileLeft, state, url]);
 
     const canViewWebConfig =
         auth.user.permissions?.includes('admin.web-settings.viewAny') ||
@@ -30,7 +76,16 @@ export function AppSidebar() {
 
     const rawAllItems = [...mainNavItems, ...adminNavItems()].map((item) =>
         item.title === 'Pagos en Línea' && auth.user.roles?.includes('Master')
-            ? { ...item, items: [...(item.items ?? []), { title: 'Pasarelas de la plataforma', href: '/pasarelas-plataforma' }] }
+            ? {
+                  ...item,
+                  items: [
+                      ...(item.items ?? []),
+                      {
+                          title: 'Pasarelas de la plataforma',
+                          href: '/pasarelas-plataforma',
+                      },
+                  ],
+              }
             : item,
     );
 

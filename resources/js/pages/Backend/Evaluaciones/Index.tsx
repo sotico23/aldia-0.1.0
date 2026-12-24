@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import {
     Pencil,
@@ -31,6 +30,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { getLocalDateString } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
@@ -84,6 +84,8 @@ export default function Index({
     const canCreate = hasPermission('rrhh.evaluaciones.create');
     const canEdit = hasPermission('rrhh.evaluaciones.edit');
     const canDelete = hasPermission('rrhh.evaluaciones.delete');
+    const canImport = hasPermission('rrhh.evaluaciones.import');
+    const canExport = hasPermission('rrhh.evaluaciones.export');
 
     const [filtros, setFiltros] = useState({
         busqueda: '',
@@ -185,17 +187,19 @@ export default function Index({
             <Head title="Evaluaciones" />
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="flex flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h1 className="text-2xl font-bold">Evaluaciones</h1>
                             <p className="text-muted-foreground">
                                 Gestión de evaluaciones
                             </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                             <BulkActions
                                 baseUrl="/evaluaciones"
                                 modelName="Evaluaciones"
+                                canImport={canImport}
+                                canExport={canExport}
                             />
                             {canCreate && (
                                 <Button onClick={handleNew}>
@@ -206,7 +210,7 @@ export default function Index({
                     </div>
                     <Card>
                         <CardHeader>
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <CardTitle>Evaluaciones</CardTitle>
                                     <CardDescription>
@@ -438,7 +442,7 @@ export default function Index({
                                                 </div>
                                             </CardHeader>
                                             <CardContent className="space-y-2 pb-3 text-sm">
-                                                <div className="flex items-center justify-between">
+                                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                                     <span className="text-muted-foreground">
                                                         Puntuación
                                                     </span>
@@ -446,7 +450,7 @@ export default function Index({
                                                         {e.puntuacion || 0}
                                                     </span>
                                                 </div>
-                                                <div className="flex items-center justify-between">
+                                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                                     <span className="text-muted-foreground">
                                                         Tipo
                                                     </span>

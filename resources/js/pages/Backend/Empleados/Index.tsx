@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm, router } from '@inertiajs/react';
 import {
     Pencil,
@@ -39,6 +38,7 @@ import { ModalShow } from '@/components/ui/ModalShow';
 import Pagination from '@/components/ui/Pagination';
 import '@/components/whatsapp-button';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency, formatDateCLP, formatRut } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
@@ -203,6 +203,8 @@ export default function Index({
     const canCreate = hasPermission('rrhh.empleados.create');
     const canEdit = hasPermission('rrhh.empleados.edit');
     const canDelete = hasPermission('rrhh.empleados.delete');
+    const canImport = hasPermission('rrhh.empleados.import');
+    const canExport = hasPermission('rrhh.empleados.export');
 
     const [filtros, setFiltros] = useState({
         busqueda: '',
@@ -318,9 +320,7 @@ export default function Index({
             crear_usuario: emp.user_id !== null,
             es_repartidor: emp.es_repartidor ?? false,
             password: '',
-            rol_id: emp.es_repartidor
-                ? ''
-                : emp.user_rol_id?.toString() || '',
+            rol_id: emp.es_repartidor ? '' : emp.user_rol_id?.toString() || '',
         });
         setIsOpen(true);
     };
@@ -389,17 +389,19 @@ export default function Index({
             <Head title="Empleados" />
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="flex flex-col gap-4 p-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h1 className="text-2xl font-bold">Empleados</h1>
                             <p className="text-muted-foreground">
                                 Directorio de empleados
                             </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                             <BulkActions
                                 baseUrl="/empleados"
                                 modelName="Empleados"
+                                canImport={canImport}
+                                canExport={canExport}
                             />
                             {canCreate && (
                                 <Button onClick={handleNew}>
@@ -411,7 +413,7 @@ export default function Index({
                     </div>
                     <Card>
                         <CardHeader>
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <CardTitle>Empleados</CardTitle>
                                     <CardDescription>
@@ -644,8 +646,7 @@ export default function Index({
                                                         {emp.apellido}
                                                     </CardTitle>
                                                     <CardDescription className="truncate text-xs font-semibold text-primary/80">
-                                                        {emp.cargo ||
-                                                            '-'}
+                                                        {emp.cargo || '-'}
                                                         {emp.almacen
                                                             ? ` • ${emp.almacen.nombre}`
                                                             : ''}
@@ -666,7 +667,7 @@ export default function Index({
                                                             {emp.email}
                                                         </span>
                                                     </div>
-                                                    <div className="flex items-center justify-between">
+                                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                                         <span>Teléfono:</span>
                                                         {emp.telefono ? (
                                                             <a

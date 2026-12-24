@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -32,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Pagination from '@/components/ui/Pagination';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
@@ -93,6 +93,8 @@ export default function Index({
     const canCreate = hasPermission('rrhh.nominas.create');
     const canEdit = hasPermission('rrhh.nominas.edit');
     const canDelete = hasPermission('rrhh.nominas.delete');
+    const canImport = hasPermission('rrhh.nominas.import');
+    const canExport = hasPermission('rrhh.nominas.export');
 
     const [filtros, setFiltros] = useState({
         busqueda: '',
@@ -230,17 +232,19 @@ export default function Index({
             <Head title="Nómina" />
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="flex flex-col gap-4 p-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h1 className="text-2xl font-bold">Nómina</h1>
                             <p className="text-muted-foreground">
                                 Gestión de nóminas
                             </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                             <BulkActions
                                 baseUrl="/nominas"
                                 modelName="Nóminas"
+                                canImport={canImport}
+                                canExport={canExport}
                             />
                             {canCreate && (
                                 <Button onClick={handleNew}>

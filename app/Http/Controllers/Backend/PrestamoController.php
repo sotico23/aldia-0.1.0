@@ -2,6 +2,11 @@
 
 namespace App\Http\Controllers\Backend;
 
+use App\Exports\CuotasPendientesExport;
+use App\Exports\PrestamosExport;
+use App\Http\Controllers\Traits\HasBulkOperations;
+use App\Imports\CuotasPendientesImport;
+use App\Imports\PrestamosImport;
 use App\Http\Controllers\Controller;
 use App\Models\Empleado;
 use App\Models\Prestamo;
@@ -12,18 +17,75 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PrestamoController extends Controller implements HasMiddleware
 {
+    use HasBulkOperations;
+
     public static function middleware(): array
     {
         return [
             new Middleware('permission:rrhh.prestamos.create', only: ['store']),
             new Middleware('permission:rrhh.prestamos.edit', only: ['update']),
             new Middleware('permission:rrhh.prestamos.delete', only: ['destroy']),
+            new Middleware('permission:rrhh.prestamos.export', only: ['exportCsv', 'exportExcel', 'exportCuotasCsv', 'exportCuotasExcel']),
+            new Middleware('permission:rrhh.prestamos.import', only: ['importCsv', 'importExcel', 'importCuotasCsv', 'importCuotasExcel']),
         ];
+    }
+
+    protected function getExportClass(array $filters): object
+    {
+        return new PrestamosExport;
+    }
+
+    protected function getImportClass(): object
+    {
+        return new PrestamosImport;
+    }
+
+    public function exportCuotasCsv(): BinaryFileResponse
+    {
+        return Excel::download(
+            new CuotasPendientesExport,
+            'cuotas-pendientes_'.now()->format('Ymd_His').'.csv',
+            \Maatwebsite\Excel\Excel::CSV,
+        );
+    }
+
+    public function exportCuotasExcel(): BinaryFileResponse
+    {
+        return Excel::download(
+            new CuotasPendientesExport,
+            'cuotas-pendientes_'.now()->format('Ymd_His').'.xlsx',
+        );
+    }
+
+    public function importCuotasCsv(Request $request): RedirectResponse
+    {
+        return $this->importCuotasExcel($request);
+    }
+
+    public function importCuotasExcel(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'archivo' => 'required|file|mimes:csv,txt,xlsx,xls',
+        ]);
+
+        try {
+            Excel::import(new CuotasPendientesImport, $request->file('archivo'));
+
+            return redirect()->back()->with('success', 'Pagos de cuotas importados correctamente.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()->back()->with('error', 'No se pudo importar el archivo de pagos. Revisa las columnas y los datos.');
+        }
     }
 
     public function index(): Response

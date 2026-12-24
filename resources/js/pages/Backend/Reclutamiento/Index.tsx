@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -32,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Pagination from '@/components/ui/Pagination';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { getLocalDateString } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
@@ -98,6 +98,8 @@ export default function Index({
     const canCreate = hasPermission('rrhh.reclutamiento.create');
     const canEdit = hasPermission('rrhh.reclutamiento.edit');
     const canDelete = hasPermission('rrhh.reclutamiento.delete');
+    const canImport = hasPermission('rrhh.reclutamiento.import');
+    const canExport = hasPermission('rrhh.reclutamiento.export');
 
     const [filtros, setFiltros] = useState({
         busqueda: '',
@@ -195,7 +197,7 @@ export default function Index({
             <Head title="Reclutamiento" />
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="flex flex-col gap-4 p-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h1 className="text-2xl font-bold">
                                 Reclutamiento
@@ -204,10 +206,12 @@ export default function Index({
                                 Gestión de reclutamiento
                             </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                             <BulkActions
                                 baseUrl="/reclutamiento"
                                 modelName="Reclutamiento"
+                                canImport={canImport}
+                                canExport={canExport}
                             />
                             {canCreate && (
                                 <Button onClick={handleNew}>
@@ -218,7 +222,7 @@ export default function Index({
                     </div>
                     <Card>
                         <CardHeader>
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <CardTitle>Postulaciones</CardTitle>
                                     <CardDescription>

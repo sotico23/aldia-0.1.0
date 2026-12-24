@@ -53,6 +53,14 @@ Route::middleware(['permission:rrhh.evaluaciones.viewAny'])->group(function () {
 
 Route::middleware(['permission:rrhh.prestamos.viewAny'])->group(function () {
     Route::get('prestamos/cuotas-pendientes', [PrestamoController::class, 'cuotasPendientes'])->name('prestamos.cuotas-pendientes');
+    Route::get('prestamos/export', [PrestamoController::class, 'exportCsv'])->name('prestamos.export');
+    Route::get('prestamos/export-excel', [PrestamoController::class, 'exportExcel'])->name('prestamos.exportExcel');
+    Route::post('prestamos/import', [PrestamoController::class, 'importCsv'])->name('prestamos.import');
+    Route::post('prestamos/import-excel', [PrestamoController::class, 'importExcel'])->name('prestamos.importExcel');
+    Route::get('prestamos/cuotas-pendientes/export', [PrestamoController::class, 'exportCuotasCsv'])->name('prestamos.cuotas-pendientes.export');
+    Route::get('prestamos/cuotas-pendientes/export-excel', [PrestamoController::class, 'exportCuotasExcel'])->name('prestamos.cuotas-pendientes.exportExcel');
+    Route::post('prestamos/cuotas-pendientes/import', [PrestamoController::class, 'importCuotasCsv'])->name('prestamos.cuotas-pendientes.import');
+    Route::post('prestamos/cuotas-pendientes/import-excel', [PrestamoController::class, 'importCuotasExcel'])->name('prestamos.cuotas-pendientes.importExcel');
     Route::resource('prestamos', PrestamoController::class)->except(['edit'])->parameters(['prestamos' => 'prestamo'])->middleware('ownership:prestamo');
     Route::post('prestamo-cuotas/{cuota}/pagar', [PrestamoController::class, 'registrarPago'])->name('prestamo-cuotas.pagar')->middleware('ownership:cuota');
     Route::post('prestamo-cuotas/{cuota}/aplicar-nomina', [PrestamoController::class, 'aplicarNomina'])->name('prestamo-cuotas.aplicar-nomina')->middleware('ownership:cuota');

@@ -1,4 +1,3 @@
-import { useViewMode } from '@/hooks/use-view-mode';
 import { Head, useForm } from '@inertiajs/react';
 import { router } from '@inertiajs/react';
 import {
@@ -17,6 +16,7 @@ import {
     Banknote,
 } from 'lucide-react';
 import { useState, useMemo } from 'react';
+import { BulkActions } from '@/components/shared/BulkActions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -44,6 +44,7 @@ import {
 } from '@/components/ui/select';
 import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useViewMode } from '@/hooks/use-view-mode';
 import AppLayout from '@/layouts/app-layout';
 import { getLocalDateString } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
@@ -105,6 +106,8 @@ export default function Index({
     const canCreate = hasPermission('rrhh.prestamos.create');
     const canEdit = hasPermission('rrhh.prestamos.edit');
     const canDelete = hasPermission('rrhh.prestamos.delete');
+    const canImport = hasPermission('rrhh.prestamos.import');
+    const canExport = hasPermission('rrhh.prestamos.export');
 
     const [isOpen, setIsOpen] = useState(false);
     const [isVerOpen, setIsVerOpen] = useState(false);
@@ -343,6 +346,12 @@ export default function Index({
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
+                            <BulkActions
+                                baseUrl="/prestamos"
+                                modelName="Préstamos"
+                                canImport={canImport}
+                                canExport={canExport}
+                            />
                             {canCreate && (
                                 <Button onClick={handleNew} size="sm">
                                     <Plus className="mr-2 h-4 w-4" /> Nuevo
