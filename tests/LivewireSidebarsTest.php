@@ -32,6 +32,7 @@ function sidebarUser(array $permissions = [], array $roles = []): User
     $user = Mockery::mock(User::class)->makePartial();
     $user->forceFill(['id' => 101, 'name' => 'Visitante autenticado', 'email' => 'visitante@example.com']);
     $user->setRelation('publicProfile', null);
+    $user->shouldReceive('hasRole')->andReturnUsing(fn (string $role): bool => in_array($role, $roles, true));
     $user->shouldReceive('hasAnyRole')->andReturn(count(array_intersect($roles, ['Master', 'Super Admin'])) > 0);
     $user->shouldReceive('getAllPermissions')->andReturn(collect(array_map(fn (string $name): object => (object) ['name' => $name], $permissions)));
 
