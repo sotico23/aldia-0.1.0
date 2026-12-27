@@ -300,3 +300,98 @@ test('el enlace del catálogo deja primero el artículo elegido en su tienda', f
     $this->get(route('marketplace.show', ['slug' => $this->publicProfile->slug, 'producto' => $this->producto->id]))
         ->assertOk()->assertSeeInOrder(['id="producto-'.$this->producto->id.'"', 'Alfombra azul'], false);
 });
+
+test('la tarjeta del producto abre el modal con fotos, video, precio, descripcion y boton de agregar', function () {
+    $this->producto->update([
+        'imagen3' => 'productos/tercera.jpg',
+        'video' => 'productos/videos/demo.mp4',
+    ]);
+
+    Livewire::test(MarketplaceStore::class, ['slug' => $this->publicProfile->slug])
+        ->assertSet('productoDetalleId', null)
+        ->assertSee('wire:click="abrirDetalle('.$this->producto->id.')"', false)
+        ->call('abrirDetalle', $this->producto->id)
+        ->assertSet('productoDetalleId', $this->producto->id)
+        ->assertSet('indiceImagenDetalle', 0)
+        ->assertViewHas('imagenesDetalle', fn (array $imagenes): bool => count($imagenes) === 3
+            && str_ends_with($imagenes[0], '/storage/productos/principal.jpg')
+            && str_ends_with($imagenes[1], '/storage/productos/secundaria.jpg')
+            && str_ends_with($imagenes[2], '/storage/productos/tercera.jpg'))
+        ->assertViewHas('videoDetalle', fn (?string $video): bool => is_string($video)
+            && str_ends_with($video, '/storage/productos/videos/demo.mp4'))
+        ->assertSee('aria-modal="true"', false)
+        ->assertSee('Botella de prueba')
+        ->assertSee('$4.990')
+        ->assertSee('Descripción ampliada del producto')
+        ->assertSee('Agregar al carrito')
+        ->assertSee('<video', false)
+        ->assertSee('src="'.asset('storage/productos/videos/demo.mp4').'"', false)
+        ->call('seleccionarImagenDetalle', 2)
+        ->assertSet('indiceImagenDetalle', 2)
+        ->call('agregarDesdeDetalle')
+        ->assertSet('carrito', [$this->producto->id => 1])
+        ->assertSet('productoDetalleId', null)
+        ->assertSee('Ver carrito (1)');
+});
+
+test('el modal ignora productos de otra tienda y se cierra correctamente', function () {
+    $productoAjeno = Producto::factory()->create([
+        'user_id' => $this->buyer->id,
+        'owner_id' => $this->buyer->id,
+        'categoria_id' => $this->categoria->id,
+        'public_profile_id' => $this->publicProfile->id,
+        'nombre' => 'Producto de otro propietario',
+    ]);
+
+    Livewire::test(MarketplaceStore::class, ['slug' => $this->publicProfile->slug])
+        ->call('abrirDetalle', $productoAjeno->id)
+        ->assertSet('productoDetalleId', null)
+        ->assertViewHas('productoDetalle', null)
+        ->call('abrirDetalle', $this->producto->id)
+        ->assertSet('productoDetalleId', $this->producto->id)
+        ->call('seleccionarImagenDetalle', 1)
+        ->assertSet('indiceImagenDetalle', 1)
+        ->assertSee('Cerrar detalle')
+        ->call('cerrarDetalle')
+        ->assertSet('productoDetalleId', null)
+        ->assertSet('indiceImagenDetalle', 0)
+        ->assertViewHas('productoDetalle', null);
+});
+
+test('el filtro de almacen de la URL se aplica al abrir la tienda', function () {
+    $otroAlmacen = Almacen::factory()->create([
+        'owner_id' => $this->vendor->id,
+        'activo' => true,
+    ]);
+
+    Inventario::factory()->create([
+        'producto_id' => $this->producto->id,
+        'almacen_id' => $otroAlmacen->id,
+        'owner_id' => $this->vendor->id,
+        'cantidad' => 5,
+        'cantidad_minima' => 1,
+    ]);
+
+    $productoSoloEnAlmacenPrincipal = Producto::factory()->create([
+        'user_id' => $this->vendor->id,
+        'owner_id' => $this->vendor->id,
+        'categoria_id' => $this->categoria->id,
+        'public_profile_id' => $this->publicProfile->id,
+        'nombre' => 'Producto solo en almacén principal',
+    ]);
+
+    Inventario::factory()->create([
+        'producto_id' => $productoSoloEnAlmacenPrincipal->id,
+        'almacen_id' => $this->almacen->id,
+        'owner_id' => $this->vendor->id,
+        'cantidad' => 4,
+        'cantidad_minima' => 1,
+    ]);
+
+    Livewire::withQueryParams(['filtroAlmacen' => $otroAlmacen->id])
+        ->test(MarketplaceStore::class, ['slug' => $this->publicProfile->slug])
+        ->assertSet('filtroAlmacen', (int) $otroAlmacen->id)
+        ->assertViewHas('totalProductos', 1)
+        ->assertSee('Botella de prueba')
+        ->assertDontSee($productoSoloEnAlmacenPrincipal->nombre);
+});

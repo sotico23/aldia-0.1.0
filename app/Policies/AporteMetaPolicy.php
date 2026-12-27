@@ -9,24 +9,22 @@ class AporteMetaPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('libro-diario.metas.viewAny');
+        return true;
     }
 
     public function view(User $user, AporteMeta $aporte): bool
     {
-        return $user->can('libro-diario.metas.view')
-            && $this->mismoOwner($user, $aporte->owner_id);
+        return $this->mismoOwner($user, $aporte->owner_id);
     }
 
     public function create(User $user): bool
     {
-        return $user->can('libro-diario.aportes.create');
+        return true;
     }
 
     public function delete(User $user, AporteMeta $aporte): bool
     {
-        return $user->can('libro-diario.aportes.delete')
-            && $this->mismoOwner($user, $aporte->owner_id);
+        return $this->mismoOwner($user, $aporte->owner_id);
     }
 
     private function mismoOwner(User $user, ?int $ownerId): bool

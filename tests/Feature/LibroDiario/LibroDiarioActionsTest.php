@@ -292,3 +292,39 @@ test('acciones explicitan tenant y no permiten operar sobre registros de otro te
 
     expect($creadoPorSuperAdmin->owner_id)->toBe($superAdmin->getOwnerId());
 });
+
+test('las políticas de libro diario no exigen permisos pero mantienen aislamiento por tenant', function () {
+    $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
+    $otro = LibroDiarioFixtures::usuarioRegular([]);
+
+    $movimientoPropio = MovimientoFinanciero::factory()->delOwner($sinPermisos)->create();
+    $movimientoAjeno = MovimientoFinanciero::factory()->delOwner($otro)->create();
+    $metaPropia = MetaFinanciera::factory()->delOwner($sinPermisos)->create();
+    $metaAjena = MetaFinanciera::factory()->delOwner($otro)->create();
+    $aportePropio = AporteMeta::factory()->delOwner($sinPermisos)->create(['meta_id' => $metaPropia->id]);
+    $aporteAjeno = AporteMeta::factory()->delOwner($otro)->create(['meta_id' => $metaAjena->id]);
+
+    expect($sinPermisos->can('viewAny', MovimientoFinanciero::class))->toBeTrue()
+        ->and($sinPermisos->can('create', MovimientoFinanciero::class))->toBeTrue()
+        ->and($sinPermisos->can('export', MovimientoFinanciero::class))->toBeTrue()
+        ->and($sinPermisos->can('view', $movimientoPropio))->toBeTrue()
+        ->and($sinPermisos->can('update', $movimientoPropio))->toBeTrue()
+        ->and($sinPermisos->can('delete', $movimientoPropio))->toBeTrue()
+        ->and($sinPermisos->can('view', $movimientoAjeno))->toBeFalse()
+        ->and($sinPermisos->can('update', $movimientoAjeno))->toBeFalse()
+        ->and($sinPermisos->can('delete', $movimientoAjeno))->toBeFalse()
+        ->and($sinPermisos->can('viewAny', MetaFinanciera::class))->toBeTrue()
+        ->and($sinPermisos->can('create', MetaFinanciera::class))->toBeTrue()
+        ->and($sinPermisos->can('view', $metaPropia))->toBeTrue()
+        ->and($sinPermisos->can('update', $metaPropia))->toBeTrue()
+        ->and($sinPermisos->can('delete', $metaPropia))->toBeTrue()
+        ->and($sinPermisos->can('view', $metaAjena))->toBeFalse()
+        ->and($sinPermisos->can('update', $metaAjena))->toBeFalse()
+        ->and($sinPermisos->can('delete', $metaAjena))->toBeFalse()
+        ->and($sinPermisos->can('viewAny', AporteMeta::class))->toBeTrue()
+        ->and($sinPermisos->can('create', AporteMeta::class))->toBeTrue()
+        ->and($sinPermisos->can('view', $aportePropio))->toBeTrue()
+        ->and($sinPermisos->can('delete', $aportePropio))->toBeTrue()
+        ->and($sinPermisos->can('view', $aporteAjeno))->toBeFalse()
+        ->and($sinPermisos->can('delete', $aporteAjeno))->toBeFalse();
+});

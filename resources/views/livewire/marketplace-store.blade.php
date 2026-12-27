@@ -13,6 +13,11 @@
         'binance_pay' => null,
         'crypto_wallets' => [],
     ];
+    $productoDetalle = $productoDetalle ?? null;
+    $imagenesDetalle = $imagenesDetalle ?? [];
+    $videoDetalle = $videoDetalle ?? null;
+    $stockDetalle = $stockDetalle ?? 0;
+    $indiceImagenDetalle = $indiceImagenDetalle ?? 0;
 @endphp
 <div
     x-data="{
@@ -879,4 +884,162 @@
             </div>
         @endif
     </aside>
+
+    {{-- ==================== MODAL DE DETALLE DE PRODUCTO ==================== --}}
+    @if ($productoDetalle)
+        @php
+            $imagenDetalleActiva = $imagenesDetalle[$indiceImagenDetalle] ?? ($imagenesDetalle[0] ?? null);
+        @endphp
+
+        <div
+            wire:key="producto-detalle-{{ $productoDetalle->id }}"
+            x-on:keydown.escape.window="$wire.cerrarDetalle()"
+            class="fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="producto-detalle-titulo"
+        >
+            <button
+                type="button"
+                wire:click="cerrarDetalle"
+                class="absolute inset-0 h-full w-full cursor-default"
+                aria-label="Cerrar detalles del producto"
+            ></button>
+
+            <div class="relative z-10 flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[90dvh] sm:rounded-2xl">
+                <div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-6">
+                    <h2 id="producto-detalle-titulo" class="min-w-0 truncate text-base font-bold text-slate-900 sm:text-lg">
+                        {{ $productoDetalle->nombre }}
+                    </h2>
+                    <button
+                        type="button"
+                        wire:click="cerrarDetalle"
+                        class="shrink-0 rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                        aria-label="Cerrar detalle"
+                    >
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-2">
+                    <div class="bg-slate-50 p-4 sm:p-6">
+                        <div class="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+                            @if ($imagenDetalleActiva)
+                                <img
+                                    src="{{ $imagenDetalleActiva }}"
+                                    alt="{{ $productoDetalle->nombre }}"
+                                    class="h-full w-full object-contain"
+                                >
+                            @else
+                                <div class="flex h-full w-full items-center justify-center text-5xl font-bold text-slate-300">
+                                    {{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($productoDetalle->nombre, 0, 1)) }}
+                                </div>
+                            @endif
+                        </div>
+
+                        @if (count($imagenesDetalle) > 1)
+                            <div class="mt-3 grid grid-cols-5 gap-2">
+                                @foreach ($imagenesDetalle as $indice => $imagen)
+                                    <button
+                                        type="button"
+                                        wire:click="seleccionarImagenDetalle({{ $indice }})"
+                                        class="aspect-square overflow-hidden rounded-lg border-2 bg-white transition-all {{ $indiceImagenDetalle === $indice ? 'border-primary' : 'border-transparent hover:border-slate-300' }}"
+                                        aria-label="Ver imagen {{ $loop->iteration }} de {{ $productoDetalle->nombre }}"
+                                        aria-pressed="{{ $indiceImagenDetalle === $indice ? 'true' : 'false' }}"
+                                    >
+                                        <img
+                                            src="{{ $imagen }}"
+                                            alt="{{ $productoDetalle->nombre }} - imagen {{ $loop->iteration }}"
+                                            class="h-full w-full object-cover"
+                                        >
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if ($videoDetalle)
+                            <div class="mt-4">
+                                <p class="mb-2 text-[10px] font-bold tracking-widest text-slate-400 uppercase">Video</p>
+                                <video
+                                    controls
+                                    playsinline
+                                    preload="metadata"
+                                    class="aspect-video w-full rounded-xl border border-slate-200 bg-black"
+                                    src="{{ $videoDetalle }}"
+                                >
+                                    Tu navegador no puede reproducir este video.
+                                </video>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="flex flex-col gap-5 p-4 sm:p-6">
+                        <div class="flex flex-wrap items-end gap-2">
+                            <span class="text-3xl font-black text-slate-900">
+                                ${{ number_format((float) $productoDetalle->precio_venta, 0, ',', '.') }}
+                            </span>
+                            @if ($productoDetalle->unidad_medida)
+                                <span class="pb-1 text-sm font-semibold text-slate-500">
+                                    / {{ $productoDetalle->unidad_medida }}
+                                </span>
+                            @endif
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Descripción</p>
+                            <p class="text-sm leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] text-slate-600">
+                                {{ $productoDetalle->descripcion ?: 'Este producto aún no tiene una descripción disponible.' }}
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm">
+                            <div>
+                                <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Código</p>
+                                <p class="font-bold text-slate-800">{{ $productoDetalle->codigo }}</p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Disponibilidad</p>
+                                <p class="font-bold {{ $productoDetalle->is_service || $stockDetalle > 0 ? 'text-emerald-600' : 'text-slate-500' }}">
+                                    @if ($productoDetalle->is_service)
+                                        Servicio
+                                    @elseif ($stockDetalle > 0)
+                                        {{ number_format($stockDetalle, 0, ',', '.') }} disponibles
+                                    @else
+                                        Sin stock
+                                    @endif
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="mt-auto pt-2">
+                            @if ($productoDetalle->is_service || $stockDetalle > 0)
+                                <button
+                                    type="button"
+                                    wire:click="agregarDesdeDetalle"
+                                    wire:loading.attr="disabled"
+                                    wire:target="agregarDesdeDetalle"
+                                    class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60"
+                                >
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"/>
+                                    </svg>
+                                    Agregar al carrito
+                                </button>
+                            @else
+                                <button
+                                    type="button"
+                                    disabled
+                                    class="min-h-12 w-full cursor-not-allowed rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-400"
+                                >
+                                    Agotado
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

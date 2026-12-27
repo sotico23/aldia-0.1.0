@@ -4,18 +4,12 @@ namespace App\Livewire\LibroDiario\Consejos;
 
 use App\Services\LibroDiario\GenerarConsejosAdministracion;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Title('Consejos de Administración · Libro Diario')]
 class Index extends Component
 {
-    public function boot(): void
-    {
-        Gate::authorize('libro-diario.consejos.viewAny');
-    }
-
     public function render(): View
     {
         $resultado = app(GenerarConsejosAdministracion::class)

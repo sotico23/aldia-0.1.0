@@ -1,6 +1,11 @@
-<div id="producto-{{ $producto->id }}" class="scroll-mt-28 target:ring-2 target:ring-emerald-500 @container group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+<div id="producto-{{ $producto->id }}" wire:key="producto-{{ $producto->id }}" wire:click="abrirDetalle({{ $producto->id }})" class="scroll-mt-28 target:ring-2 target:ring-emerald-500 @container group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-sm transition-shadow hover:shadow-md">
     {{-- Imagen --}}
-    <div class="relative aspect-square w-full overflow-hidden bg-slate-100">
+    <button
+        type="button"
+        wire:click.stop="abrirDetalle({{ $producto->id }})"
+        class="relative block aspect-square w-full cursor-pointer overflow-hidden bg-slate-100 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        aria-label="Ver detalles de {{ $producto->nombre }}"
+    >
         @if ($imagen)
             <img
                 src="{{ $imagen }}"
@@ -23,12 +28,18 @@
                 Sin stock
             </span>
         @endif
-    </div>
+    </button>
 
     {{-- Información --}}
     <div class="flex flex-1 flex-col p-3">
         <h3 class="line-clamp-2 text-sm leading-tight font-semibold text-slate-900" title="{{ $producto->nombre }}">
-            {{ $producto->nombre }}
+            <button
+                type="button"
+                wire:click.stop="abrirDetalle({{ $producto->id }})"
+                class="cursor-pointer text-left hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+            >
+                {{ $producto->nombre }}
+            </button>
         </h3>
 
         <p class="mt-1.5 text-lg font-bold text-slate-900">
@@ -52,7 +63,7 @@
                     <div class="flex min-w-0 flex-1 items-center justify-between rounded-lg border border-slate-200 bg-slate-50">
                         <button
                             type="button"
-                            wire:click="decrementar({{ $producto->id }})"
+                            wire:click.stop="decrementar({{ $producto->id }})"
                             class="flex size-11 shrink-0 items-center justify-center rounded-l-lg text-slate-600 transition-colors hover:bg-slate-200"
                             aria-label="Quitar una unidad de {{ $producto->nombre }}"
                         >
@@ -67,7 +78,7 @@
 
                         <button
                             type="button"
-                            wire:click="incrementar({{ $producto->id }})"
+                            wire:click.stop="incrementar({{ $producto->id }})"
                             class="flex size-11 shrink-0 items-center justify-center rounded-r-lg text-slate-600 transition-colors hover:bg-slate-200"
                             aria-label="Agregar una unidad de {{ $producto->nombre }}"
                         >
@@ -79,7 +90,7 @@
 
                     <button
                         type="button"
-                        wire:click="agregar({{ $producto->id }})"
+                        wire:click.stop="agregar({{ $producto->id }})"
                         class="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-lg bg-primary px-3 text-xs font-bold text-white transition-colors hover:bg-primary/90"
                         aria-label="Agregar {{ $producto->nombre }} al carrito"
                     >

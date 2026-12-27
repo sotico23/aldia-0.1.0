@@ -9,35 +9,32 @@ class MovimientoFinancieroPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('libro-diario.movimientos.viewAny');
+        return true;
     }
 
     public function view(User $user, MovimientoFinanciero $movimiento): bool
     {
-        return $user->can('libro-diario.movimientos.view')
-            && $this->mismoOwner($user, $movimiento->owner_id);
+        return $this->mismoOwner($user, $movimiento->owner_id);
     }
 
     public function create(User $user): bool
     {
-        return $user->can('libro-diario.movimientos.create');
+        return true;
     }
 
     public function update(User $user, MovimientoFinanciero $movimiento): bool
     {
-        return $user->can('libro-diario.movimientos.edit')
-            && $this->mismoOwner($user, $movimiento->owner_id);
+        return $this->mismoOwner($user, $movimiento->owner_id);
     }
 
     public function delete(User $user, MovimientoFinanciero $movimiento): bool
     {
-        return $user->can('libro-diario.movimientos.delete')
-            && $this->mismoOwner($user, $movimiento->owner_id);
+        return $this->mismoOwner($user, $movimiento->owner_id);
     }
 
     public function export(User $user): bool
     {
-        return $user->can('libro-diario.movimientos.export');
+        return true;
     }
 
     private function mismoOwner(User $user, ?int $ownerId): bool

@@ -23,7 +23,7 @@ test('la api de libro diario rechaza peticiones sin token o con token inválido'
         ->assertJsonPath('status', 'error');
 });
 
-test('la api de libro diario exige permisos por recurso y bloquea escrituras con trial expirado', function () {
+test('la api de libro diario no exige permisos por recurso y bloquea escrituras con trial expirado', function () {
     $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
     $headers = LibroDiarioFixtures::headersApi($sinPermisos);
 
@@ -34,22 +34,19 @@ test('la api de libro diario exige permisos por recurso y bloquea escrituras con
         '/api/v1/libro-diario/consejos',
     ] as $ruta) {
         $this->withHeaders($headers)->getJson($ruta)
-            ->assertForbidden()
-            ->assertJsonPath('status', 'error');
+            ->assertOk()
+            ->assertJsonPath('status', 'ok');
     }
 
-    $this->withHeaders($headers)->postJson('/api/v1/libro-diario/movimientos', [])
-        ->assertForbidden();
-
-    $soloLectura = LibroDiarioFixtures::usuarioRegular(['libro-diario.movimientos.viewAny']);
-    $lecturaHeaders = LibroDiarioFixtures::headersApi($soloLectura);
-
-    $this->withHeaders($lecturaHeaders)->getJson('/api/v1/libro-diario/movimientos')
-        ->assertOk()
-        ->assertJsonPath('status', 'ok');
-
-    $this->withHeaders($lecturaHeaders)->postJson('/api/v1/libro-diario/movimientos', [])
-        ->assertForbidden();
+    $this->withHeaders($headers)->postJson('/api/v1/libro-diario/movimientos', [
+        'tipo' => 'ingreso',
+        'monto' => 15000,
+        'fecha' => '2026-12-27',
+        'categoria' => 'Ventas',
+        'estado' => 'confirmado',
+    ])
+        ->assertCreated()
+        ->assertJsonPath('data.monto', 15000);
 
     $expirado = LibroDiarioFixtures::usuarioRegular(trialExpirado: true);
     $expiradoHeaders = LibroDiarioFixtures::headersApi($expirado);

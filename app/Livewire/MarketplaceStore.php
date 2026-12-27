@@ -42,6 +42,10 @@ class MarketplaceStore extends Component
 
     public string $comunaEntrega = '';
 
+    public ?int $productoDetalleId = null;
+
+    public int $indiceImagenDetalle = 0;
+
     protected $queryString = [
         'tabActivo' => ['except' => 'productos'],
         'filtroAlmacen' => ['except' => null],
@@ -92,23 +96,25 @@ class MarketplaceStore extends Component
         $this->perPage += 24;
     }
 
-    public function agregar(int $productoId): void
+    public function agregar(int $productoId): bool
     {
         $producto = $this->productoDeLaTienda($productoId);
 
         if (! $producto) {
-            return;
+            return false;
         }
 
         $actual = (float) ($this->carrito[$productoId] ?? 0);
         $stock = $this->stock($producto);
 
         if (! $producto->is_service && $actual + 1 > $stock) {
-            return;
+            return false;
         }
 
         $this->carrito[$productoId] = $actual + 1;
         $this->persistirCarrito();
+
+        return true;
     }
 
     public function incrementar(int $productoId): void
@@ -142,6 +148,54 @@ class MarketplaceStore extends Component
         $this->carrito = [];
 
         $this->persistirCarrito();
+    }
+
+    public function abrirDetalle(int $productoId): void
+    {
+        if (! $this->productoParaDetalle($productoId)) {
+            return;
+        }
+
+        $this->productoDetalleId = $productoId;
+        $this->indiceImagenDetalle = 0;
+    }
+
+    public function cerrarDetalle(): void
+    {
+        $this->productoDetalleId = null;
+        $this->indiceImagenDetalle = 0;
+    }
+
+    public function seleccionarImagenDetalle(int $indice): void
+    {
+        if ($this->productoDetalleId === null) {
+            return;
+        }
+
+        $producto = $this->productoParaDetalle($this->productoDetalleId);
+
+        if (! $producto) {
+            $this->cerrarDetalle();
+
+            return;
+        }
+
+        $totalImagenes = count($this->imagenesProducto($producto));
+
+        $this->indiceImagenDetalle = $totalImagenes > 0
+            ? max(0, min($indice, $totalImagenes - 1))
+            : 0;
+    }
+
+    public function agregarDesdeDetalle(): void
+    {
+        if ($this->productoDetalleId === null) {
+            return;
+        }
+
+        if ($this->agregar($this->productoDetalleId)) {
+            $this->cerrarDetalle();
+        }
     }
 
     public function reaccionar(int $reaction): void
@@ -281,15 +335,39 @@ class MarketplaceStore extends Component
 
     public function imagenProducto(Producto $producto): ?string
     {
-        if (! $producto->imagen) {
+        return $this->urlMediaProducto($producto->imagen);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function imagenesProducto(Producto $producto): array
+    {
+        return collect(['imagen', 'imagen2', 'imagen3', 'imagen4', 'imagen5'])
+            ->map(fn (string $campo): ?string => $this->urlMediaProducto($producto->{$campo}))
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    public function videoProducto(Producto $producto): ?string
+    {
+        return $this->urlMediaProducto($producto->video);
+    }
+
+    private function urlMediaProducto(?string $ruta): ?string
+    {
+        $ruta = trim((string) $ruta);
+
+        if ($ruta === '') {
             return null;
         }
 
-        if (str_starts_with($producto->imagen, 'http')) {
-            return $producto->imagen;
+        if (str_starts_with($ruta, 'http') || str_starts_with($ruta, '/')) {
+            return $ruta;
         }
 
-        return asset('storage/'.ltrim($producto->imagen, '/'));
+        return asset('storage/'.ltrim($ruta, '/'));
     }
 
     /**
@@ -400,6 +478,9 @@ class MarketplaceStore extends Component
         $itemsCarrito = collect($this->itemsCarrito());
         $subtotal = (float) $itemsCarrito->sum('subtotal');
         $envio = (int) $itemsCarrito->max(fn (array $item) => $item['producto']->costoEnvioPara($this->comunaEntrega));
+        $productoDetalle = $this->productoDetalleId !== null
+            ? $this->productoParaDetalle($this->productoDetalleId)
+            : null;
 
         return view('livewire.marketplace-store', [
             'store' => $store,
@@ -421,10 +502,15 @@ class MarketplaceStore extends Component
             'etiquetasMetodosPago' => $this->etiquetasMetodosPago(),
             'paymentDetails' => app(PaymentGatewayResolver::class)->publicPaymentDetailsForProfile($store),
             'usuarioAutenticado' => Auth::check(),
+            'productoDetalle' => $productoDetalle,
+            'imagenesDetalle' => $productoDetalle ? $this->imagenesProducto($productoDetalle) : [],
+            'videoDetalle' => $productoDetalle ? $this->videoProducto($productoDetalle) : null,
+            'stockDetalle' => $productoDetalle ? $this->stock($productoDetalle) : 0,
+            'indiceImagenDetalle' => $this->indiceImagenDetalle,
         ]);
     }
 
-    protected function productosQuery(): Builder
+    protected function productosDeLaTiendaQuery(): Builder
     {
         $store = $this->store();
 
@@ -438,6 +524,14 @@ class MarketplaceStore extends Component
                 $query->where('public_profile_id', $store->id)
                     ->orWhereNull('public_profile_id');
             })
+            ->with([
+                'inventarios' => fn ($query) => $query->withoutGlobalScope(OwnerScope::class),
+            ]);
+    }
+
+    protected function productosQuery(): Builder
+    {
+        return $this->productosDeLaTiendaQuery()
             ->when($this->filtroAlmacen, function ($query) {
                 $query->whereHas('inventarios', function ($inventarioQuery) {
                     $inventarioQuery->withoutGlobalScope(OwnerScope::class)
@@ -447,15 +541,17 @@ class MarketplaceStore extends Component
             ->when($this->filtroCategoria, function ($query) {
                 $query->where('categoria_id', $this->filtroCategoria);
             })
-            ->with([
-                'inventarios' => fn ($query) => $query->withoutGlobalScope(OwnerScope::class),
-            ])
             ->orderBy('nombre');
     }
 
     protected function productoDeLaTienda(int $productoId): ?Producto
     {
         return $this->productosQuery()->whereKey($productoId)->first();
+    }
+
+    protected function productoParaDetalle(int $productoId): ?Producto
+    {
+        return $this->productosDeLaTiendaQuery()->whereKey($productoId)->first();
     }
 
     protected function persistirCarrito(): void

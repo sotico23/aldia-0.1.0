@@ -12,7 +12,6 @@ use App\Services\LibroDiario\ResumenMovimientosService;
 use App\Support\LibroDiario\ReglasLibroDiario;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -45,11 +44,6 @@ class Index extends Component
 
     public string $mensaje = '';
 
-    public function boot(): void
-    {
-        Gate::authorize('libro-diario.movimientos.viewAny');
-    }
-
     public function updated(string $property): void
     {
         if (in_array($property, ['desde', 'hasta', 'tipo', 'estado', 'categoria', 'busqueda'], true)) {
@@ -65,7 +59,6 @@ class Index extends Component
 
     public function nuevo(): void
     {
-        Gate::authorize('libro-diario.movimientos.create');
         $this->resetValidation();
         $this->editando = null;
         $this->mensaje = '';
@@ -84,8 +77,6 @@ class Index extends Component
 
     public function editar(int $id): void
     {
-        Gate::authorize('libro-diario.movimientos.edit');
-
         $movimiento = $this->movimientosDelOwner()->findOrFail($id);
         $this->resetValidation();
         $this->mensaje = '';
@@ -113,12 +104,6 @@ class Index extends Component
     {
         $esEdicion = $this->editando !== null;
 
-        if ($esEdicion) {
-            Gate::authorize('libro-diario.movimientos.edit');
-        } else {
-            Gate::authorize('libro-diario.movimientos.create');
-        }
-
         $reglas = [];
 
         foreach (ReglasLibroDiario::movimiento() as $campo => $regla) {
@@ -143,8 +128,6 @@ class Index extends Component
 
     public function eliminar(int $id, EliminarMovimientoFinanciero $eliminar): void
     {
-        Gate::authorize('libro-diario.movimientos.delete');
-
         $movimiento = $this->movimientosDelOwner()->findOrFail($id);
         $eliminar->ejecutar(auth()->user(), $movimiento);
 

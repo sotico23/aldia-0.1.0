@@ -14,6 +14,7 @@ use App\Events\SubscriptionExpired;
 use App\Events\SubscriptionRenewed;
 use App\Events\WebhookReceived;
 use App\Http\Middleware\CheckPermission;
+use App\Http\Middleware\EnsureTrialAccess;
 use App\Listeners\HandleSubscriptionExpired;
 use App\Listeners\HandleSubscriptionRenewed;
 use App\Listeners\LogMailConfigError;
@@ -76,7 +77,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Livewire::addPersistentMiddleware([CheckPermission::class]);
+        Livewire::addPersistentMiddleware([CheckPermission::class, EnsureTrialAccess::class]);
 
         $this->configureDefaults();
 

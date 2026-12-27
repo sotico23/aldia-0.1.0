@@ -18,7 +18,6 @@ use App\Services\LibroDiario\CalcularProgresoMeta;
 use App\Support\LibroDiario\ReglasLibroDiario;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -57,11 +56,6 @@ class Index extends Component
 
     public string $mensaje = '';
 
-    public function boot(): void
-    {
-        Gate::authorize('libro-diario.metas.viewAny');
-    }
-
     public function updated(string $property): void
     {
         if (in_array($property, ['busqueda', 'estadoFiltro', 'prioridad'], true)) {
@@ -77,7 +71,6 @@ class Index extends Component
 
     public function nuevo(): void
     {
-        Gate::authorize('libro-diario.metas.create');
         $this->resetValidation();
         $this->editando = null;
         $this->mensaje = '';
@@ -93,8 +86,6 @@ class Index extends Component
 
     public function editar(int $id): void
     {
-        Gate::authorize('libro-diario.metas.edit');
-
         $meta = $this->metasDelOwner()->findOrFail($id);
         $this->resetValidation();
         $this->mensaje = '';
@@ -118,12 +109,6 @@ class Index extends Component
     public function guardar(CrearMetaFinanciera $crear, ActualizarMetaFinanciera $actualizar): void
     {
         $esEdicion = $this->editando !== null;
-
-        if ($esEdicion) {
-            Gate::authorize('libro-diario.metas.edit');
-        } else {
-            Gate::authorize('libro-diario.metas.create');
-        }
 
         $reglas = [];
 
@@ -149,8 +134,6 @@ class Index extends Component
 
     public function eliminarMeta(int $id, EliminarMetaFinanciera $eliminar): void
     {
-        Gate::authorize('libro-diario.metas.delete');
-
         $meta = $this->metasDelOwner()->findOrFail($id);
         $eliminar->ejecutar(auth()->user(), $meta);
 
@@ -164,8 +147,6 @@ class Index extends Component
 
     public function abrirAportes(int $id): void
     {
-        Gate::authorize('libro-diario.metas.view');
-
         $meta = $this->metasDelOwner()->findOrFail($id);
         $this->resetValidation();
         $this->aportesMetaId = $meta->id;
@@ -183,8 +164,6 @@ class Index extends Component
 
     public function guardarAporte(RegistrarAporteMeta $registrar): void
     {
-        Gate::authorize('libro-diario.aportes.create');
-
         if ($this->aportesMetaId === null) {
             return;
         }
@@ -231,8 +210,6 @@ class Index extends Component
 
     public function eliminarAporte(int $aporteId, EliminarAporteMeta $eliminar): void
     {
-        Gate::authorize('libro-diario.aportes.delete');
-
         $aporte = AporteMeta::query()
             ->where('owner_id', (int) auth()->user()->getOwnerId())
             ->whereKey($aporteId)

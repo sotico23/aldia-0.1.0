@@ -13,6 +13,7 @@ use App\Http\Middleware\CheckOwnership;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureCanDeleteUsers;
+use App\Http\Middleware\EnsureTrialAccess;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HandleRegionalSettings;
 use App\Http\Middleware\MarkApiRequest;
@@ -72,6 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => CheckRole::class,
             'permission' => CheckPermission::class,
+            'trial' => EnsureTrialAccess::class,
             'ownership' => CheckOwnership::class,
             'can-delete-users' => EnsureCanDeleteUsers::class,
             'active' => CheckActive::class,

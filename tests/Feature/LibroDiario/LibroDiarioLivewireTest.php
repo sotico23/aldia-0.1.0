@@ -46,16 +46,17 @@ test('las páginas web de Libro Diario renderizan Livewire y expulsan peticiones
     }
 });
 
-test('las rutas web exigen autenticación y el permiso del módulo', function () {
+test('las rutas web exigen autenticación pero no permisos del módulo', function () {
     $this->get(route('libro-diario.movimientos.index'))->assertRedirect(route('login'));
 
+    $this->withoutVite();
     $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
     $this->actingAs($sinPermisos);
 
-    $this->get(route('libro-diario.movimientos.index'))->assertForbidden();
-    $this->get(route('libro-diario.metas.index'))->assertForbidden();
-    $this->get(route('libro-diario.graficos.index'))->assertForbidden();
-    $this->get(route('libro-diario.consejos.index'))->assertForbidden();
+    $this->get(route('libro-diario.movimientos.index'))->assertOk();
+    $this->get(route('libro-diario.metas.index'))->assertOk();
+    $this->get(route('libro-diario.graficos.index'))->assertOk();
+    $this->get(route('libro-diario.consejos.index'))->assertOk();
 });
 
 test('movimientos Livewire crea, valida, edita, filtra y elimina', function () {
@@ -134,12 +135,16 @@ test('movimientos Livewire crea, valida, edita, filtra y elimina', function () {
         ->and(MovimientoFinanciero::withoutGlobalScopes()->find($ajeno->id))->not->toBeNull();
 });
 
-test('movimientos Livewire aplica autorización y aislamiento por tenant', function () {
-    $soloLectura = LibroDiarioFixtures::usuarioRegular(['libro-diario.movimientos.viewAny']);
-    $this->actingAs($soloLectura);
+test('movimientos Livewire permite operar sin permisos y aísla por tenant', function () {
+    $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
+    $this->actingAs($sinPermisos);
 
-    Livewire::test(MovimientosIndex::class)->assertSuccessful();
-    Livewire::test(MovimientosIndex::class)->call('nuevo')->assertForbidden();
+    Livewire::test(MovimientosIndex::class)
+        ->assertSuccessful()
+        ->call('nuevo')
+        ->assertSet('formulario', true)
+        ->call('cerrar')
+        ->assertSet('formulario', false);
 
     $ajeno = MovimientoFinanciero::factory()->ingreso()->delOwner($this->otro)->create();
 
@@ -149,10 +154,6 @@ test('movimientos Livewire aplica autorización y aislamiento por tenant', funct
         ->toThrow(ModelNotFoundException::class);
     expect(fn () => Livewire::test(MovimientosIndex::class)->call('eliminar', $ajeno->id))
         ->toThrow(ModelNotFoundException::class);
-
-    $sinVer = LibroDiarioFixtures::usuarioRegular([]);
-    $this->actingAs($sinVer);
-    Livewire::test(MovimientosIndex::class)->assertForbidden();
 });
 
 test('metas Livewire crea, valida, edita, filtra y registra aportes manuales y vinculados', function () {
@@ -262,19 +263,23 @@ test('metas Livewire crea, valida, edita, filtra y registra aportes manuales y v
     CarbonImmutable::setTestNow();
 });
 
-test('metas Livewire aplica autorización, validaciones de aportes y aislamiento por tenant', function () {
-    $soloLectura = LibroDiarioFixtures::usuarioRegular([
-        'libro-diario.metas.viewAny',
-        'libro-diario.metas.view',
-    ]);
-    $this->actingAs($soloLectura);
+test('metas Livewire permite operar sin permisos, valida aportes y aísla por tenant', function () {
+    $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
+    $this->actingAs($sinPermisos);
 
-    Livewire::test(MetasIndex::class)->assertSuccessful();
-    Livewire::test(MetasIndex::class)->call('nuevo')->assertForbidden();
-    Livewire::test(MetasIndex::class)->call('editar', 1)->assertForbidden();
-    Livewire::test(MetasIndex::class)->call('eliminarMeta', 1)->assertForbidden();
-    Livewire::test(MetasIndex::class)->call('guardarAporte')->assertForbidden();
-    Livewire::test(MetasIndex::class)->call('eliminarAporte', 1)->assertForbidden();
+    $metaPropia = MetaFinanciera::factory()->delOwner($sinPermisos)->create();
+
+    Livewire::test(MetasIndex::class)
+        ->assertSuccessful()
+        ->call('nuevo')
+        ->assertSet('formulario', true)
+        ->call('cerrar')
+        ->call('abrirAportes', $metaPropia->id)
+        ->assertSet('aportesMetaId', $metaPropia->id)
+        ->call('cerrarAportes')
+        ->call('editar', $metaPropia->id)
+        ->assertSet('editando', $metaPropia->id)
+        ->call('cerrar');
 
     $metaAjena = MetaFinanciera::factory()->delOwner($this->otro)->create();
     $aporteAjeno = AporteMeta::factory()->delOwner($this->otro)->create([
@@ -368,12 +373,12 @@ test('gráficos Livewire renderiza reportes, presets, fallback numérico y lími
 
     $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
     $this->actingAs($sinPermisos);
-    Livewire::test(GraficosIndex::class)->assertForbidden();
+    Livewire::test(GraficosIndex::class)->assertSuccessful();
 
     CarbonImmutable::setTestNow();
 });
 
-test('consejos Livewire muestra estado vacío, recomendaciones y exige permiso', function () {
+test('consejos Livewire muestra estado vacío y recomendaciones sin exigir permisos', function () {
     CarbonImmutable::setTestNow('2026-12-27 12:00:00');
     $this->actingAs($this->actor);
 
@@ -408,12 +413,14 @@ test('consejos Livewire muestra estado vacío, recomendaciones y exige permiso',
 
     $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
     $this->actingAs($sinPermisos);
-    Livewire::test(ConsejosIndex::class)->assertForbidden();
+    Livewire::test(ConsejosIndex::class)
+        ->assertSuccessful()
+        ->assertSee('Consejos de Administración');
 
     CarbonImmutable::setTestNow();
 });
 
-test('exportaciones CSV y Excel respetan tenant, filtros y permiso de exportación', function () {
+test('exportaciones CSV y Excel respetan tenant y filtros sin exigir permisos', function () {
     $this->actingAs($this->actor);
 
     MovimientoFinanciero::factory()->ingreso()->delOwner($this->actor)->create([
@@ -454,8 +461,12 @@ test('exportaciones CSV y Excel respetan tenant, filtros y permiso de exportaci�
         ->assertOk()
         ->assertDownload();
 
-    $soloLectura = LibroDiarioFixtures::usuarioRegular(['libro-diario.movimientos.viewAny']);
-    $this->actingAs($soloLectura);
-    $this->get(route('libro-diario.movimientos.export'))->assertForbidden();
-    $this->get(route('libro-diario.movimientos.exportExcel'))->assertForbidden();
+    $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
+    $this->actingAs($sinPermisos);
+    $this->get(route('libro-diario.movimientos.export'))
+        ->assertOk()
+        ->assertDownload();
+    $this->get(route('libro-diario.movimientos.exportExcel'))
+        ->assertOk()
+        ->assertDownload();
 });

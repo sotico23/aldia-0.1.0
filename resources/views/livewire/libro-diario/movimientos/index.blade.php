@@ -31,12 +31,9 @@
                 label="Exportar"
                 :export-csv-url="route('libro-diario.movimientos.export', $filtrosExportacion)"
                 :export-excel-url="route('libro-diario.movimientos.exportExcel', $filtrosExportacion)"
-                :can-export="(bool) auth()->user()?->can('libro-diario.movimientos.export')"
                 :can-import="false"
             />
-            @can('libro-diario.movimientos.create')
-                <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nuevo">Nuevo movimiento</button>
-            @endcan
+            <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nuevo">Nuevo movimiento</button>
         </div>
     </div>
 
@@ -123,9 +120,7 @@
         @if ($movimientos->isEmpty())
             <div class="rounded-lg border border-dashed border-border p-8 text-center">
                 <p class="text-sm text-muted-foreground">No hay movimientos que coincidan con estos filtros.</p>
-                @can('libro-diario.movimientos.create')
-                    <button type="button" class="{{ $primary }} mt-3" wire:click="nuevo">Registrar el primero</button>
-                @endcan
+                <button type="button" class="{{ $primary }} mt-3" wire:click="nuevo">Registrar el primero</button>
             </div>
         @else
             <div class="grid grid-cols-1 gap-3 md:hidden">
@@ -158,12 +153,8 @@
                             </p>
                         @endif
                         <div class="flex flex-wrap gap-2">
-                            @can('libro-diario.movimientos.edit')
-                                <button type="button" class="{{ $button }} flex-1" wire:click="editar({{ $movimiento->id }})">Editar</button>
-                            @endcan
-                            @can('libro-diario.movimientos.delete')
-                                <button type="button" class="{{ $button }} flex-1 text-destructive" wire:click="eliminar({{ $movimiento->id }})" wire:confirm="¿Eliminar este movimiento? Esta acción no se puede deshacer.">Eliminar</button>
-                            @endcan
+                            <button type="button" class="{{ $button }} flex-1" wire:click="editar({{ $movimiento->id }})">Editar</button>
+                            <button type="button" class="{{ $button }} flex-1 text-destructive" wire:click="eliminar({{ $movimiento->id }})" wire:confirm="¿Eliminar este movimiento? Esta acción no se puede deshacer.">Eliminar</button>
                         </div>
                     </article>
                 @endforeach
@@ -211,12 +202,8 @@
                                 </td>
                                 <td class="px-3 py-3">
                                     <div class="flex flex-wrap gap-2">
-                                        @can('libro-diario.movimientos.edit')
-                                            <button type="button" class="{{ $button }} min-h-9 px-2 py-1 text-xs" wire:click="editar({{ $movimiento->id }})">Editar</button>
-                                        @endcan
-                                        @can('libro-diario.movimientos.delete')
-                                            <button type="button" class="{{ $button }} min-h-9 px-2 py-1 text-xs text-destructive" wire:click="eliminar({{ $movimiento->id }})" wire:confirm="¿Eliminar este movimiento? Esta acción no se puede deshacer.">Eliminar</button>
-                                        @endcan
+                                        <button type="button" class="{{ $button }} min-h-9 px-2 py-1 text-xs" wire:click="editar({{ $movimiento->id }})">Editar</button>
+                                        <button type="button" class="{{ $button }} min-h-9 px-2 py-1 text-xs text-destructive" wire:click="eliminar({{ $movimiento->id }})" wire:confirm="¿Eliminar este movimiento? Esta acción no se puede deshacer.">Eliminar</button>
                                     </div>
                                 </td>
                             </tr>

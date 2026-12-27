@@ -6,7 +6,6 @@ use App\Services\LibroDiario\ReporteLibroDiarioService;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -22,11 +21,6 @@ class Index extends Component
     public function mount(): void
     {
         $this->preset30();
-    }
-
-    public function boot(): void
-    {
-        Gate::authorize('libro-diario.reportes.viewAny');
     }
 
     public function updatedAgrupacion(string $valor): void

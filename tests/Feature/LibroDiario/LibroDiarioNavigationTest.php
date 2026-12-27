@@ -27,40 +27,51 @@ test('sidebar define Libro Diario como grupo independiente después de Comercial
     expect($modulo['title'])->toBe('Libro Diario')
         ->and($modulo['href'])->toBe('#libro-diario')
         ->and($modulo['icon'])->toBe('BookOpen')
-        ->and($modulo['permission'])->toBe('libro-diario.*');
+        ->and($modulo)->not->toHaveKey('permission');
+
+    foreach ($modulo['items'] as $submenu) {
+        expect($submenu)->not->toHaveKey('permission');
+    }
 
     $submenus = array_map(
-        static fn (array $item): array => [$item['title'], $item['href'], $item['permission']],
+        static fn (array $item): array => [$item['title'], $item['href']],
         $modulo['items'],
     );
 
     expect($submenus)->toBe([
-        ['Movimientos', '/libro-diario/movimientos', 'libro-diario.movimientos.viewAny'],
-        ['Metas Financieras', '/libro-diario/metas', 'libro-diario.metas.viewAny'],
-        ['Gráficos y Reportes', '/libro-diario/graficos', 'libro-diario.reportes.viewAny'],
-        ['Consejos de Administración', '/libro-diario/consejos', 'libro-diario.consejos.viewAny'],
+        ['Movimientos', '/libro-diario/movimientos'],
+        ['Metas Financieras', '/libro-diario/metas'],
+        ['Gráficos y Reportes', '/libro-diario/graficos'],
+        ['Consejos de Administración', '/libro-diario/consejos'],
     ]);
 });
 
-test('sidebar filtra los submenús de Libro Diario según permisos y roles', function () {
+test('sidebar muestra todos los submenús de Libro Diario a cualquier usuario autenticado sin permisos', function () {
+    $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
+    $visiblesSinPermisos = SidebarNavigation::filter(config('sidebar-navigation'), $sinPermisos);
+    $moduloSinPermisos = collect($visiblesSinPermisos)->firstWhere('group', 'LIBRO DIARIO');
+
+    expect($moduloSinPermisos)->not->toBeNull()
+        ->and(collect($moduloSinPermisos['items'])->pluck('title')->all())->toBe([
+            'Movimientos',
+            'Metas Financieras',
+            'Gráficos y Reportes',
+            'Consejos de Administración',
+        ]);
+
     $parcial = LibroDiarioFixtures::usuarioRegular([
         'libro-diario.movimientos.viewAny',
-        'libro-diario.consejos.viewAny',
     ]);
 
     $visibles = SidebarNavigation::filter(config('sidebar-navigation'), $parcial);
     $modulo = collect($visibles)->firstWhere('group', 'LIBRO DIARIO');
 
-    expect($modulo)->not->toBeNull()
-        ->and(collect($modulo['items'])->pluck('title')->all())->toBe([
-            'Movimientos',
-            'Consejos de Administración',
-        ]);
-
-    $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
-    $visiblesSinPermisos = SidebarNavigation::filter(config('sidebar-navigation'), $sinPermisos);
-
-    expect(collect($visiblesSinPermisos)->firstWhere('group', 'LIBRO DIARIO'))->toBeNull();
+    expect(collect($modulo['items'])->pluck('title')->all())->toBe([
+        'Movimientos',
+        'Metas Financieras',
+        'Gráficos y Reportes',
+        'Consejos de Administración',
+    ]);
 
     $superAdmin = LibroDiarioFixtures::usuarioSuperAdmin();
     $visiblesAdmin = SidebarNavigation::filter(config('sidebar-navigation'), $superAdmin);
@@ -75,14 +86,14 @@ test('sidebar filtra los submenús de Libro Diario según permisos y roles', fun
         ]);
 });
 
-test('el componente AppSidebar muestra el grupo Libro Diario a usuarios autorizados', function () {
+test('el componente AppSidebar muestra el grupo Libro Diario a usuarios sin permisos', function () {
     Cache::forever('web_settings:latest', new WebSetting([
         'app_name' => 'RedCliente',
         'app_logo' => '/logo.png',
     ]));
     $this->withoutVite();
 
-    $this->actingAs(LibroDiarioFixtures::usuarioRegular());
+    $this->actingAs(LibroDiarioFixtures::usuarioRegular([]));
 
     Livewire::test(AppSidebar::class)
         ->assertSuccessful()

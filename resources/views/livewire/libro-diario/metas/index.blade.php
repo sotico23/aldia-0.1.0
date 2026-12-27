@@ -23,9 +23,7 @@
             <h1 class="text-2xl font-bold">Metas Financieras</h1>
             <p class="text-sm text-muted-foreground">Define objetivos en pesos chilenos y registra tus aportes.</p>
         </div>
-        @can('libro-diario.metas.create')
-            <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nuevo">Nueva meta</button>
-        @endcan
+        <button type="button" class="{{ $primary }} w-full justify-center sm:w-auto" wire:click="nuevo">Nueva meta</button>
     </div>
 
     @if ($mensaje)
@@ -96,9 +94,7 @@
         @if ($metas->isEmpty())
             <div class="rounded-lg border border-dashed border-border p-8 text-center">
                 <p class="text-sm text-muted-foreground">No hay metas que coincidan con estos filtros.</p>
-                @can('libro-diario.metas.create')
-                    <button type="button" class="{{ $primary }} mt-3" wire:click="nuevo">Crear la primera</button>
-                @endcan
+                <button type="button" class="{{ $primary }} mt-3" wire:click="nuevo">Crear la primera</button>
             </div>
         @else
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -175,15 +171,9 @@
                         @endif
 
                         <div class="mt-auto flex flex-wrap gap-2">
-                            @can('libro-diario.metas.view')
-                                <button type="button" class="{{ $button }} flex-1 text-xs" wire:click="abrirAportes({{ $meta->id }})">Aportes</button>
-                            @endcan
-                            @can('libro-diario.metas.edit')
-                                <button type="button" class="{{ $button }} flex-1 text-xs" wire:click="editar({{ $meta->id }})">Editar</button>
-                            @endcan
-                            @can('libro-diario.metas.delete')
-                                <button type="button" class="{{ $button }} flex-1 text-xs text-destructive" wire:click="eliminarMeta({{ $meta->id }})" wire:confirm="¿Eliminar esta meta y sus aportes? Esta acción no se puede deshacer.">Eliminar</button>
-                            @endcan
+                            <button type="button" class="{{ $button }} flex-1 text-xs" wire:click="abrirAportes({{ $meta->id }})">Aportes</button>
+                            <button type="button" class="{{ $button }} flex-1 text-xs" wire:click="editar({{ $meta->id }})">Editar</button>
+                            <button type="button" class="{{ $button }} flex-1 text-xs text-destructive" wire:click="eliminarMeta({{ $meta->id }})" wire:confirm="¿Eliminar esta meta y sus aportes? Esta acción no se puede deshacer.">Eliminar</button>
                         </div>
                     </article>
                 @endforeach
@@ -261,8 +251,7 @@
                 </header>
 
                 <div class="max-h-[80dvh] space-y-5 overflow-y-auto p-4 sm:p-5">
-                    @can('libro-diario.aportes.create')
-                        <form wire:submit="guardarAporte" class="space-y-3 rounded-lg border border-border bg-background p-3">
+                    <form wire:submit="guardarAporte" class="space-y-3 rounded-lg border border-border bg-background p-3">
                             <h3 class="text-sm font-semibold">Registrar aporte</h3>
                             <p class="text-xs text-muted-foreground">
                                 Puedes vincular un ingreso confirmado (se usa su monto y fecha) o registrar un aporte manual. Los aportes son seguimientos y no crean movimientos de caja.
@@ -304,8 +293,7 @@
                                     <span wire:loading wire:target="guardarAporte">Registrando…</span>
                                 </button>
                             </div>
-                        </form>
-                    @endcan
+                    </form>
 
                     <div class="space-y-2">
                         <h3 class="text-sm font-semibold">Historial de aportes ({{ $aportes->count() }})</h3>
@@ -328,9 +316,7 @@
                                                 <p class="mt-1 break-words text-xs text-muted-foreground">{{ $aporte->nota }}</p>
                                             @endif
                                         </div>
-                                        @can('libro-diario.aportes.delete')
-                                            <button type="button" class="{{ $button }} min-h-9 px-2 py-1 text-xs text-destructive" wire:click="eliminarAporte({{ $aporte->id }})" wire:confirm="¿Eliminar este aporte?">Eliminar</button>
-                                        @endcan
+                                        <button type="button" class="{{ $button }} min-h-9 px-2 py-1 text-xs text-destructive" wire:click="eliminarAporte({{ $aporte->id }})" wire:confirm="¿Eliminar este aporte?">Eliminar</button>
                                     </li>
                                 @endforeach
                             </ul>

@@ -87,27 +87,22 @@ return [
         'group' => 'LIBRO DIARIO',
         'href' => '#libro-diario',
         'icon' => 'BookOpen',
-        'permission' => 'libro-diario.*',
         'items' => [
             [
                 'title' => 'Movimientos',
                 'href' => '/libro-diario/movimientos',
-                'permission' => 'libro-diario.movimientos.viewAny',
             ],
             [
                 'title' => 'Metas Financieras',
                 'href' => '/libro-diario/metas',
-                'permission' => 'libro-diario.metas.viewAny',
             ],
             [
                 'title' => 'Gráficos y Reportes',
                 'href' => '/libro-diario/graficos',
-                'permission' => 'libro-diario.reportes.viewAny',
             ],
             [
                 'title' => 'Consejos de Administración',
                 'href' => '/libro-diario/consejos',
-                'permission' => 'libro-diario.consejos.viewAny',
             ],
         ],
     ],
