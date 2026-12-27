@@ -67,24 +67,22 @@ test('the SII configuration and CAF list isolate owners and hide signing secrets
             ->missing('cafs.0.xml_caf'));
 });
 
-test('an SII editor can change only their own environment', function () {
+test('production remains disabled until the complete production flow is available', function () {
     $owner = User::factory()->create();
-    $other = User::factory()->create();
     $owner->givePermissionTo(
         Permission::findOrCreate('finanzas.sii.viewAny'),
         Permission::findOrCreate('finanzas.sii.edit'),
     );
-    $otherConfig = ConfiguracionSii::create(['owner_id' => $other->id, 'ambiente' => 'certificacion']);
+    $config = ConfiguracionSii::create(['owner_id' => $owner->id, 'ambiente' => 'certificacion']);
 
     $this->actingAs($owner)->post(route('sii.config.ambiente.update'), [
-        'owner_id' => $other->id,
         'ambiente' => 'produccion',
-    ])->assertSessionHas('success');
+    ])->assertSessionHasErrors('ambiente');
 
-    expect($otherConfig->fresh()->ambiente)->toBe('certificacion');
+    expect($config->fresh()->ambiente)->toBe('certificacion');
 
     $this->get(route('sii.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('ambiente', 'produccion'));
+        ->assertInertia(fn (Assert $page) => $page->where('ambiente', 'certificacion'));
 });
 
 test('the certificate check rejects invalid files without saving them', function () {

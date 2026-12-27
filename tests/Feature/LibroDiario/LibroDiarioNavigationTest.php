@@ -1,0 +1,147 @@
+<?php
+
+use App\Livewire\AppSidebar;
+use App\Models\WebSetting;
+use App\Support\SidebarNavigation;
+use Database\Seeders\PermissionsSeeder;
+use Illuminate\Support\Facades\Cache;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+use Tests\Feature\LibroDiario\LibroDiarioFixtures;
+
+test('sidebar define Libro Diario como grupo independiente después de Comercial', function () {
+    $items = config('sidebar-navigation');
+    $groups = array_map(static fn (array $item): ?string => $item['group'] ?? null, $items);
+
+    $comercial = array_search('COMERCIAL', $groups, true);
+    $libroDiario = array_search('LIBRO DIARIO', $groups, true);
+
+    expect($comercial)->not->toBeFalse()
+        ->and($libroDiario)->not->toBeFalse()
+        ->and($libroDiario)->toBe($comercial + 1);
+
+    $modulo = $items[$libroDiario];
+
+    expect($modulo['title'])->toBe('Libro Diario')
+        ->and($modulo['href'])->toBe('#libro-diario')
+        ->and($modulo['icon'])->toBe('BookOpen')
+        ->and($modulo['permission'])->toBe('libro-diario.*');
+
+    $submenus = array_map(
+        static fn (array $item): array => [$item['title'], $item['href'], $item['permission']],
+        $modulo['items'],
+    );
+
+    expect($submenus)->toBe([
+        ['Movimientos', '/libro-diario/movimientos', 'libro-diario.movimientos.viewAny'],
+        ['Metas Financieras', '/libro-diario/metas', 'libro-diario.metas.viewAny'],
+        ['Gráficos y Reportes', '/libro-diario/graficos', 'libro-diario.reportes.viewAny'],
+        ['Consejos de Administración', '/libro-diario/consejos', 'libro-diario.consejos.viewAny'],
+    ]);
+});
+
+test('sidebar filtra los submenús de Libro Diario según permisos y roles', function () {
+    $parcial = LibroDiarioFixtures::usuarioRegular([
+        'libro-diario.movimientos.viewAny',
+        'libro-diario.consejos.viewAny',
+    ]);
+
+    $visibles = SidebarNavigation::filter(config('sidebar-navigation'), $parcial);
+    $modulo = collect($visibles)->firstWhere('group', 'LIBRO DIARIO');
+
+    expect($modulo)->not->toBeNull()
+        ->and(collect($modulo['items'])->pluck('title')->all())->toBe([
+            'Movimientos',
+            'Consejos de Administración',
+        ]);
+
+    $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
+    $visiblesSinPermisos = SidebarNavigation::filter(config('sidebar-navigation'), $sinPermisos);
+
+    expect(collect($visiblesSinPermisos)->firstWhere('group', 'LIBRO DIARIO'))->toBeNull();
+
+    $superAdmin = LibroDiarioFixtures::usuarioSuperAdmin();
+    $visiblesAdmin = SidebarNavigation::filter(config('sidebar-navigation'), $superAdmin);
+    $moduloAdmin = collect($visiblesAdmin)->firstWhere('group', 'LIBRO DIARIO');
+
+    expect($moduloAdmin)->not->toBeNull()
+        ->and(collect($moduloAdmin['items'])->pluck('title')->all())->toBe([
+            'Movimientos',
+            'Metas Financieras',
+            'Gráficos y Reportes',
+            'Consejos de Administración',
+        ]);
+});
+
+test('el componente AppSidebar muestra el grupo Libro Diario a usuarios autorizados', function () {
+    Cache::forever('web_settings:latest', new WebSetting([
+        'app_name' => 'RedCliente',
+        'app_logo' => '/logo.png',
+    ]));
+    $this->withoutVite();
+
+    $this->actingAs(LibroDiarioFixtures::usuarioRegular());
+
+    Livewire::test(AppSidebar::class)
+        ->assertSuccessful()
+        ->assertSee('LIBRO DIARIO')
+        ->assertSee('Libro Diario')
+        ->assertSee('Movimientos')
+        ->assertSee('Metas Financieras')
+        ->assertSee('Gráficos y Reportes')
+        ->assertSee('Consejos de Administración');
+});
+
+test('la migración de permisos crea los permisos y los asigna solo a los roles definidos', function () {
+    app()[PermissionRegistrar::class]->forgetCachedPermissions();
+
+    $permisos = LibroDiarioFixtures::todosLosPermisos();
+
+    Permission::query()->whereIn('name', $permisos)->delete();
+
+    $rolesEsperados = ['Master', 'Super Admin', 'Administrador', 'Usuario'];
+
+    foreach ($rolesEsperados as $nombreRol) {
+        Role::firstOrCreate(['name' => $nombreRol, 'guard_name' => 'web']);
+    }
+
+    $empleado = Role::firstOrCreate(['name' => 'Empleado', 'guard_name' => 'web']);
+    $custom = Role::firstOrCreate(['name' => 'Contador', 'guard_name' => 'web']);
+
+    $migracion = require database_path('migrations/2026_12_27_004942_add_libro_diario_permissions.php');
+    $migracion->up();
+
+    expect(Permission::query()->whereIn('name', $permisos)->count())->toBe(count($permisos));
+
+    foreach ($rolesEsperados as $nombreRol) {
+        $rol = Role::query()->where('name', $nombreRol)->where('guard_name', 'web')->firstOrFail();
+
+        expect($rol->hasAllPermissions($permisos))->toBeTrue("El rol {$nombreRol} debe tener todos los permisos de Libro Diario.");
+    }
+
+    expect($empleado->fresh()->hasAnyPermission($permisos))->toBeFalse()
+        ->and($custom->fresh()->hasAnyPermission($permisos))->toBeFalse();
+
+    $migracion->down();
+
+    expect(Permission::query()->whereIn('name', $permisos)->count())->toBe(0);
+});
+
+test('PermissionsSeeder otorga los permisos de Libro Diario a Usuario y no a Empleado ni roles personalizados', function () {
+    $this->seed(PermissionsSeeder::class);
+
+    $permisos = LibroDiarioFixtures::todosLosPermisos();
+    $usuario = Role::query()->where('name', 'Usuario')->where('guard_name', 'web')->firstOrFail();
+    $empleado = Role::query()->where('name', 'Empleado')->where('guard_name', 'web')->firstOrFail();
+    $admin = Role::query()->where('name', 'Administrador')->where('guard_name', 'web')->firstOrFail();
+
+    expect($usuario->hasAllPermissions($permisos))->toBeTrue()
+        ->and($admin->hasAllPermissions($permisos))->toBeTrue()
+        ->and($empleado->hasAnyPermission($permisos))->toBeFalse();
+
+    foreach ($permisos as $permiso) {
+        expect(Permission::query()->where('name', $permiso)->exists())->toBeTrue();
+    }
+});

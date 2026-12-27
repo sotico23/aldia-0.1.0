@@ -146,7 +146,7 @@ class SiiController extends Controller implements HasMiddleware
             'ciudad' => 'required|string|max:60',
             'resolucion_numero' => 'nullable|integer',
             'resolucion_fecha' => 'nullable|date',
-            'ambiente' => 'required|string|in:certificacion,produccion',
+            'ambiente' => 'required|string|in:certificacion',
             'email_dte' => 'nullable|email|max:100',
             'telefono' => 'nullable|string|max:20',
         ]);
@@ -207,6 +207,10 @@ class SiiController extends Controller implements HasMiddleware
 
             if (! $config?->certificado_path) {
                 return back()->with('error', 'Carga un certificado digital antes de conectar con el SII.');
+            }
+
+            if (($config->ambiente ?? 'certificacion') !== 'certificacion') {
+                return back()->with('error', 'La conexión productiva está deshabilitada hasta completar la validación del flujo SII.');
             }
 
             $this->siiService->refrescarToken($config);
@@ -378,7 +382,7 @@ class SiiController extends Controller implements HasMiddleware
     public function updateAmbiente(Request $request): RedirectResponse
     {
         $request->validate([
-            'ambiente' => 'required|string|in:certificacion,produccion',
+            'ambiente' => 'required|string|in:certificacion',
         ]);
 
         ConfiguracionSii::updateOrCreate(

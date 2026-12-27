@@ -130,6 +130,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api/v1/agent/*',
             'api/v1/auth/*',
             'api/v1/marketplace/*',
+            'api/v1/libro-diario/*',
         ];
 
         $exceptions->render(function (ModelNotFoundException $e, Request $request) use ($jsonApiRoutes) {

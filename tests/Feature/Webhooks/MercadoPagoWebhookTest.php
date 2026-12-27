@@ -207,9 +207,8 @@ it('accepts mercadopago merchant order webhook', function () {
 
 it('ignores duplicate mercadopago webhooks', function () {
     $eventId = 'DUP-'.fake()->uuid();
-    Cache::put('mercadopago_webhook_'.$eventId, true, 3600);
-
     $dataId = 'PAY-'.fake()->uuid();
+    Cache::put('mercadopago_webhook_'.$dataId.'_approved', true, 3600);
 
     Http::fake([
         'api.mercadopago.com/v1/payments/*' => Http::response([
@@ -300,4 +299,83 @@ it('rejects mercadopago webhook with invalid signature', function () {
 
     $response->assertStatus(400);
     $response->assertJson(['error' => 'Invalid origin']);
+});
+
+it('rejects mercadopago webhooks with a stale timestamp even when the hash matches', function () {
+    $paymentId = 'PAY-'.fake()->uuid();
+
+    Http::fake([
+        'api.mercadopago.com/v1/payments/*' => Http::response([
+            'id' => $paymentId,
+            'status' => 'approved',
+            'transaction_amount' => 250.00,
+            'currency_id' => 'CLP',
+            'external_reference' => 'TEST-123',
+            'transaction_details' => [
+                'total_paid_amount' => 250.00,
+                'net_received_amount' => 240.00,
+            ],
+        ]),
+    ]);
+
+    $payload = [
+        'id' => fake()->uuid(),
+        'type' => 'payment',
+        'action' => 'payment.updated',
+        'data' => ['id' => $paymentId],
+    ];
+
+    $ts = (string) (time() - 600);
+    $manifest = "id:{$paymentId};request-id:;ts:{$ts};";
+    $hash = hash_hmac('sha256', $manifest, $this->webhookSecret);
+
+    $response = $this->postJson(route('webhooks.mercadopago'), $payload, [
+        'X-MercadoPago-Signature' => "ts={$ts},v1={$hash}",
+    ]);
+
+    $response->assertStatus(400);
+    $this->assertDatabaseMissing('transactions', [
+        'gateway' => 'mercadopago',
+        'gateway_transaction_id' => $paymentId,
+    ]);
+});
+
+it('does not poison deduplication cache when a mercadopago signature is invalid', function () {
+    $paymentId = 'PAY-'.fake()->uuid();
+
+    Http::fake([
+        'api.mercadopago.com/v1/payments/*' => Http::response([
+            'id' => $paymentId,
+            'status' => 'approved',
+            'status_detail' => 'accredited',
+            'transaction_amount' => 250.00,
+            'currency_id' => 'CLP',
+            'external_reference' => 'TEST-123',
+            'transaction_details' => [
+                'total_paid_amount' => 250.00,
+                'net_received_amount' => 240.00,
+            ],
+        ]),
+    ]);
+
+    $payload = [
+        'id' => fake()->uuid(),
+        'type' => 'payment',
+        'action' => 'payment.updated',
+        'data' => ['id' => $paymentId],
+    ];
+
+    $this->postJson(route('webhooks.mercadopago'), $payload, [
+        'X-MercadoPago-Signature' => 'ts='.time().',v1=invalidsignature',
+    ])->assertStatus(400);
+
+    $this->postJson(route('webhooks.mercadopago'), $payload, [
+        'X-MercadoPago-Signature' => mpSignature($payload, $this->webhookSecret),
+    ])->assertOk()->assertJson(['status' => 'ok']);
+
+    $this->assertDatabaseHas('transactions', [
+        'gateway' => 'mercadopago',
+        'gateway_transaction_id' => $paymentId,
+        'status' => 'approved',
+    ]);
 });

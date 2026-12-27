@@ -473,3 +473,5 @@ Route::get('v1/sii/consultar/{rut}', [SiiController::class, 'validarRut'])
 Route::post('v1/sii/validar-rut', [SiiController::class, 'validarRut'])
     ->middleware('throttle:api')
     ->name('api.sii.validar-rut.token');
+
+require __DIR__.'/api/libro-diario.php';

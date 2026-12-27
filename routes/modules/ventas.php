@@ -38,7 +38,7 @@ Route::prefix('pos')->name('pos.')->group(function () {
         ->middleware('permission:ventas.pos.viewAny')
         ->name('ticket-escpos');
     Route::post('{venta}/emitir-dte', [PosController::class, 'emitirDte'])
-        ->middleware('permission:ventas.facturacion-pos.create')
+        ->middleware('permission:finanzas.sii.create')
         ->name('emitir-dte');
 
     // Historial de ventas y métricas del cajero autenticado.

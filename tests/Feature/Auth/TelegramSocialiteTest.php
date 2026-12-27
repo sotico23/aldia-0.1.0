@@ -197,8 +197,12 @@ test('telegram callback creates a new user when telegram provides an email', fun
     expect(Hash::check('', $user->password))->toBeFalse();
 });
 
-test('telegram callback links the telegram id to an existing account with the same email', function () {
-    $user = User::factory()->create(['email' => 'existing@example.com']);
+test('telegram callback does not hijack an existing account with the same email', function () {
+    $user = User::factory()->create([
+        'email' => 'existing@example.com',
+        'telegram_id' => null,
+        'telegram_username' => null,
+    ]);
 
     $query = telegramSignedQuery([
         'auth_date' => time(),
@@ -209,13 +213,14 @@ test('telegram callback links the telegram id to an existing account with the sa
     ]);
 
     $this->get('/auth/telegram/callback?'.http_build_query($query))
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('error');
 
-    $this->assertAuthenticatedAs($user);
+    $this->assertGuest();
 
-    expect(User::count())->toBe(1);
-    expect($user->fresh()->telegram_id)->toBe('987654321');
-    expect($user->fresh()->telegram_username)->toBe('telegramuser');
+    expect(User::count())->toBe(1)
+        ->and($user->fresh()->telegram_id)->toBeNull()
+        ->and($user->fresh()->telegram_username)->toBeNull();
 });
 
 test('telegram callback without an email stores the pending data and asks for an email', function () {

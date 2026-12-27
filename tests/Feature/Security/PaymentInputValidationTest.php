@@ -442,7 +442,11 @@ test('Webhook timestamp replay attack prevention', function () {
         'X-MercadoPago-Signature' => $signature,
     ]);
 
-    $response->assertOk();
+    $response->assertStatus(400);
+    $this->assertDatabaseMissing('transactions', [
+        'gateway' => 'mercadopago',
+        'gateway_transaction_id' => $dataId,
+    ]);
 });
 
 test('Rate limit bypass attempt via different IPs is prevented', function () {

@@ -96,16 +96,15 @@ class SocialiteController extends Controller
             return $pending !== null ? $mobile->oauthFailure($pending) : $this->loginError($provider, 'No se pudo obtener el correo electrónico de tu cuenta '.ucfirst($provider).'.');
         }
 
-        $user = User::where('email', $email)->first();
+        if (User::where('email', $email)->exists()) {
+            Log::warning('Socialite login blocked: email already belongs to an existing account', [
+                'provider' => $provider,
+                'email' => $email,
+            ]);
 
-        if ($user) {
-            if (! $user->password) {
-                $user->update([
-                    'password' => Hash::make(Str::random(32)),
-                ]);
-            }
-
-            return $pending !== null ? $mobile->finishOAuth($pending, $user) : $mobile->finish(request(), $provider, $user);
+            return $pending !== null
+                ? $mobile->oauthFailure($pending)
+                : $this->loginError($provider, 'Ya existe una cuenta con ese correo electrónico. Inicia sesión con tu contraseña para continuar.');
         }
 
         if (! ShopAuthSettings::values()['registration_open']) {

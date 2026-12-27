@@ -28,6 +28,13 @@ class PermissionHelper
         'comercial.mensajes-marketplace' => 'TIENDA:Mensajes Marketplace',
         'ventas.ventas' => 'COMERCIAL:CRM & Ventas',
 
+        // LIBRO DIARIO
+        'libro-diario.movimientos' => 'LIBRO DIARIO:Movimientos',
+        'libro-diario.metas' => 'LIBRO DIARIO:Metas Financieras',
+        'libro-diario.aportes' => 'LIBRO DIARIO:Metas Financieras',
+        'libro-diario.reportes' => 'LIBRO DIARIO:Gráficos y Reportes',
+        'libro-diario.consejos' => 'LIBRO DIARIO:Consejos de Administración',
+
         // OPERACIONES (Operaciones e Inventario)
         'inventario.inventarios' => 'OPERACIONES:Inventario',
         'inventario.movimientos' => 'OPERACIONES:Inventario',
@@ -127,6 +134,7 @@ class PermissionHelper
      */
     private static array $sidebarCardOrder = [
         'COMERCIAL',
+        'LIBRO DIARIO',
         'OPERACIONES',
         'FACTURACIÓN',
         'FINANZAS',
@@ -146,6 +154,7 @@ class PermissionHelper
      */
     private static array $subgroupOrder = [
         'COMERCIAL' => ['Base Comercial', 'CRM & Ventas'],
+        'LIBRO DIARIO' => ['Movimientos', 'Metas Financieras', 'Gráficos y Reportes', 'Consejos de Administración'],
         'OPERACIONES' => ['Inventario', 'Producción', 'Monitoreo'],
         'FACTURACIÓN' => ['Facturación', 'Cobranzas', 'Pagos', 'Contabilidad', 'Impuestos', 'Billeteras'],
         'FINANZAS' => ['Configuración', 'Webpay', 'PayPal', 'MercadoPago', 'Movimientos', 'Comisiones', 'SII (DTE)', 'Tesorería', 'Cupones'],
@@ -173,6 +182,10 @@ class PermissionHelper
         'variantes' => 'Variantes / SKUs',
         'zonas-reparto' => 'Zonas de Reparto',
         'wallets' => 'Billeteras',
+        'metas' => 'Metas Financieras',
+        'aportes' => 'Aportes a Metas',
+        'reportes' => 'Gráficos y Reportes',
+        'consejos' => 'Consejos de Administración',
     ];
 
     /**

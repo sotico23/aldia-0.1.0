@@ -95,7 +95,7 @@ test('listener SendChannelConfigurationToN8n sends correct payload to n8n proxy'
             && $data['event'] === 'send_linking_code'
             && $data['tenant_id'] === $this->user->getOwnerId()
             && $data['chat_id'] === '123456789'
-            && $data['bot_token'] === 'my_personal_token'
+            && ! array_key_exists('bot_token', $data)
             && $data['bot_username'] === 'my_personal_bot'
             && $data['is_linked'] === true
             && $data['bot_type'] === 'personal'

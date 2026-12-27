@@ -80,7 +80,17 @@ class TelegramAuthController extends Controller
         }
 
         if ($payload['email']) {
-            $user = $this->findOrCreateUserWithEmail($payload);
+            if (User::where('email', $payload['email'])->exists()) {
+                Log::warning('Telegram login blocked: email already belongs to an existing account', [
+                    'email' => $payload['email'],
+                ]);
+
+                return redirect()
+                    ->route('login')
+                    ->with('error', 'Ya existe una cuenta con ese correo electrónico. Inicia sesión con tu contraseña para vincular Telegram.');
+            }
+
+            $user = $this->createUserWithEmail($payload);
 
             return app(ShopSocialLoginController::class)->finish(request(), 'telegram', $user);
         }
@@ -97,33 +107,24 @@ class TelegramAuthController extends Controller
     }
 
     /**
-     * Registered users complete their profile by providing their email.
+     * Telegrams with an email only create a brand-new account. Existing
+     * accounts must authenticate first and link Telegram from settings; the
+     * payload email is never trusted to take over an existing account.
      */
-    protected function findOrCreateUserWithEmail(array $payload): User
+    protected function createUserWithEmail(array $payload): User
     {
-        $user = User::where('email', $payload['email'])->first();
-
-        if (! $user) {
-            $user = User::create([
-                'name' => $payload['name'] ?? 'Usuario',
-                'email' => $payload['email'],
-                'password' => Hash::make(Str::random(32)),
-                'profile_photo_path' => $payload['avatar'],
-                'telegram_id' => $payload['id'],
-                'telegram_username' => $payload['username'],
-                'creator_id' => null,
-                'email_verified_at' => now(),
-            ]);
-
-            event(new Registered($user));
-
-            return $user;
-        }
-
-        $user->update([
+        $user = User::create([
+            'name' => $payload['name'] ?? 'Usuario',
+            'email' => $payload['email'],
+            'password' => Hash::make(Str::random(32)),
+            'profile_photo_path' => $payload['avatar'],
             'telegram_id' => $payload['id'],
             'telegram_username' => $payload['username'],
+            'creator_id' => null,
+            'email_verified_at' => now(),
         ]);
+
+        event(new Registered($user));
 
         return $user;
     }

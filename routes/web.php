@@ -42,8 +42,8 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\Client\ClientDashboardController;
 use App\Http\Controllers\CommunicationController;
-use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\Marketplace\StorePromotionController;
+use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\MercadoPagoController;
 use App\Http\Controllers\PayPalController;
 use App\Http\Controllers\PedidoController;
@@ -129,34 +129,39 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['permission:sistema.automatizaciones.viewAny'])->group(function () {
         Route::get('canales', [ChannelCredentialController::class, 'index'])->name('channel-credentials.index');
-        Route::put('canales', [ChannelCredentialController::class, 'update'])->name('channel-credentials.update');
+        Route::put('canales', [ChannelCredentialController::class, 'update'])
+            ->name('channel-credentials.update')
+            ->middleware('permission:sistema.automatizaciones.edit');
         Route::post('canales/test-telegram', [ChannelCredentialController::class, 'testTelegram'])
             ->name('channel-credentials.test-telegram')
-            ->middleware('throttle:10,1');
+            ->middleware(['permission:sistema.automatizaciones.edit', 'throttle:10,1']);
         Route::post('canales/telegram/activar-webhook', [ChannelCredentialController::class, 'activateTelegramWebhook'])
             ->name('channel-credentials.telegram.webhook')
-            ->middleware('throttle:10,1');
+            ->middleware(['permission:sistema.automatizaciones.edit', 'throttle:10,1']);
         Route::post('canales/send-test-message', [ChannelCredentialController::class, 'sendTestMessage'])
             ->name('channel-credentials.send-test-message')
-            ->middleware('throttle:10,1');
+            ->middleware(['permission:sistema.automatizaciones.edit', 'throttle:10,1']);
         Route::post('canales/test-whatsapp', [ChannelCredentialController::class, 'testWhatsApp'])
             ->name('channel-credentials.test-whatsapp')
-            ->middleware('throttle:10,1');
+            ->middleware(['permission:sistema.automatizaciones.edit', 'throttle:10,1']);
         Route::post('canales/send-whatsapp-test-message', [ChannelCredentialController::class, 'sendWhatsAppTestMessage'])
             ->name('channel-credentials.send-whatsapp-test-message')
-            ->middleware('throttle:10,1');
-        Route::post('canales/automation', [AutomationController::class, 'store'])->name('automation.store');
+            ->middleware(['permission:sistema.automatizaciones.edit', 'throttle:10,1']);
+        Route::post('canales/automation', [AutomationController::class, 'store'])
+            ->name('automation.store')
+            ->middleware('permission:sistema.automatizaciones.edit');
         Route::post('canales/automation/test', [AutomationController::class, 'runTest'])
             ->name('automation.test')
-            ->middleware('throttle:10,1');
+            ->middleware(['permission:sistema.automatizaciones.edit', 'throttle:10,1']);
 
         Route::get('canales/n8n-config', [TenantChannelConfigController::class, 'show'])
             ->name('channel-credentials.n8n-config');
         Route::put('canales/n8n-config', [TenantChannelConfigController::class, 'update'])
-            ->name('channel-credentials.n8n-config.update');
+            ->name('channel-credentials.n8n-config.update')
+            ->middleware('permission:sistema.automatizaciones.edit');
         Route::post('canales/n8n-config/test', [TenantChannelConfigController::class, 'testConnection'])
             ->name('channel-credentials.n8n-config.test')
-            ->middleware('throttle:10,1');
+            ->middleware(['permission:sistema.automatizaciones.edit', 'throttle:10,1']);
 
         Route::get('automatizaciones/historial', [AutomationExecutionController::class, 'index'])
             ->name('automation.history');
@@ -164,26 +169,30 @@ Route::middleware(['auth'])->group(function () {
             ->name('automation.history.show');
 
         Route::post('telegram/login-callback', [TelegramCallbackController::class, 'handle'])
-            ->name('telegram.login-callback');
+            ->name('telegram.login-callback')
+            ->middleware('permission:sistema.automatizaciones.edit');
         Route::get('canales/telegram/status', [TelegramLinkingController::class, 'status'])
             ->name('telegram.status');
         Route::post('canales/telegram/generate-link', [TelegramLinkingController::class, 'generateLink'])
-            ->name('telegram.generate-link');
+            ->name('telegram.generate-link')
+            ->middleware('permission:sistema.automatizaciones.edit');
         Route::post('canales/telegram/unlink', [TelegramLinkingController::class, 'unlinkTelegram'])
-            ->name('telegram.unlink');
+            ->name('telegram.unlink')
+            ->middleware('permission:sistema.automatizaciones.edit');
         Route::post('canales/telegram/disconnect-bot', [TelegramLinkingController::class, 'disconnectBot'])
             ->name('telegram.disconnect-bot')
-            ->middleware('throttle:10,1');
+            ->middleware(['permission:sistema.automatizaciones.edit', 'throttle:10,1']);
     });
 
     Route::middleware(['permission:sistema.integraciones.viewAny'])->group(function () {
         Route::get('integraciones-api', [ApiIntegrationController::class, 'index'])
             ->name('integraciones-api.index');
         Route::post('integraciones-api/save', [ApiIntegrationController::class, 'save'])
-            ->name('integraciones-api.save');
+            ->name('integraciones-api.save')
+            ->middleware('permission:sistema.integraciones.edit');
         Route::post('integraciones-api/test/{provider}', [ApiIntegrationController::class, 'test'])
             ->name('integraciones-api.test')
-            ->middleware('throttle:10,1');
+            ->middleware(['permission:sistema.integraciones.edit', 'throttle:10,1']);
         Route::get('api/v1/tenant-credentials/autocomplete', [ApiIntegrationController::class, 'autocomplete'])
             ->name('tenant-credentials.autocomplete');
     });
@@ -197,10 +206,10 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware('throttle')->group(function () {
-        Route::post('cotizaciones/import', [CotizacionController::class, 'importCsv'])->name('cotizaciones.import')->middleware('permission:comercial.cotizaciones.viewAny');
-        Route::post('cotizaciones/import-excel', [CotizacionController::class, 'importExcel'])->name('cotizaciones.import_excel')->middleware('permission:comercial.cotizaciones.viewAny');
-        Route::post('ventas/import', [VentaController::class, 'importCsv'])->name('ventas.import')->middleware('permission:ventas.ventas.viewAny');
-        Route::post('productos/import-excel', [ProductoController::class, 'importExcel'])->name('productos.import_excel')->middleware('permission:comercial.productos.viewAny');
+        Route::post('cotizaciones/import', [CotizacionController::class, 'importCsv'])->name('cotizaciones.import')->middleware('permission:comercial.cotizaciones.import');
+        Route::post('cotizaciones/import-excel', [CotizacionController::class, 'importExcel'])->name('cotizaciones.import_excel')->middleware('permission:comercial.cotizaciones.import');
+        Route::post('ventas/import', [VentaController::class, 'importCsv'])->name('ventas.import')->middleware('permission:ventas.ventas.import');
+        Route::post('productos/import-excel', [ProductoController::class, 'importExcel'])->name('productos.import_excel')->middleware('permission:comercial.productos.import');
     });
 
     Route::middleware(['permission:ventas.ventas.viewAny'])->group(function () {
@@ -237,6 +246,7 @@ Route::middleware(['auth'])->group(function () {
     require __DIR__.'/modules/admin.php';
     require __DIR__.'/modules/lms.php';
     require __DIR__.'/modules/raffles.php';
+    require __DIR__.'/modules/libro-diario.php';
 
     Route::get('onboarding', [OnboardingController::class, 'index'])->name('onboarding');
     Route::post('onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');

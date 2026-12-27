@@ -78,8 +78,8 @@ export default function Ambiente({ config }: Props) {
                             Ambiente de Trabajo
                         </h1>
                         <p className="text-muted-foreground">
-                            Alterna entre pruebas de certificación y producción
-                            oficial.
+                            El ambiente productivo se habilitará cuando el flujo
+                            completo de emisión y seguimiento esté validado.
                         </p>
                     </div>
                 </div>
@@ -115,7 +115,7 @@ export default function Ambiente({ config }: Props) {
                                                     </span>
                                                 </div>
                                             </SelectItem>
-                                            <SelectItem value="produccion">
+                                            <SelectItem value="produccion" disabled>
                                                 <div className="flex items-center gap-2">
                                                     <Rocket className="h-4 w-4 text-emerald-600" />
                                                     <span>
@@ -150,13 +150,12 @@ export default function Ambiente({ config }: Props) {
                                         <div className="mb-4 flex items-center gap-3">
                                             <Rocket className="h-5 w-5 text-emerald-600" />
                                             <span className="text-lg font-black tracking-tighter uppercase">
-                                                Producción
+                                            Producción (pendiente de habilitación)
                                             </span>
                                         </div>
                                         <p className="text-xs leading-relaxed text-muted-foreground">
-                                            Entorno oficial del SII. Los
-                                            documentos emitidos se informan
-                                            legalmente.
+                                            Bloqueado hasta completar y validar
+                                            la emisión productiva de extremo a extremo.
                                         </p>
                                     </div>
                                 </div>
@@ -167,15 +166,12 @@ export default function Ambiente({ config }: Props) {
                                     <AlertTriangle className="mt-1 h-6 w-6 shrink-0 text-amber-600" />
                                     <div>
                                         <h4 className="text-sm font-black text-amber-900 uppercase">
-                                            Advertencia de Producción
+                                            Producción no disponible
                                         </h4>
                                         <p className="mt-1 text-xs text-amber-800/80">
-                                            Cambiar a producción significa que
-                                            tus facturas llegarán directamente
-                                            al SII. Asegúrate de que el
-                                            certificado digital y los CAF que
-                                            cargues sean válidos para este
-                                            ambiente.
+                                            Esta opción permanece bloqueada
+                                            mientras se completa la integración
+                                            productiva con el SII.
                                         </p>
                                     </div>
                                 </div>

@@ -55,6 +55,22 @@ class PermissionsSeeder extends Seeder
             // Public Profile / Tiendas management
             'admin.public-profiles.toggle-status',
             'admin.public-profiles.toggle-official',
+            // Libro Diario: permisos acotados por accion real del modulo
+            'libro-diario.movimientos.viewAny',
+            'libro-diario.movimientos.view',
+            'libro-diario.movimientos.create',
+            'libro-diario.movimientos.edit',
+            'libro-diario.movimientos.delete',
+            'libro-diario.movimientos.export',
+            'libro-diario.metas.viewAny',
+            'libro-diario.metas.view',
+            'libro-diario.metas.create',
+            'libro-diario.metas.edit',
+            'libro-diario.metas.delete',
+            'libro-diario.aportes.create',
+            'libro-diario.aportes.delete',
+            'libro-diario.reportes.viewAny',
+            'libro-diario.consejos.viewAny',
         ];
 
         $allPermissions = array_merge($allPermissions, $specialPermissions);
@@ -228,6 +244,23 @@ class PermissionsSeeder extends Seeder
 
         $usuarioPermissions[] = 'comercial.categorias.create';
         $usuarioPermissions[] = 'comercial.categorias.edit';
+        $usuarioPermissions = array_values(array_unique(array_merge($usuarioPermissions, [
+            'libro-diario.movimientos.viewAny',
+            'libro-diario.movimientos.view',
+            'libro-diario.movimientos.create',
+            'libro-diario.movimientos.edit',
+            'libro-diario.movimientos.delete',
+            'libro-diario.movimientos.export',
+            'libro-diario.metas.viewAny',
+            'libro-diario.metas.view',
+            'libro-diario.metas.create',
+            'libro-diario.metas.edit',
+            'libro-diario.metas.delete',
+            'libro-diario.aportes.create',
+            'libro-diario.aportes.delete',
+            'libro-diario.reportes.viewAny',
+            'libro-diario.consejos.viewAny',
+        ])));
         $roleUsuario->syncPermissions($usuarioPermissions);
 
         // 7. Repartidor (Level 3) — zona de reparto B2C

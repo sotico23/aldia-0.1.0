@@ -37,18 +37,8 @@ class PaypalWebhookController extends Controller
             'id' => $payload['id'] ?? null,
         ]);
 
-        if ($this->isDuplicate($payload['id'] ?? null)) {
-            Log::info('PayPal webhook: duplicate ignored', [
-                'id' => $payload['id'] ?? null,
-            ]);
-
-            return response()->json(['status' => 'duplicate_ignored']);
-        }
-
-        // Dispatch webhook received event for logging/auditing
-        $businessId = $this->extractBusinessIdFromPayload($payload);
-        event(new WebhookReceived('paypal', $eventType, $payload, $businessId));
-
+        // Verificar la firma primero: un request no verificado no debe
+        // consumir la clave de deduplicación ni disparar listeners.
         if (! $this->verifySignature($request)) {
             Log::warning('PayPal webhook: signature verification failed', [
                 'event_type' => $eventType,
@@ -58,11 +48,23 @@ class PaypalWebhookController extends Controller
             return response()->json(['error' => 'Invalid signature'], 400);
         }
 
+        if ($this->isDuplicate($payload['id'] ?? null)) {
+            Log::info('PayPal webhook: duplicate ignored', [
+                'id' => $payload['id'] ?? null,
+            ]);
+
+            return response()->json(['status' => 'duplicate_ignored']);
+        }
+
+        // Dispatch webhook received event for logging/auditing (after verification).
+        $businessId = $this->extractBusinessIdFromPayload($payload);
+        event(new WebhookReceived('paypal', $eventType, $payload, $businessId));
+
         $this->logPayload($payload);
 
         try {
             return match ($eventType) {
-                'PAYMENT.CAPTURE.COMPLETED' => $this->handlePaymentCaptureCompleted($payload),
+                'PAYMENT.CAPTURE.COMPLETED' => $this->handlePaymentCaptureCompleted($payload, $request),
                 'BILLING.SUBSCRIPTION.ACTIVATED' => $this->handleSubscriptionActivated($payload),
                 'BILLING.SUBSCRIPTION.CANCELLED' => $this->handleSubscriptionCancelled($payload),
                 'PAYMENT.CAPTURE.DENIED',
@@ -104,10 +106,7 @@ class PaypalWebhookController extends Controller
 
             $config = null;
             if ($customId) {
-                $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
-                    ->where('numero_pedido', $customId)
-                    ->orWhere('id', $customId)
-                    ->first();
+                $pedido = $this->findPedidoByExternalReference((string) $customId);
 
                 if ($pedido) {
                     $config = PaymentConfig::withoutGlobalScope(OwnerScope::class)
@@ -172,7 +171,15 @@ class PaypalWebhookController extends Controller
 
             $verificationStatus = $response->json('verification_status');
 
-            return $verificationStatus === self::VERIFIED;
+            if ($verificationStatus === self::VERIFIED) {
+                // Guarda el tenant cuya configuración firmó el evento para que
+                // el procesamiento no pueda cruzar pedidos de otro tenant.
+                $request->attributes->set('paypal_verified_owner_id', $config->owner_id);
+
+                return true;
+            }
+
+            return false;
         } catch (\Exception $e) {
             Log::error('PayPal webhook: verification exception', [
                 'error' => $e->getMessage(),
@@ -188,15 +195,28 @@ class PaypalWebhookController extends Controller
             return false;
         }
 
-        $cacheKey = 'paypal_webhook_'.$eventId;
+        // Cache::add es atómico: solo el primer request gana la clave.
+        return ! cache()->add('paypal_webhook_'.$eventId, true, now()->addHours(24));
+    }
 
-        if (cache()->has($cacheKey)) {
-            return true;
+    /**
+     * Busca un pedido por numero_pedido (preferido) y solo cae a id numérico
+     * si no existe coincidencia exacta de número, evitando colisiones entre
+     * tenants.
+     */
+    protected function findPedidoByExternalReference(string $externalRef): ?Pedido
+    {
+        $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
+            ->where('numero_pedido', $externalRef)
+            ->first();
+
+        if (! $pedido && ctype_digit($externalRef)) {
+            $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
+                ->where('id', (int) $externalRef)
+                ->first();
         }
 
-        cache()->put($cacheKey, true, now()->addHours(24));
-
-        return false;
+        return $pedido;
     }
 
     protected function logPayload(array $payload): void
@@ -213,7 +233,7 @@ class PaypalWebhookController extends Controller
         ]);
     }
 
-    protected function handlePaymentCaptureCompleted(array $payload): JsonResponse
+    protected function handlePaymentCaptureCompleted(array $payload, ?Request $request = null): JsonResponse
     {
         $resource = $payload['resource'];
         $captureId = $resource['id'] ?? null;
@@ -228,10 +248,18 @@ class PaypalWebhookController extends Controller
         ];
 
         if ($referenceId) {
-            $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
-                ->where('numero_pedido', $referenceId)
-                ->orWhere('id', $referenceId)
-                ->first();
+            $pedido = $this->findPedidoByExternalReference((string) $referenceId);
+            $verifiedOwnerId = $request?->attributes->get('paypal_verified_owner_id');
+
+            if ($pedido && $verifiedOwnerId !== null && (int) $pedido->owner_id !== (int) $verifiedOwnerId) {
+                Log::warning('PayPal webhook: pedido owner does not match verified config owner', [
+                    'pedido_id' => $pedido->id,
+                    'pedido_owner_id' => $pedido->owner_id,
+                    'verified_owner_id' => $verifiedOwnerId,
+                ]);
+
+                return response()->json(['error' => 'Tenant mismatch'], 400);
+            }
 
             if ($pedido) {
                 $transactionResult = DB::transaction(function () use ($pedido, $captureId, $amount, $currency, $metadata) {
@@ -440,10 +468,7 @@ class PaypalWebhookController extends Controller
             return null;
         }
 
-        $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
-            ->where('numero_pedido', $customId)
-            ->orWhere('id', $customId)
-            ->first();
+        $pedido = $this->findPedidoByExternalReference((string) $customId);
 
         return $pedido?->owner_id;
     }

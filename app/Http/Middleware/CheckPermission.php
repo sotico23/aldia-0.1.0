@@ -43,15 +43,21 @@ class CheckPermission
             return $next($request);
         }
 
-        if ($user->isTrialExpired() && $this->isWriteAction($permissions)) {
+        if ($user->isTrialExpired() && $this->isWriteAction($request, $permissions)) {
             return $this->trialExpiredResponse($request);
         }
 
         return $next($request);
     }
 
-    private function isWriteAction(array $permissions): bool
+    private function isWriteAction(Request $request, array $permissions): bool
     {
+        // Cualquier método no seguro es escritura aunque la ruta solo declare
+        // un permiso .viewAny/.view (por ejemplo endpoints POST heredados).
+        if (! $request->isMethodSafe()) {
+            return true;
+        }
+
         $writeActions = ['create', 'edit', 'delete', 'import', 'export'];
 
         foreach ($permissions as $permissionGroup) {

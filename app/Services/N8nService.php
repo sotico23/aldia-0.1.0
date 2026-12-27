@@ -6,6 +6,7 @@ use App\Models\ChannelCredential;
 use App\Models\SystemIntegration;
 use App\Models\TelegramLinkingToken;
 use App\Models\WebSetting;
+use App\Support\SafeWebhookUrl;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -191,8 +192,8 @@ class N8nService
      * Test the tenant's n8n Telegram proxy webhook URL. If the tenant has no
      * URL configured, the global n8n integration values are used as fallback.
      * When only a Base URL is available, its /healthz endpoint is checked.
-     * The tenant API key (when provided) is sent as X-N8N-TOKEN; the global
-     * n8n API key is sent as X-API-Key so protected workflows accept the test.
+     * Only the tenant API key (when provided) is sent as X-N8N-TOKEN; global
+     * credentials are never forwarded to tenant-controlled URLs.
      *
      * With $isTest = false the payload mirrors a real inbound message
      * (is_test=false) so the workflow runs through its validation nodes.
@@ -212,20 +213,23 @@ class N8nService
             ];
         }
 
+        if (! SafeWebhookUrl::isValid($targetUrl)) {
+            return [
+                'success' => false,
+                'message' => 'La URL de n8n debe ser HTTPS y apuntar a un host público válido.',
+            ];
+        }
+
         try {
             $isHealthz = str_ends_with($targetUrl, '/healthz');
             $http = Http::timeout(10)
                 ->connectTimeout(5)
                 ->withOptions(['verify' => config('services.http_verify_tls')]);
 
-            $apiKey = $tenantApiKey ?: config('services.n8n.token');
-            if ($apiKey) {
-                $http = $http->withHeaders(['X-N8N-TOKEN' => $apiKey]);
-            }
-
-            $globalApiKey = $this->getConfig()?->api_key;
-            if ($globalApiKey) {
-                $http = $http->withHeaders(['X-API-Key' => $globalApiKey]);
+            // Solo se envía la credencial propia del tenant. Nunca se filtran
+            // tokens ni API keys globales hacia URLs configuradas por tenants.
+            if ($tenantApiKey) {
+                $http = $http->withHeaders(['X-N8N-TOKEN' => $tenantApiKey]);
             }
 
             $response = $isHealthz
@@ -284,9 +288,6 @@ class N8nService
         $ownerId = auth()->user()?->getOwnerId();
         $credential = $ownerId ? ChannelCredential::where('owner_id', $ownerId)->first() : ChannelCredential::first();
         $webSettings = WebSetting::getSettings();
-        $botToken = $credential?->telegram_bot_token
-            ?: ($webSettings?->global_telegram_bot_token
-            ?: config('services.telegram.bot_token'));
         $botUsername = $credential?->telegram_bot_username
             ?: ($webSettings?->global_telegram_bot_username
             ?: config('services.telegram.bot_username'));
@@ -331,7 +332,6 @@ class N8nService
             'message' => $isTest ? $message : ['text' => $message],
             'tenant_id' => $ownerId ?? 1,
             'owner_id' => $ownerId ?? 1,
-            'bot_token' => $botToken,
             'bot_username' => $botUsername,
             'chat_id' => $chatId,
             'message.chat.id' => $chatId,

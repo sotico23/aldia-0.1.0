@@ -84,6 +84,20 @@ test('SII does not make a request if the company certificate is missing', functi
     Http::assertNothingSent();
 });
 
+test('SII does not request a production token while production is disabled', function () {
+    ConfiguracionSii::create([
+        'owner_id' => $this->owner->id,
+        'ambiente' => 'produccion',
+        'certificado_path' => 'sii/tenant.pfx',
+        'certificado_password' => 'test-only-password',
+    ]);
+
+    $this->post(route('sii.token.refrescar'))
+        ->assertSessionHas('error', 'La conexión productiva está deshabilitada hasta completar la validación del flujo SII.');
+
+    Http::assertNothingSent();
+});
+
 test('SII does not cache a rejected authentication response', function () {
     Storage::disk('local')->put('sii/tenant.pfx', siiTestCertificate());
     ConfiguracionSii::create([

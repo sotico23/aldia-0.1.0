@@ -32,6 +32,10 @@ import React, {
     useCallback,
 } from 'react';
 import { toast } from 'sonner';
+import {
+    printTicket as posTicketTermico,
+    ticketEscPos as posTicketEscPos,
+} from '@/actions/App/Http/Controllers/Backend/PosVentasController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -65,11 +69,6 @@ import { useCountry } from '@/hooks/use-country';
 import { usePermissions } from '@/hooks/use-permissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrency } from '@/lib/utils';
-import {
-    printTicket as posTicketTermico,
-    ticketEscPos as posTicketEscPos,
-} from '@/actions/App/Http/Controllers/Backend/PosVentasController';
-
 interface Sku {
     id: number;
     sku: string;
@@ -704,7 +703,7 @@ export default function PosIndex({
     const [ultimaVenta, setUltimaVenta] = useState<UltimaVenta | null>(null);
     const { hasPermission } = usePermissions();
     const { currency } = useCountry();
-    const canEmitDte = hasPermission('ventas.facturacion-pos.create');
+    const canEmitDte = hasPermission('finanzas.sii.create');
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const canCreate = hasPermission('ventas.pos.create');
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -3849,8 +3848,8 @@ export default function PosIndex({
                                 </div>
 
                                 {canEmitDte &&
-                                    ultimaVenta.tipoDocumento !==
-                                        'cotizacion' &&
+                                    ultimaVenta.tipoDocumento ===
+                                        'factura' &&
                                     ultimaVenta.ventaId && (
                                         <Button
                                             variant="default"
@@ -3861,12 +3860,7 @@ export default function PosIndex({
                                             }}
                                         >
                                             <FileText className="h-4 w-4" />
-                                            Emitir DTE (
-                                            {ultimaVenta.tipoDocumento ===
-                                            'factura'
-                                                ? 'Factura Electrónica'
-                                                : 'Boleta Electrónica'}
-                                            )
+                                            Emitir DTE (Factura Electrónica)
                                         </Button>
                                     )}
 

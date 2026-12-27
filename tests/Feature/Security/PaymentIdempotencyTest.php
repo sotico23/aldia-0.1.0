@@ -89,7 +89,7 @@ test('PaymentSession duplicate detection prevents replay attacks', function () {
 
 test('PayPal duplicate webhook detection', function () {
     PaymentConfig::create([
-        'owner_id' => $this->vendor->id,
+        'owner_id' => $this->master->id,
         'paypal_client_id' => 'test-client',
         'paypal_client_secret' => 'test-secret',
         'paypal_mode' => 'sandbox',
@@ -97,6 +97,12 @@ test('PayPal duplicate webhook detection', function () {
     ]);
 
     config(['services.paypal.webhook_id' => 'test-webhook-id']);
+
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/notifications/verify-webhook-signature' => Http::response([
+            'verification_status' => 'VERIFIED',
+        ]),
+    ]);
 
     $eventId = 'evt-duplicate-001';
     Cache::put('paypal_webhook_'.$eventId, true, 3600);
@@ -133,7 +139,21 @@ test('MercadoPago duplicate webhook detection', function () {
     ]);
 
     $eventId = 'evt-mp-duplicate';
-    Cache::put('mercadopago_webhook_'.$eventId, true, 3600);
+    Cache::put('mercadopago_webhook_PAY-001_approved', true, 3600);
+
+    Pedido::withoutGlobalScope(OwnerScope::class)->create([
+        'owner_id' => $this->vendor->id,
+        'user_id' => $this->vendor->id,
+        'public_profile_id' => $this->publicProfile->id,
+        'cliente_id' => $this->buyer->id,
+        'numero_pedido' => 'PED-MP-DUP',
+        'estado' => 'pendiente',
+        'nombre_cliente' => 'Test',
+        'total' => 10000,
+        'subtotal' => 8403,
+        'impuesto' => 1597,
+        'metodo_pago' => 'mercadopago',
+    ]);
 
     $payload = [
         'id' => $eventId,
@@ -155,7 +175,8 @@ test('MercadoPago duplicate webhook detection', function () {
         ]),
     ]);
 
-    $signature = 'ts='.time().',v1='.hash_hmac('sha256', 'id:PAY-001;request-id:;ts:'.time().';', 'test-secret');
+    $ts = time();
+    $signature = 'ts='.$ts.',v1='.hash_hmac('sha256', 'id:PAY-001;request-id:;ts:'.$ts.';', 'test-secret');
 
     $response = $this->postJson(route('webhooks.mercadopago'), $payload, [
         'X-MercadoPago-Signature' => $signature,

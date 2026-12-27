@@ -282,8 +282,8 @@ export default function ConfiguracionEmisor({
                                             <SelectItem value="certificacion">
                                                 Certificación (Pruebas)
                                             </SelectItem>
-                                            <SelectItem value="produccion">
-                                                Producción (Real)
+                                            <SelectItem value="produccion" disabled>
+                                                Producción (pendiente de habilitación)
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>

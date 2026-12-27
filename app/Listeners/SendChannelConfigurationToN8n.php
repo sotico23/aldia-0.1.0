@@ -7,6 +7,7 @@ use App\Models\ChannelCredential;
 use App\Models\SystemIntegration;
 use App\Models\TelegramLinkingToken;
 use App\Services\ChannelConfigService;
+use App\Support\SafeWebhookUrl;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -108,7 +109,6 @@ class SendChannelConfigurationToN8n implements ShouldQueue
             'event' => 'send_linking_code',
             'tenant_id' => $ownerId,
             'chat_id' => $chatId ? (string) $chatId : null,
-            'bot_token' => $botToken,
             'bot_username' => $botUsername,
             'user_message' => 'Inicialización de canal',
             'is_linked' => $isLinked,
@@ -125,6 +125,12 @@ class SendChannelConfigurationToN8n implements ShouldQueue
 
         if (! $webhookUrl) {
             Log::warning('SendChannelConfigurationToN8n: telegram_proxy_url is not configured.');
+
+            return;
+        }
+
+        if (! SafeWebhookUrl::isValid($webhookUrl)) {
+            Log::warning('SendChannelConfigurationToN8n: webhook URL rejected by SSRF validation.');
 
             return;
         }

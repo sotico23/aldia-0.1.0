@@ -31,13 +31,15 @@ test('Socialite callback does not send temp password notification', function () 
     Notification::assertNotSentTo($user, TempPasswordNotification::class);
 });
 
-test('Socialite existing user without password gets random hash not sent via email', function () {
+test('Socialite does not authenticate an existing account only by matching email', function () {
     Notification::fake();
 
     $user = User::factory()->create([
         'email' => 'existing@example.com',
         'password' => Hash::make(Str::random(32)),
     ]);
+
+    $originalPassword = $user->password;
 
     $socialiteUser = Mockery::mock(Laravel\Socialite\Contracts\User::class);
     $socialiteUser->shouldReceive('getEmail')->andReturn('existing@example.com');
@@ -49,12 +51,12 @@ test('Socialite existing user without password gets random hash not sent via ema
 
     $response = $this->get('/auth/google/callback');
 
-    $response->assertRedirect(route('dashboard'));
-    $this->assertAuthenticated();
+    $response->assertRedirect(route('login'));
+    $response->assertSessionHas('error');
+    $this->assertGuest();
 
     $user->refresh();
-    expect($user->password)->not->toBeNull();
-    expect(Hash::check(Str::random(32), $user->password))->toBeFalse();
+    expect($user->password)->toBe($originalPassword);
 
     Notification::assertNotSentTo($user, TempPasswordNotification::class);
 });
@@ -92,7 +94,7 @@ test('Socialite callback redirects to login when the OAuth state has expired', f
 });
 
 test('Socialite callback redirects to login when the provider fails', function () {
-    Socialite::shouldReceive('driver->user')->andThrow(new \Exception('Provider unavailable'));
+    Socialite::shouldReceive('driver->user')->andThrow(new Exception('Provider unavailable'));
 
     $response = $this->get('/auth/facebook/callback');
 

@@ -32,32 +32,37 @@ class MercadoPagoWebhookController extends Controller
             'data_id' => $payload['data']['id'] ?? null,
         ]);
 
-        $eventId = $payload['id'] ?? $payload['data']['id'] ?? null;
-        if ($this->isDuplicate($eventId)) {
-            Log::info('MercadoPago webhook: duplicate ignored', [
-                'id' => $eventId,
-            ]);
-
-            return response()->json(['status' => 'duplicate_ignored']);
-        }
-
-        // Dispatch webhook received event for logging/auditing
-        $businessId = $this->extractBusinessIdFromPayload($payload);
-        event(new WebhookReceived('mercadopago', $type, $payload, $businessId));
-
-        if (! $this->verifyOrigin($request)) {
+        // La firma se verifica ANTES de cualquier dedupe o evento: un request
+        // no verificado nunca debe contaminar la caché ni disparar listeners.
+        $verification = $this->verifyOrigin($request);
+        if ($verification === null) {
             Log::warning('MercadoPago webhook: origin verification failed');
 
             return response()->json(['error' => 'Invalid origin'], 400);
         }
 
+        $dataId = $verification['data_id'];
+        $status = (string) ($verification['payment']['status'] ?? $type);
+        $dedupeKey = $dataId.'_'.$status;
+
+        if ($this->isDuplicate($dedupeKey)) {
+            Log::info('MercadoPago webhook: duplicate ignored', [
+                'key' => $dedupeKey,
+            ]);
+
+            return response()->json(['status' => 'duplicate_ignored']);
+        }
+
+        // Dispatch webhook received event for logging/auditing (after verification).
+        event(new WebhookReceived('mercadopago', $type, $payload, $verification['owner_id']));
+
         $this->logPayload($payload);
 
         try {
             return match ($type) {
-                'payment' => $this->handlePaymentUpdated($payload),
+                'payment' => $this->handlePaymentUpdated($payload, $verification['payment']),
                 'payment.created' => $this->handlePaymentCreated($payload),
-                'payment.updated' => $this->handlePaymentUpdated($payload),
+                'payment.updated' => $this->handlePaymentUpdated($payload, $verification['payment']),
                 'merchant_order' => $this->handleMerchantOrder($payload),
                 default => $this->handleUnknownEvent($payload),
             };
@@ -72,14 +77,19 @@ class MercadoPagoWebhookController extends Controller
         }
     }
 
-    protected function verifyOrigin(Request $request): bool
+    /**
+     * @return array{data_id: string, payment: array<string, mixed>, owner_id: ?int}|null
+     */
+    protected function verifyOrigin(Request $request): ?array
     {
         $dataId = $request->input('data.id');
         if (! $dataId) {
             Log::warning('MercadoPago webhook: missing data.id in payload');
 
-            return false;
+            return null;
         }
+
+        $dataId = (string) $dataId;
 
         // Fetch payment details to get external_reference (tenant identifier)
         // Use fallback config for initial fetch since we don't know the tenant yet
@@ -89,7 +99,7 @@ class MercadoPagoWebhookController extends Controller
                 'data_id' => $dataId,
             ]);
 
-            return false;
+            return null;
         }
 
         $externalRef = $payment['external_reference'] ?? null;
@@ -98,21 +108,17 @@ class MercadoPagoWebhookController extends Controller
                 'data_id' => $dataId,
             ]);
 
-            return false;
+            return null;
         }
 
-        // Find tenant config using external_reference (pedido numero)
-        $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
-            ->where('numero_pedido', $externalRef)
-            ->orWhere('id', $externalRef)
-            ->first();
+        $pedido = $this->findPedidoByExternalReference((string) $externalRef);
 
         if (! $pedido) {
             Log::warning('MercadoPago webhook: pedido not found for external_reference', [
                 'external_reference' => $externalRef,
             ]);
 
-            return false;
+            return null;
         }
 
         $config = PaymentConfig::withoutGlobalScope(OwnerScope::class)
@@ -126,7 +132,7 @@ class MercadoPagoWebhookController extends Controller
                 'owner_id' => $pedido->owner_id,
             ]);
 
-            return false;
+            return null;
         }
 
         $webhookSecret = $config->mercadopago_webhook_secret;
@@ -135,14 +141,14 @@ class MercadoPagoWebhookController extends Controller
                 'owner_id' => $pedido->owner_id,
             ]);
 
-            return false;
+            return null;
         }
 
         $signature = $request->header('X-MercadoPago-Signature');
         if (! $signature) {
             Log::warning('MercadoPago webhook: missing X-MercadoPago-Signature header');
 
-            return false;
+            return null;
         }
 
         $parts = [];
@@ -150,34 +156,77 @@ class MercadoPagoWebhookController extends Controller
         $ts = $parts['ts'] ?? null;
         $hash = $parts['v1'] ?? null;
 
-        if (! $ts || ! $hash) {
+        if (! is_string($ts) || ! is_string($hash) || $ts === '' || $hash === '') {
             Log::warning('MercadoPago webhook: invalid signature format');
 
-            return false;
+            return null;
+        }
+
+        if (! $this->isFreshTimestamp($ts)) {
+            Log::warning('MercadoPago webhook: stale or invalid timestamp', [
+                'ts' => $ts,
+            ]);
+
+            return null;
         }
 
         $requestId = $request->header('x-request-id') ?? '';
         $manifest = "id:{$dataId};request-id:{$requestId};ts:{$ts};";
         $expectedHash = hash_hmac('sha256', $manifest, $webhookSecret);
 
-        return hash_equals($expectedHash, $hash);
+        if (! hash_equals($expectedHash, $hash)) {
+            return null;
+        }
+
+        return [
+            'data_id' => $dataId,
+            'payment' => $payment,
+            'owner_id' => $pedido->owner_id,
+        ];
     }
 
-    protected function isDuplicate($eventId): bool
+    private function isFreshTimestamp(string $ts): bool
+    {
+        if (! ctype_digit($ts)) {
+            return false;
+        }
+
+        $timestamp = (int) $ts;
+        if ($timestamp > 1_000_000_000_000) {
+            $timestamp = (int) floor($timestamp / 1000);
+        }
+
+        return abs(now()->getTimestamp() - $timestamp) <= 300;
+    }
+
+    protected function isDuplicate(?string $eventId): bool
     {
         if (! $eventId) {
             return false;
         }
 
-        $cacheKey = 'mercadopago_webhook_'.$eventId;
+        // Cache::add es atómico: solo el primer request gana la clave.
+        return ! cache()->add('mercadopago_webhook_'.$eventId, true, now()->addHours(24));
+    }
 
-        if (cache()->has($cacheKey)) {
-            return true;
+    /**
+     * Busca un pedido por numero_pedido (preferido) y solo cae a id numérico
+     * si no existe coincidencia exacta de número, evitando colisiones entre
+     * tenants.
+     */
+    protected function findPedidoByExternalReference(string $externalRef): ?Pedido
+    {
+        $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
+            ->where('numero_pedido', $externalRef)
+            ->first();
+
+        if (! $pedido && ctype_digit($externalRef)) {
+            $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
+                ->where('id', (int) $externalRef)
+                ->first();
         }
 
-        cache()->put($cacheKey, true, now()->addHours(24));
-
-        return false;
+        return $pedido;
     }
 
     protected function logPayload(array $payload): void
@@ -240,16 +289,14 @@ class MercadoPagoWebhookController extends Controller
         return response()->json(['status' => 'ok']);
     }
 
-    protected function handlePaymentUpdated(array $payload): JsonResponse
+    protected function handlePaymentUpdated(array $payload, ?array $initialPayment = null): JsonResponse
     {
         $dataId = $payload['data']['id'] ?? null;
         if (! $dataId) {
             return response()->json(['error' => 'No data ID'], 400);
         }
 
-        // Fetch payment first to get external_reference and determine tenant
-        // Use fallback for initial fetch since we don't know tenant yet
-        $payment = $this->fetchPaymentDetails($dataId, null, true);
+        $payment = $initialPayment ?? $this->fetchPaymentDetails($dataId, null, true);
         if (! $payment) {
             return response()->json(['error' => 'Could not fetch payment'], 502);
         }
@@ -258,10 +305,7 @@ class MercadoPagoWebhookController extends Controller
         $ownerId = null;
 
         if ($externalRef) {
-            $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
-                ->where('numero_pedido', $externalRef)
-                ->orWhere('id', $externalRef)
-                ->first();
+            $pedido = $this->findPedidoByExternalReference((string) $externalRef);
             if ($pedido) {
                 $ownerId = $pedido->owner_id;
             }
@@ -287,10 +331,7 @@ class MercadoPagoWebhookController extends Controller
         ];
 
         if ($status === 'approved' && $externalRef) {
-            $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
-                ->where('numero_pedido', $externalRef)
-                ->orWhere('id', $externalRef)
-                ->first();
+            $pedido = $this->findPedidoByExternalReference((string) $externalRef);
 
             if ($pedido) {
                 $transactionResult = DB::transaction(function () use ($pedido, $dataId, $metadata, $amount, $netAmount, $currency) {
@@ -433,10 +474,7 @@ class MercadoPagoWebhookController extends Controller
             return null;
         }
 
-        $pedido = Pedido::withoutGlobalScope(OwnerScope::class)
-            ->where('numero_pedido', $externalRef)
-            ->orWhere('id', $externalRef)
-            ->first();
+        $pedido = $this->findPedidoByExternalReference((string) $externalRef);
 
         return $pedido?->owner_id;
     }

@@ -8,12 +8,14 @@ use App\Models\ChannelCredential;
 use App\Scopes\OwnerScope;
 use App\Services\N8nService;
 use App\Services\TenantCredentialsService;
+use App\Support\SafeWebhookUrl;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -53,6 +55,11 @@ class ApiIntegrationController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             'credentials' => ['required', 'array'],
         ]);
+
+        $endpointError = $this->validateProviderEndpoints($validated['provider'], $validated['credentials']);
+        if ($endpointError !== null) {
+            throw ValidationException::withMessages(['credentials' => $endpointError]);
+        }
 
         $ownerId = Auth::user()->getOwnerId();
 
@@ -259,9 +266,57 @@ class ApiIntegrationController extends Controller
      */
     private function testN8n(array $credentials, N8nService $n8n): array
     {
-        $proxyUrl = (string) ($credentials['telegram_proxy_url'] ?? '');
+        $proxyUrl = trim((string) ($credentials['telegram_proxy_url'] ?? ''));
+        $baseUrl = trim((string) ($credentials['base_url'] ?? ''));
 
-        return $n8n->testTenantConnection($proxyUrl ?: null, isTest: false);
+        if ($proxyUrl !== '' && ! SafeWebhookUrl::isValid($proxyUrl)) {
+            return ['success' => false, 'message' => 'La URL del proxy de n8n debe ser HTTPS y apuntar a un host público válido.'];
+        }
+
+        if ($baseUrl !== '' && ! SafeWebhookUrl::isValid($baseUrl)) {
+            return ['success' => false, 'message' => 'La URL base de n8n debe ser HTTPS y apuntar a un host público válido.'];
+        }
+
+        return $n8n->testTenantConnection($proxyUrl ?: null, $baseUrl ?: null, isTest: false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $credentials
+     */
+    private function validateProviderEndpoints(string $provider, array $credentials): ?string
+    {
+        if ($provider === 'n8n') {
+            foreach (['telegram_proxy_url', 'base_url'] as $field) {
+                $url = trim((string) ($credentials[$field] ?? ''));
+                if ($url !== '' && ! SafeWebhookUrl::isValid($url)) {
+                    return 'La URL de n8n debe ser HTTPS y apuntar a un host público válido.';
+                }
+            }
+        }
+
+        if ($provider === 'woocommerce') {
+            $storeUrl = trim((string) ($credentials['store_url'] ?? ''));
+            if ($storeUrl !== '' && ! SafeWebhookUrl::isValid($storeUrl)) {
+                return 'La URL de la tienda WooCommerce debe ser HTTPS y apuntar a un host público válido.';
+            }
+        }
+
+        if ($provider === 'shopify') {
+            $shopDomain = trim((string) ($credentials['shop_domain'] ?? ''));
+            if ($shopDomain !== '') {
+                $normalized = preg_replace('#^https?://#', '', strtolower($shopDomain));
+                $normalized = rtrim((string) $normalized, '/');
+                $domain = str_ends_with($normalized, '.myshopify.com')
+                    ? $normalized
+                    : $normalized.'.myshopify.com';
+
+                if (! preg_match('/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/', $domain)) {
+                    return 'El dominio de Shopify debe ser un subdominio válido de myshopify.com.';
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -359,7 +414,15 @@ class ApiIntegrationController extends Controller
             return ['success' => false, 'message' => 'Faltan el dominio de la tienda o el Access Token de Shopify. Guárdalos antes de probar la conexión.'];
         }
 
-        $domain = str_contains($shopDomain, 'myshopify.com') ? $shopDomain : $shopDomain.'.myshopify.com';
+        $normalized = preg_replace('#^https?://#', '', strtolower($shopDomain));
+        $normalized = rtrim((string) $normalized, '/');
+        $domain = str_ends_with($normalized, '.myshopify.com')
+            ? $normalized
+            : $normalized.'.myshopify.com';
+
+        if (! preg_match('/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/', $domain)) {
+            return ['success' => false, 'message' => 'El dominio de Shopify debe ser un subdominio válido de myshopify.com.'];
+        }
 
         $response = Http::timeout(10)
             ->connectTimeout(5)
@@ -387,6 +450,10 @@ class ApiIntegrationController extends Controller
 
         if ($storeUrl === '' || $consumerKey === '' || $consumerSecret === '' || $consumerSecret === TenantCredentialsService::MASKED) {
             return ['success' => false, 'message' => 'Faltan la URL de la tienda o las claves de WooCommerce. Guárdalas antes de probar la conexión.'];
+        }
+
+        if (! SafeWebhookUrl::isValid($storeUrl)) {
+            return ['success' => false, 'message' => 'La URL de la tienda WooCommerce debe ser HTTPS y apuntar a un host público válido.'];
         }
 
         $response = Http::timeout(10)

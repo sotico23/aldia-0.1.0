@@ -6,6 +6,7 @@ use App\Events\ChannelConfigurationUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\ChannelCredential;
 use App\Services\N8nService;
+use App\Support\SafeWebhookUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,8 +33,8 @@ class TenantChannelConfigController extends Controller
     public function update(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'n8n_base_url' => 'nullable|url|max:255',
-            'n8n_telegram_proxy_webhook_url' => 'nullable|url|max:255',
+            'n8n_base_url' => ['nullable', 'url', 'max:255', SafeWebhookUrl::rule()],
+            'n8n_telegram_proxy_webhook_url' => ['nullable', 'url', 'max:255', SafeWebhookUrl::rule()],
             'n8n_api_key' => 'nullable|string|max:1024',
         ]);
 
@@ -80,6 +81,11 @@ class TenantChannelConfigController extends Controller
 
     public function testConnection(Request $request, N8nService $n8n): JsonResponse
     {
+        $request->validate([
+            'n8n_base_url' => ['nullable', 'url', 'max:255', SafeWebhookUrl::rule()],
+            'n8n_telegram_proxy_webhook_url' => ['nullable', 'url', 'max:255', SafeWebhookUrl::rule()],
+        ]);
+
         $ownerId = Auth::user()->getOwnerId();
         $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
 
@@ -88,7 +94,10 @@ class TenantChannelConfigController extends Controller
         $tenantUrl = $request->input('n8n_telegram_proxy_webhook_url')
             ?: $credentials?->n8n_telegram_proxy_webhook_url;
 
-        $result = $n8n->testTenantConnection($tenantUrl, $tenantBaseUrl, null, isTest: false);
+        // Solo se envían credenciales propias del tenant, nunca las globales.
+        $tenantApiKey = $credentials?->n8n_api_key;
+
+        $result = $n8n->testTenantConnection($tenantUrl, $tenantBaseUrl, $tenantApiKey, isTest: false);
 
         return response()->json($result, $result['success'] ? 200 : 422);
     }

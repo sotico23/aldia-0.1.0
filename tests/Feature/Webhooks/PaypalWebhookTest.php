@@ -21,9 +21,13 @@ beforeEach(function () {
     config(['services.paypal.webhook_id' => 'test-webhook-id']);
 
     Http::fake([
-        'api-m.sandbox.paypal.com/v1/notifications/verify-webhook-signature' => Http::response([
-            'verification_status' => 'VERIFIED',
-        ]),
+        'api-m.sandbox.paypal.com/v1/notifications/verify-webhook-signature' => function ($request) {
+            $transmissionId = (string) ($request['transmission_id'] ?? '');
+
+            return Http::response([
+                'verification_status' => str_starts_with($transmissionId, 'bad-') ? 'FAILURE' : 'VERIFIED',
+            ]);
+        },
     ]);
 
     PaymentConfig::create([
@@ -39,10 +43,10 @@ beforeEach(function () {
     ]);
 });
 
-function paypalHeaders(): array
+function paypalHeaders(?string $transmissionId = null): array
 {
     return [
-        'PAYPAL-TRANSMISSION-ID' => 'txn-'.fake()->uuid(),
+        'PAYPAL-TRANSMISSION-ID' => $transmissionId ?? 'txn-'.fake()->uuid(),
         'PAYPAL-TRANSMISSION-TIME' => now()->toIso8601String(),
         'PAYPAL-TRANSMISSION-SIG' => 'sig_'.fake()->sha1(),
         'PAYPAL-CERT-URL' => 'https://api.paypal.com/cert',
@@ -160,7 +164,7 @@ it('ignores duplicate paypal webhooks', function () {
 it('usa el webhook_id del tenant para verificar la firma', function () {
     config(['services.paypal.webhook_id' => null]);
 
-    PaymentConfig::withoutGlobalScope(\App\Scopes\OwnerScope::class)
+    PaymentConfig::withoutGlobalScope(OwnerScope::class)
         ->where('owner_id', $this->master->id)
         ->firstOrFail()
         ->update(['paypal_webhook_id' => 'webhook-del-tenant']);
@@ -234,4 +238,30 @@ it('handles unknown paypal webhook event type gracefully', function () {
 
     $response->assertOk();
     $response->assertJson(['status' => 'ignored']);
+});
+
+it('does not poison deduplication cache when paypal signature verification fails', function () {
+    $captureId = 'CAPTURE-'.fake()->uuid();
+    $payload = [
+        'id' => 'WH-'.fake()->uuid(),
+        'event_type' => 'PAYMENT.CAPTURE.COMPLETED',
+        'resource' => [
+            'id' => $captureId,
+            'amount' => ['value' => '15.00', 'currency_code' => 'USD'],
+            'status' => 'COMPLETED',
+        ],
+    ];
+
+    $this->postJson(route('webhooks.paypal'), $payload, paypalHeaders('bad-'.fake()->uuid()))
+        ->assertStatus(400);
+
+    $this->postJson(route('webhooks.paypal'), $payload, paypalHeaders())
+        ->assertOk()
+        ->assertJson(['status' => 'ok']);
+
+    $this->assertDatabaseHas('transactions', [
+        'gateway' => 'paypal',
+        'gateway_transaction_id' => $captureId,
+        'status' => 'approved',
+    ]);
 });

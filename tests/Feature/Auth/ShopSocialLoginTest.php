@@ -37,9 +37,10 @@ test('mobile OAuth returns through the APK without a web session', function (str
     $otherProvider = $name === 'google' ? 'facebook' : 'google';
     $this->get("/auth/{$otherProvider}/callback?state=".$oauth['state'])->assertStatus(400);
 
+    $socialEmail = 'mobile-oauth@example.com';
     $identity = Mockery::mock(SocialiteUser::class);
-    $identity->shouldReceive('getEmail')->andReturn($user->email);
-    $identity->shouldReceive('getName')->andReturn($user->name);
+    $identity->shouldReceive('getEmail')->andReturn($socialEmail);
+    $identity->shouldReceive('getName')->andReturn('Mobile OAuth User');
     $identity->shouldReceive('getNickName')->andReturn(null);
     $identity->shouldReceive('getAvatar')->andReturn(null);
     $mock = Mockery::mock($driver);
@@ -60,7 +61,8 @@ test('mobile OAuth returns through the APK without a web session', function (str
     $endpoint = '/api/v1/auth/shop/exchange';
     $input = ['code' => $query['code'], 'code_verifier' => $verifier];
     $this->postJson($endpoint, array_replace($input, ['code_verifier' => str_repeat('c', 43)]))->assertUnauthorized();
-    $token = $this->postJson($endpoint, $input)->assertOk()->assertJsonPath('data.user.id', $user->id);
+    $oauthUser = User::where('email', $socialEmail)->firstOrFail();
+    $token = $this->postJson($endpoint, $input)->assertOk()->assertJsonPath('data.user.id', $oauthUser->id);
     expect(now()->diffInMinutes(Carbon::parse($token->json('data.expires_at'))))->toBeGreaterThan(29)->toBeLessThanOrEqual(30);
     $this->postJson($endpoint, $input)->assertUnauthorized();
 })->with([
