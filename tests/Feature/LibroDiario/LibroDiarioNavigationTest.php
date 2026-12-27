@@ -46,6 +46,29 @@ test('sidebar define Libro Diario como grupo independiente después de Comercial
     ]);
 });
 
+test('el sidebar de React incluye Libro Diario como grupo independiente sin permisos después de Comercial', function () {
+    $reactNav = file_get_contents(resource_path('js/config/navigation.ts'));
+
+    $inicio = strpos($reactNav, "group: 'LIBRO DIARIO'");
+    $fin = strpos($reactNav, "group: 'OPERACIONES'");
+
+    expect($inicio)->not->toBeFalse()
+        ->and($fin)->not->toBeFalse()
+        ->and(strpos($reactNav, "group: 'COMERCIAL'"))->toBeLessThan($inicio)
+        ->and($inicio)->toBeLessThan($fin);
+
+    $bloque = substr($reactNav, $inicio, $fin - $inicio);
+
+    expect($reactNav)->toContain("title: 'Libro Diario'")
+        ->and($bloque)
+        ->toContain('icon: BookOpen')
+        ->toContain("buildRouteUrl('/libro-diario/movimientos')")
+        ->toContain("buildRouteUrl('/libro-diario/metas')")
+        ->toContain("buildRouteUrl('/libro-diario/graficos')")
+        ->toContain("buildRouteUrl('/libro-diario/consejos')")
+        ->not->toContain('permission');
+});
+
 test('sidebar muestra todos los submenús de Libro Diario a cualquier usuario autenticado sin permisos', function () {
     $sinPermisos = LibroDiarioFixtures::usuarioRegular([]);
     $visiblesSinPermisos = SidebarNavigation::filter(config('sidebar-navigation'), $sinPermisos);

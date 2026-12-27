@@ -2,6 +2,7 @@ import type { InertiaLinkProps } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     Activity,
+    BookOpen,
     Building2,
     Calendar,
     ClipboardList,
@@ -172,6 +173,30 @@ export const mainNavItems: ExtendedNavItem[] = [
                         permission: 'comercial.tickets.viewAny',
                     },
                 ],
+            },
+        ],
+    },
+    {
+        title: 'Libro Diario',
+        group: 'LIBRO DIARIO',
+        href: '#libro-diario',
+        icon: BookOpen,
+        items: [
+            {
+                title: 'Movimientos',
+                href: buildRouteUrl('/libro-diario/movimientos'),
+            },
+            {
+                title: 'Metas Financieras',
+                href: buildRouteUrl('/libro-diario/metas'),
+            },
+            {
+                title: 'Gráficos y Reportes',
+                href: buildRouteUrl('/libro-diario/graficos'),
+            },
+            {
+                title: 'Consejos de Administración',
+                href: buildRouteUrl('/libro-diario/consejos'),
             },
         ],
     },

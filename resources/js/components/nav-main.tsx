@@ -21,6 +21,7 @@ import type { NavItem } from '@/types';
 
 const groupColors: Record<string, string> = {
     COMERCIAL: '#059669',
+    'LIBRO DIARIO': '#0d9488',
     OPERACIONES: '#10b981',
     FACTURACIÓN: '#047857',
     FINANZAS: '#34d399',
