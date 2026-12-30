@@ -1,5 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Save, AlertCircle, Building2, MapPin, FileText } from 'lucide-react';
+import { Save, AlertCircle, Building2, MapPin, FileText, Search } from 'lucide-react';
+import { useState } from 'react';
+import StoreLocationMap from '@/components/store-location-map';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -71,7 +73,155 @@ export default function ConfiguracionEmisor({
     };
 
     if (!canAccess) {
-        return (
+        const [mapCoords, setMapCoords] = useState({
+        lat: '-33.4489',
+        lng: '-70.6693',
+        reverseLookup: null as number | null,
+    });
+    const [addressSuggestions, setAddressSuggestions] = useState<
+        Array<{
+            place_id: string;
+            main_text: string;
+            secondary_text: string;
+            description: string;
+        }>
+    >([]);
+    const [showSuggestions, setShowSuggestions] = useState(false);
+
+    const handleAddressInput = (value: string) => {
+        setData('direccion', value);
+        if (value.trim().length < 3) {
+            setAddressSuggestions([]);
+            setShowSuggestions(false);
+            return;
+        }
+        const places = (
+            window as unknown as {
+                google?: {
+                    maps?: {
+                        places?: {
+                            AutocompleteService?: new () => {
+                                getPlacePredictions: (
+                                    req: {
+                                        input: string;
+                                        componentRestrictions?: { country: string };
+                                    },
+                                    cb: (
+                                        predictions: Array<{
+                                            place_id: string;
+                                            description: string;
+                                            structured_formatting?: {
+                                                main_text?: string;
+                                                secondary_text?: string;
+                                            };
+                                        }> | null,
+                                    ) => void,
+                                ) => void;
+                            };
+                        };
+                    };
+                };
+            }
+        ).google?.maps?.places;
+
+        if (!places?.AutocompleteService) {
+            return;
+        }
+
+        const service = new places.AutocompleteService();
+        service.getPlacePredictions(
+            { input: value, componentRestrictions: { country: 'cl' } },
+            (predictions) => {
+                if (!predictions?.length) {
+                    setAddressSuggestions([]);
+                    setShowSuggestions(false);
+                    return;
+                }
+                setAddressSuggestions(
+                    predictions.map((p) => ({
+                        place_id: p.place_id,
+                        main_text: p.structured_formatting?.main_text ?? p.description,
+                        secondary_text: p.structured_formatting?.secondary_text ?? '',
+                        description: p.description,
+                    })),
+                );
+                setShowSuggestions(true);
+            },
+        );
+    };
+
+    const handleSelectSuggestion = (suggestion: {
+        place_id: string;
+        description: string;
+    }) => {
+        setData('direccion', suggestion.description);
+        setShowSuggestions(false);
+
+        const geocoderCtor = (
+            window as unknown as {
+                google?: {
+                    maps?: {
+                        Geocoder?: new () => {
+                            geocode: (
+                                req: { placeId: string },
+                                cb: (
+                                    results: Array<{
+                                        formatted_address?: string;
+                                        geometry?: {
+                                            location?: {
+                                                lat: () => number;
+                                                lng: () => number;
+                                            };
+                                        };
+                                        address_components?: Array<{
+                                            long_name: string;
+                                            types: string[];
+                                        }>;
+                                    }> | null,
+                                ) => void,
+                            ) => void;
+                        };
+                    };
+                };
+            }
+        ).google?.maps?.Geocoder;
+
+        if (!geocoderCtor) {
+            return;
+        }
+
+        new geocoderCtor().geocode({ placeId: suggestion.place_id }, (results) => {
+            const first = results?.[0];
+            if (!first) {
+                return;
+            }
+            const lat = first.geometry?.location?.lat();
+            const lng = first.geometry?.location?.lng();
+            if (typeof lat === 'number' && typeof lng === 'number') {
+                setMapCoords({
+                    lat: String(lat),
+                    lng: String(lng),
+                    reverseLookup: null,
+                });
+            }
+            const components = first.address_components ?? [];
+            const comuna =
+                components.find((c) => c.types.includes('locality'))?.long_name ??
+                components.find((c) => c.types.includes('administrative_area_level_3'))?.long_name;
+            const ciudad =
+                components.find((c) => c.types.includes('administrative_area_level_2'))?.long_name ??
+                components.find((c) => c.types.includes('administrative_area_level_1'))?.long_name;
+
+            if (comuna) {
+                setData('comuna', comuna);
+            }
+            if (ciudad) {
+                setData('ciudad', ciudad);
+            }
+        });
+    };
+
+    return (
             <AppLayout breadcrumbs={breadcrumbs}>
                 <div className="flex items-center justify-center py-12">
                     <p className="text-muted-foreground">
@@ -81,6 +231,154 @@ export default function ConfiguracionEmisor({
             </AppLayout>
         );
     }
+
+    const [mapCoords, setMapCoords] = useState({
+        lat: '-33.4489',
+        lng: '-70.6693',
+        reverseLookup: null as number | null,
+    });
+    const [addressSuggestions, setAddressSuggestions] = useState<
+        Array<{
+            place_id: string;
+            main_text: string;
+            secondary_text: string;
+            description: string;
+        }>
+    >([]);
+    const [showSuggestions, setShowSuggestions] = useState(false);
+
+    const handleAddressInput = (value: string) => {
+        setData('direccion', value);
+        if (value.trim().length < 3) {
+            setAddressSuggestions([]);
+            setShowSuggestions(false);
+            return;
+        }
+        const places = (
+            window as unknown as {
+                google?: {
+                    maps?: {
+                        places?: {
+                            AutocompleteService?: new () => {
+                                getPlacePredictions: (
+                                    req: {
+                                        input: string;
+                                        componentRestrictions?: { country: string };
+                                    },
+                                    cb: (
+                                        predictions: Array<{
+                                            place_id: string;
+                                            description: string;
+                                            structured_formatting?: {
+                                                main_text?: string;
+                                                secondary_text?: string;
+                                            };
+                                        }> | null,
+                                    ) => void,
+                                ) => void;
+                            };
+                        };
+                    };
+                };
+            }
+        ).google?.maps?.places;
+
+        if (!places?.AutocompleteService) {
+            return;
+        }
+
+        const service = new places.AutocompleteService();
+        service.getPlacePredictions(
+            { input: value, componentRestrictions: { country: 'cl' } },
+            (predictions) => {
+                if (!predictions?.length) {
+                    setAddressSuggestions([]);
+                    setShowSuggestions(false);
+                    return;
+                }
+                setAddressSuggestions(
+                    predictions.map((p) => ({
+                        place_id: p.place_id,
+                        main_text: p.structured_formatting?.main_text ?? p.description,
+                        secondary_text: p.structured_formatting?.secondary_text ?? '',
+                        description: p.description,
+                    })),
+                );
+                setShowSuggestions(true);
+            },
+        );
+    };
+
+    const handleSelectSuggestion = (suggestion: {
+        place_id: string;
+        description: string;
+    }) => {
+        setData('direccion', suggestion.description);
+        setShowSuggestions(false);
+
+        const geocoderCtor = (
+            window as unknown as {
+                google?: {
+                    maps?: {
+                        Geocoder?: new () => {
+                            geocode: (
+                                req: { placeId: string },
+                                cb: (
+                                    results: Array<{
+                                        formatted_address?: string;
+                                        geometry?: {
+                                            location?: {
+                                                lat: () => number;
+                                                lng: () => number;
+                                            };
+                                        };
+                                        address_components?: Array<{
+                                            long_name: string;
+                                            types: string[];
+                                        }>;
+                                    }> | null,
+                                ) => void,
+                            ) => void;
+                        };
+                    };
+                };
+            }
+        ).google?.maps?.Geocoder;
+
+        if (!geocoderCtor) {
+            return;
+        }
+
+        new geocoderCtor().geocode({ placeId: suggestion.place_id }, (results) => {
+            const first = results?.[0];
+            if (!first) {
+                return;
+            }
+            const lat = first.geometry?.location?.lat();
+            const lng = first.geometry?.location?.lng();
+            if (typeof lat === 'number' && typeof lng === 'number') {
+                setMapCoords({
+                    lat: String(lat),
+                    lng: String(lng),
+                    reverseLookup: null,
+                });
+            }
+            const components = first.address_components ?? [];
+            const comuna =
+                components.find((c) => c.types.includes('locality'))?.long_name ??
+                components.find((c) => c.types.includes('administrative_area_level_3'))?.long_name;
+            const ciudad =
+                components.find((c) => c.types.includes('administrative_area_level_2'))?.long_name ??
+                components.find((c) => c.types.includes('administrative_area_level_1'))?.long_name;
+
+            if (comuna) {
+                setData('comuna', comuna);
+            }
+            if (ciudad) {
+                setData('ciudad', ciudad);
+            }
+        });
+    };
 
     return (
         <>
@@ -184,37 +482,91 @@ export default function ConfiguracionEmisor({
                                     Dirección Casa Matriz
                                 </CardTitle>
                             </CardHeader>
-                            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                <div className="space-y-2 sm:col-span-1">
-                                    <Label htmlFor="direccion">Dirección</Label>
-                                    <Input
-                                        id="direccion"
-                                        value={data.direccion}
-                                        onChange={(e) =>
-                                            setData('direccion', e.target.value)
-                                        }
-                                    />
+                            <CardContent className="space-y-4">
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                    <div className="relative space-y-2 sm:col-span-1">
+                                        <Label htmlFor="direccion">Dirección</Label>
+                                        <div className="relative">
+                                            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
+                                            <Input
+                                                id="direccion"
+                                                className="pl-9"
+                                                placeholder="Buscar dirección..."
+                                                autoComplete="off"
+                                                value={data.direccion}
+                                                onChange={(e) => handleAddressInput(e.target.value)}
+                                                onFocus={() => {
+                                                    if (addressSuggestions.length > 0) {
+                                                        setShowSuggestions(true);
+                                                    }
+                                                }}
+                                            />
+                                        </div>
+                                        {showSuggestions && addressSuggestions.length > 0 && (
+                                            <div className="absolute z-50 mt-1 w-full rounded-lg border bg-popover shadow-lg">
+                                                <ul className="max-h-60 overflow-y-auto py-1">
+                                                    {addressSuggestions.map((s) => (
+                                                        <li key={s.place_id}>
+                                                            <button
+                                                                type="button"
+                                                                className="flex w-full items-start gap-2.5 px-3 py-2 text-left text-sm hover:bg-accent"
+                                                                onClick={() => handleSelectSuggestion(s)}
+                                                            >
+                                                                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                                                                <span className="truncate">
+                                                                    <span className="font-medium text-foreground">
+                                                                        {s.main_text}
+                                                                    </span>{' '}
+                                                                    {s.secondary_text && (
+                                                                        <span className="text-muted-foreground">
+                                                                            {s.secondary_text}
+                                                                        </span>
+                                                                    )}
+                                                                </span>
+                                                            </button>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="comuna">Comuna</Label>
+                                        <Input
+                                            id="comuna"
+                                            value={data.comuna}
+                                            onChange={(e) =>
+                                                setData('comuna', e.target.value)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="ciudad">Ciudad</Label>
+                                        <Input
+                                            id="ciudad"
+                                            value={data.ciudad}
+                                            onChange={(e) =>
+                                                setData('ciudad', e.target.value)
+                                            }
+                                        />
+                                    </div>
                                 </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="comuna">Comuna</Label>
-                                    <Input
-                                        id="comuna"
-                                        value={data.comuna}
-                                        onChange={(e) =>
-                                            setData('comuna', e.target.value)
+                                <StoreLocationMap
+                                    latitude={mapCoords.lat}
+                                    longitude={mapCoords.lng}
+                                    address={data.direccion}
+                                    reverseLookup={mapCoords.reverseLookup}
+                                    onChange={(lat, lng, addr) => {
+                                        setMapCoords((prev) => ({
+                                            ...prev,
+                                            lat,
+                                            lng,
+                                        }));
+                                        if (addr) {
+                                            setData('direccion', addr);
                                         }
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="ciudad">Ciudad</Label>
-                                    <Input
-                                        id="ciudad"
-                                        value={data.ciudad}
-                                        onChange={(e) =>
-                                            setData('ciudad', e.target.value)
-                                        }
-                                    />
-                                </div>
+                                    }}
+                                />
                             </CardContent>
                         </Card>
 
