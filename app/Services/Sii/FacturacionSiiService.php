@@ -43,15 +43,25 @@ class FacturacionSiiService
             }
 
             $config = ConfiguracionSii::where('owner_id', $ownerId)->first();
-            if (! $config || ($config->ambiente ?? 'certificacion') !== 'certificacion' || $tipoDte !== 33) {
-                $this->errorVenta('La emisión tipo 33 requiere una empresa en ambiente de certificación.');
+            $ambiente = $config?->ambiente ?? 'certificacion';
+
+            if (! $config || ! in_array($ambiente, ['certificacion', 'produccion'], true) || ! in_array($tipoDte, [33, 39, 61], true)) {
+                $this->errorVenta('La emisión DTE requiere una empresa con configuración SII válida y un tipo de documento soportado (33, 39, 61).');
+            }
+
+            $existente = DteDocumento::where('owner_id', $ownerId)
+                ->where('modelo_origen', 'Venta')->where('origen_id', $venta->id)
+                ->where('tipo_documento', $tipoDte)->where('ambiente', $ambiente)->first();
+
+            if ($existente) {
+                return [$existente, null, null];
             }
 
             $datos = $this->mapearDatosVenta($venta, $config);
             $path = Storage::disk('local')->path($config->certificado_path);
             $password = $config->certificado_password ?? '';
             $rutFirmante = $this->signer->rutFirmante($path, $password);
-            ['folio' => $folio, 'caf' => $caf] = $this->cafManager->obtenerSiguienteFolio(33, $ownerId, 'certificacion');
+            ['folio' => $folio, 'caf' => $caf] = $this->cafManager->obtenerSiguienteFolio($tipoDte, $ownerId, $ambiente);
 
             $xmlBase = $this->xmlGenerator->generar($datos + ['folio' => $folio]);
             $documento = new DOMDocument;

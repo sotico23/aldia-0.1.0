@@ -16,12 +16,36 @@ class WhatsAppWebhookController extends Controller
         $mode = $request->input('hub_mode');
         $verifyToken = $request->input('hub.verify_token');
         $challenge = $request->input('hub.challenge');
+        $expectedVerifyToken = config('services.whatsapp.verify_token');
 
-        if ($request->isMethod('GET') && $mode === 'subscribe' && $verifyToken === config('services.whatsapp.verify_token')) {
+        if (
+            $request->isMethod('GET')
+            && $mode === 'subscribe'
+            && filled($expectedVerifyToken)
+            && hash_equals((string) $expectedVerifyToken, (string) $verifyToken)
+        ) {
             return response()->json(['hub.challenge' => $challenge], 200);
         }
 
         if ($request->isMethod('POST')) {
+            $appSecret = config('services.whatsapp.app_secret');
+
+            if (! filled($appSecret)) {
+                Log::warning('WhatsApp webhook: WHATSAPP_APP_SECRET not configured — rejecting webhook');
+
+                return response()->json(['message' => 'Webhook no disponible.'], 404);
+            }
+
+            $signature = (string) $request->header('X-Hub-Signature-256', '');
+            $expectedSignature = 'sha256='.hash_hmac('sha256', $request->getContent(), (string) $appSecret);
+
+            if (! hash_equals($expectedSignature, $signature)) {
+                Log::warning('WhatsApp webhook: invalid X-Hub-Signature-256', [
+                    'ip' => $request->ip(),
+                ]);
+
+                return response()->json(['message' => 'Firma inválida.'], 403);
+            }
             $payload = $request->all();
             $eventType = $payload['entry'][0]['changes'][0]['field'] ?? 'unknown';
             $businessId = $this->extractBusinessIdFromPayload($payload);

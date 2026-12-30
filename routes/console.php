@@ -15,6 +15,11 @@ Schedule::command('uptime:check')
     ->onOneServer()
     ->runInBackground();
 
+Schedule::command('sii:consultar-estados')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 Schedule::command('payments:audit --report-only')
     ->hourly()
     ->withoutOverlapping()

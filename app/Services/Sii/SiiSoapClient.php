@@ -12,51 +12,100 @@ use Illuminate\Support\Facades\Http;
 class SiiSoapClient
 {
     /**
-     * Obtiene una Semilla (Seed) del SII para iniciar la autenticación.
+     * Obtiene una Semilla (Seed) del SII para iniciar la autenticación vía SOAP 1.1.
      */
     public function getSeed(string $url): string
     {
-        $response = Http::timeout(15)->connectTimeout(5)->get($url);
+        $soapEnvelope = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:def="http://DefaultNamespace">
+   <soapenv:Header/>
+   <soapenv:Body>
+      <def:getSeed/>
+   </soapenv:Body>
+</soapenv:Envelope>
+XML;
+
+        $response = Http::timeout(15)->connectTimeout(5)->withHeaders([
+            'Content-Type' => 'text/xml; charset=utf-8',
+            'SOAPAction' => '""',
+        ])->withBody($soapEnvelope, 'text/xml; charset=utf-8')->post($url);
 
         if ($response->failed()) {
             throw new Exception('Error al conectar con el SII para obtener semilla: '.$response->body());
         }
 
-        $xml = simplexml_load_string($response->body());
-        if (! $xml || ! isset($xml->RETORNO->SEMILLA)) {
+        $innerXml = $this->extractSoapReturnXml($response->body(), 'getSeedReturn');
+        $semilla = (string) ($innerXml->xpath('//SEMILLA')[0] ?? $innerXml->RETORNO->SEMILLA ?? '');
+
+        if ($semilla === '') {
             throw new Exception('Respuesta del SII inválida al obtener semilla: '.$response->body());
         }
 
-        return (string) $xml->RETORNO->SEMILLA;
+        return $semilla;
     }
 
     /**
-     * Obtiene un Token de sesión (Token) enviando la semilla firmada.
+     * Obtiene un Token de sesión (Token) enviando la semilla firmada vía SOAP 1.1.
      *
      * @param  string  $url  URL del endpoint getToken
      * @param  string  $signedSeedXml  XML <getToken><item><semilla>...</semilla></item></getToken> firmado
      */
     public function getToken(string $url, string $signedSeedXml): string
     {
-        // El SII espera el XML firmado como cuerpo del POST
+        $safeSeedXml = str_replace(']]>', ']]]]><![CDATA[>', $signedSeedXml);
+        $soapEnvelope = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:def="http://DefaultNamespace">
+   <soapenv:Header/>
+   <soapenv:Body>
+      <def:getToken>
+         <def:pszXml><![CDATA[{$safeSeedXml}]]></def:pszXml>
+      </def:getToken>
+   </soapenv:Body>
+</soapenv:Envelope>
+XML;
+
         $response = Http::timeout(15)->connectTimeout(5)->withHeaders([
-            'Content-Type' => 'application/xml',
-        ])->send('POST', $url, [
-            'body' => $signedSeedXml,
-        ]);
+            'Content-Type' => 'text/xml; charset=utf-8',
+            'SOAPAction' => '""',
+        ])->withBody($soapEnvelope, 'text/xml; charset=utf-8')->post($url);
 
         if ($response->failed()) {
             throw new Exception('Error al conectar con el SII para obtener token: '.$response->body());
         }
 
-        $xml = simplexml_load_string($response->body());
-        if (! $xml || ! isset($xml->RETORNO->TOKEN)) {
-            // A veces el SII retorna errores dentro del XML
-            $glosa = (string) ($xml->RETORNO->GLOSA ?? 'Error desconocido');
+        $innerXml = $this->extractSoapReturnXml($response->body(), 'getTokenReturn');
+        $token = (string) ($innerXml->xpath('//TOKEN')[0] ?? $innerXml->RETORNO->TOKEN ?? '');
+
+        if ($token === '') {
+            $glosa = (string) ($innerXml->xpath('//GLOSA')[0] ?? $innerXml->RETORNO->GLOSA ?? 'Error desconocido');
             throw new Exception("SII denegó el token: {$glosa}");
         }
 
-        return (string) $xml->RETORNO->TOKEN;
+        return $token;
+    }
+
+    private function extractSoapReturnXml(string $soapBody, string $returnTag): \SimpleXMLElement
+    {
+        $soap = @simplexml_load_string($soapBody, \SimpleXMLElement::class, LIBXML_NONET);
+        if ($soap === false) {
+            throw new Exception('Respuesta SOAP del SII inválida.');
+        }
+
+        $nodes = $soap->xpath("//*[local-name()='{$returnTag}']");
+        $rawInner = isset($nodes[0]) ? trim((string) $nodes[0]) : '';
+
+        if ($rawInner === '') {
+            throw new Exception("Respuesta SOAP del SII sin nodo {$returnTag}.");
+        }
+
+        $inner = @simplexml_load_string($rawInner, \SimpleXMLElement::class, LIBXML_NONET);
+        if ($inner === false) {
+            throw new Exception("XML interno inválido en {$returnTag}.");
+        }
+
+        return $inner;
     }
 
     /**
@@ -129,6 +178,51 @@ class SiiSoapClient
             'status' => $status,
             'track_id' => (string) $xml->TRACKID,
             'response' => $xmlRespuesta->saveXML(),
+        ];
+    }
+
+    /**
+     * Consulta el estado de un envío (TrackID) en el SII vía SOAP 1.1 (QueryEstUp).
+     *
+     * @return array{estado: string, glosa: string, xml: string}
+     */
+    public function consultarEstadoEnvio(string $url, string $token, string $rutEmisor, string $trackId): array
+    {
+        [$rutCorp, $rutDv] = explode('-', $rutEmisor);
+
+        $soapEnvelope = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:def="http://DefaultNamespace">
+   <soapenv:Header/>
+   <soapenv:Body>
+      <def:getEstUp>
+         <def:RutCompania>{$rutCorp}</def:RutCompania>
+         <def:DvCompania>{$rutDv}</def:DvCompania>
+         <def:TrackId>{$trackId}</def:TrackId>
+         <def:Token>{$token}</def:Token>
+      </def:getEstUp>
+   </soapenv:Body>
+</soapenv:Envelope>
+XML;
+
+        $response = Http::timeout(15)->connectTimeout(5)->withHeaders([
+            'Content-Type' => 'text/xml; charset=utf-8',
+            'SOAPAction' => '""',
+            'Cookie' => "TOKEN={$token}",
+        ])->withBody($soapEnvelope, 'text/xml; charset=utf-8')->post($url);
+
+        if ($response->failed()) {
+            throw new Exception('Error al consultar estado de envío en el SII: '.$response->status());
+        }
+
+        $innerXml = $this->extractSoapReturnXml($response->body(), 'getEstUpReturn');
+        $estado = (string) ($innerXml->xpath('//ESTADO')[0] ?? '');
+        $glosa = (string) ($innerXml->xpath('//GLOSA')[0] ?? '');
+
+        return [
+            'estado' => $estado,
+            'glosa' => $glosa,
+            'xml' => $innerXml->asXML() ?: '',
         ];
     }
 }

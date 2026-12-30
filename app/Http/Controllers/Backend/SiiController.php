@@ -382,7 +382,7 @@ class SiiController extends Controller implements HasMiddleware
     public function updateAmbiente(Request $request): RedirectResponse
     {
         $request->validate([
-            'ambiente' => 'required|string|in:certificacion',
+            'ambiente' => 'required|string|in:certificacion,produccion',
         ]);
 
         ConfiguracionSii::updateOrCreate(

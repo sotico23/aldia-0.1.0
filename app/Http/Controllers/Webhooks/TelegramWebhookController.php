@@ -22,18 +22,20 @@ class TelegramWebhookController extends Controller
         // este endpoint. Cuando no está configurado, se acepta el webhook pero
         // se registra una advertencia para que el operador lo configure.
         $secretToken = config('services.telegram.webhook_secret_token');
-        if ($secretToken) {
-            $provided = $request->header('X-Telegram-Bot-Api-Secret-Token');
-            if (! $provided || ! hash_equals((string) $secretToken, (string) $provided)) {
-                Log::warning('Telegram webhook: secret token mismatch or missing', [
-                    'ip' => $request->ip(),
-                    'provided' => $provided ? 'present' : 'missing',
-                ]);
+        if (! filled($secretToken)) {
+            Log::warning('Telegram webhook: TELEGRAM_WEBHOOK_SECRET_TOKEN not configured — rejecting webhook');
 
-                return response()->json(['status' => 'unauthorized'], 401);
-            }
-        } else {
-            Log::warning('Telegram webhook: TELEGRAM_WEBHOOK_SECRET_TOKEN not configured — accepting webhook without signature verification');
+            return response()->json(['status' => 'unavailable'], 503);
+        }
+
+        $provided = $request->header('X-Telegram-Bot-Api-Secret-Token');
+        if (! $provided || ! hash_equals((string) $secretToken, (string) $provided)) {
+            Log::warning('Telegram webhook: secret token mismatch or missing', [
+                'ip' => $request->ip(),
+                'provided' => $provided ? 'present' : 'missing',
+            ]);
+
+            return response()->json(['status' => 'unauthorized'], 401);
         }
 
         // El detalle del resultado (linked / invalid_token / missing_token) se

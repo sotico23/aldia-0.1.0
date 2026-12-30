@@ -67,7 +67,7 @@ test('the SII configuration and CAF list isolate owners and hide signing secrets
             ->missing('cafs.0.xml_caf'));
 });
 
-test('production remains disabled until the complete production flow is available', function () {
+test('tenant can switch between certificacion and produccion environments', function () {
     $owner = User::factory()->create();
     $owner->givePermissionTo(
         Permission::findOrCreate('finanzas.sii.viewAny'),
@@ -77,12 +77,12 @@ test('production remains disabled until the complete production flow is availabl
 
     $this->actingAs($owner)->post(route('sii.config.ambiente.update'), [
         'ambiente' => 'produccion',
-    ])->assertSessionHasErrors('ambiente');
+    ])->assertSessionHasNoErrors();
 
-    expect($config->fresh()->ambiente)->toBe('certificacion');
+    expect($config->fresh()->ambiente)->toBe('produccion');
 
     $this->get(route('sii.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('ambiente', 'certificacion'));
+        ->assertInertia(fn (Assert $page) => $page->where('ambiente', 'produccion'));
 });
 
 test('the certificate check rejects invalid files without saving them', function () {

@@ -84,6 +84,7 @@ return [
     'whatsapp' => [
         'default_to' => env('WHATSAPP_DEFAULT_TO'),
         'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
     ],
 
     'http_verify_tls' => env('HTTP_VERIFY_TLS', true),

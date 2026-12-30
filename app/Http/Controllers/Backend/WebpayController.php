@@ -32,11 +32,27 @@ class WebpayController extends Controller
     {
         $request->validate([
             'invoice_id' => 'required',
-            'amount' => 'required|numeric|min:1',
+            'pedido_id' => 'nullable|integer',
+            'amount' => 'required_without:pedido_id|numeric|min:1',
         ]);
 
         $ownerId = auth()->user()->getOwnerId();
-        $amount = (float) $request->input('amount');
+
+        if ($request->filled('pedido_id')) {
+            $order = Pedido::withoutGlobalScope(OwnerScope::class)
+                ->where('owner_id', $ownerId)
+                ->findOrFail($request->integer('pedido_id'));
+            $amount = (float) $order->total;
+        } else {
+            $amount = (float) $request->input('amount');
+        }
+
+        if ($amount <= 0) {
+            return $this->webpayResult([
+                'success' => false,
+                'error' => 'El monto del pago debe ser mayor a cero.',
+            ]);
+        }
 
         $expectedCurrency = $request->input('currency', Currency::default());
         if ($expectedCurrency !== Currency::CLP->value) {
