@@ -144,6 +144,69 @@ test('active channel links are resolved by channel scope and external id', funct
         ->and($link['owner_id'])->toBe($tenant->getOwnerId());
 });
 
+test('tenant whatsapp uses global config when mode is global and global is configured', function () {
+    $tenant = User::factory()->create();
+
+    ChannelCredential::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'whatsapp_mode' => ChannelConfigService::MODE_GLOBAL,
+        'whatsapp_phone_number_id' => 'tenant-phone',
+        'whatsapp_access_token' => 'tenant-token',
+    ]);
+
+    SystemIntegration::create([
+        'provider' => 'whatsapp',
+        'whatsapp_phone_number_id' => 'global-phone',
+        'whatsapp_access_token' => 'global-token',
+        'is_active' => true,
+    ]);
+
+    $config = app(ChannelConfigService::class)->tenantWhatsApp((int) $tenant->getOwnerId());
+
+    expect($config['mode'])->toBe(ChannelConfigService::MODE_GLOBAL)
+        ->and($config['phone_number_id'])->toBe('global-phone')
+        ->and($config['access_token'])->toBe('global-token');
+});
+
+test('tenant whatsapp resolves custom credentials and returns them by custom lookup', function () {
+    $tenant = User::factory()->create();
+
+    ChannelCredential::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'whatsapp_mode' => ChannelConfigService::MODE_CUSTOM,
+        'whatsapp_phone_number_id' => 'tenant-phone',
+        'whatsapp_access_token' => 'tenant-token',
+        'whatsapp_wa_id' => '51999999999',
+    ]);
+
+    $service = app(ChannelConfigService::class);
+
+    $tenantConfig = $service->tenantWhatsApp((int) $tenant->getOwnerId());
+    $customConfig = $service->customWhatsApp((int) $tenant->getOwnerId());
+
+    expect($tenantConfig['mode'])->toBe(ChannelConfigService::MODE_CUSTOM)
+        ->and($tenantConfig['phone_number_id'])->toBe('tenant-phone')
+        ->and($tenantConfig['wa_id'])->toBe('51999999999')
+        ->and($customConfig['access_token'])->toBe('tenant-token');
+});
+
+test('tenant whatsapp falls back to stored custom credentials when global is not configured', function () {
+    $tenant = User::factory()->create();
+
+    ChannelCredential::create([
+        'owner_id' => $tenant->getOwnerId(),
+        'whatsapp_mode' => ChannelConfigService::MODE_GLOBAL,
+        'whatsapp_phone_number_id' => 'legacy-phone',
+        'whatsapp_access_token' => 'legacy-token',
+    ]);
+
+    $config = app(ChannelConfigService::class)->tenantWhatsApp((int) $tenant->getOwnerId());
+
+    expect($config['mode'])->toBe(ChannelConfigService::MODE_CUSTOM)
+        ->and($config['phone_number_id'])->toBe('legacy-phone')
+        ->and($config['access_token'])->toBe('legacy-token');
+});
+
 test('consolidate command is idempotent and backfills modes keys and links', function () {
     $tenant = User::factory()->create();
 

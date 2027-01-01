@@ -62,6 +62,7 @@ interface PageProps {
         whatsapp_access_token: string | null;
         whatsapp_business_id: string | null;
         whatsapp_api_version: string | null;
+        whatsapp_mode?: 'global' | 'custom' | null;
     } | null;
     telegram_link?: {
         chat_id: string;
@@ -118,6 +119,18 @@ export default function ChannelCredentials({
     app_name = 'Aldia',
     automation,
 }: PageProps) {
+    const isWhatsappGlobalConfigured = Boolean(
+        global_whatsapp?.phone_number_id &&
+            global_whatsapp?.access_token &&
+            global_whatsapp?.is_active,
+    );
+    const initialWhatsappTab: 'global' | 'custom' =
+        credentials?.whatsapp_mode === 'custom'
+            ? 'custom'
+            : isWhatsappGlobalConfigured
+              ? 'global'
+              : 'custom';
+
     const [testingTelegram, setTestingTelegram] = useState(false);
     const [testingWhatsapp, setTestingWhatsapp] = useState(false);
     const [sendingWhatsappTestMessage, setSendingWhatsappTestMessage] =
@@ -158,7 +171,7 @@ export default function ChannelCredentials({
 
     const [whatsappActiveTab, setWhatsappActiveTab] = useState<
         'global' | 'custom'
-    >('custom');
+    >(initialWhatsappTab);
 
     const [n8nForm, setN8nForm] = useState({
         base_url: n8n_config?.n8n_base_url ?? '',
@@ -209,11 +222,6 @@ export default function ChannelCredentials({
     const canLinkCustomTelegram =
         (telegramStatus === 'success' || has_credentials || isLinked) &&
         Boolean(botUsername);
-    const isWhatsappGlobalConfigured =
-        global_whatsapp?.phone_number_id &&
-        global_whatsapp?.access_token &&
-        global_whatsapp?.is_active;
-
     const { data, setData, transform, put, processing, errors } = useForm({
         telegram_bot_token: '',
         telegram_bot_username: credentials?.telegram_bot_username ?? '',
@@ -221,6 +229,7 @@ export default function ChannelCredentials({
         whatsapp_access_token: '',
         whatsapp_business_id: credentials?.whatsapp_business_id ?? '',
         whatsapp_api_version: credentials?.whatsapp_api_version ?? 'v22.0',
+        whatsapp_mode: credentials?.whatsapp_mode ?? initialWhatsappTab,
     });
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -230,6 +239,7 @@ export default function ChannelCredentials({
             bot_type: activeTab,
             telegram_bot_token: activeTab === 'custom' ? current.telegram_bot_token : '',
             telegram_bot_username: activeTab === 'custom' ? current.telegram_bot_username : '',
+            whatsapp_mode: whatsappActiveTab,
         }));
         put('/canales', {
             onSuccess: () => {
@@ -851,7 +861,9 @@ export default function ChannelCredentials({
                 headers: {
                     'X-CSRF-TOKEN': getCsrfToken(),
                     Accept: 'application/json',
+                    'Content-Type': 'application/json',
                 },
+                body: JSON.stringify({ mode: whatsappActiveTab }),
             });
 
             if (!resp.ok) {
@@ -862,7 +874,7 @@ export default function ChannelCredentials({
 
             if (result.success) {
                 setWhatsappStatus('success');
-                if (result.business_id) {
+                if (result.business_id && whatsappActiveTab === 'custom') {
                     setData('whatsapp_business_id', result.business_id);
                 }
                 toast.success(result.message ?? 'Conexión exitosa.');
@@ -894,7 +906,10 @@ export default function ChannelCredentials({
                     Accept: 'application/json',
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ whatsapp_to: whatsappTo }),
+                body: JSON.stringify({
+                    whatsapp_to: whatsappTo,
+                    mode: whatsappActiveTab,
+                }),
             });
 
             if (!resp.ok) {
@@ -1665,10 +1680,9 @@ export default function ChannelCredentials({
                                                 </div>
                                                 <p className="mt-1 text-[11px] text-muted-foreground">
                                                     Usa la configuración global
-                                                    de WhatsApp definida en la
-                                                    página de configuración de
-                                                    n8n (Configuración Web &gt;
-                                                    n8n). No necesitas
+                                                    de WhatsApp definida en
+                                                    Configuración Web &gt;
+                                                    Gateways. No necesitas
                                                     configurar credenciales
                                                     aquí.
                                                 </p>
@@ -1719,8 +1733,8 @@ export default function ChannelCredentials({
                                                     <AlertCircle className="h-3.5 w-3.5" />
                                                     WhatsApp Global no
                                                     configurado. Ve a
-                                                    Configuración Web &gt; n8n
-                                                    para configurarlo.
+                                                    Configuración Web &gt;
+                                                    Gateways para configurarlo.
                                                 </div>
                                             )}
 
@@ -1893,56 +1907,54 @@ export default function ChannelCredentials({
                                                     </span>
                                                 )}
                                             </div>
-
-                                            {whatsappStatus === 'success' && (
-                                                <div className="space-y-2 border-t pt-2">
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="whatsapp_test_to">
-                                                            Número destino para
-                                                            mensaje de prueba
-                                                        </Label>
-                                                        <Input
-                                                            id="whatsapp_test_to"
-                                                            value={whatsappTo}
-                                                            onChange={(e) =>
-                                                                setWhatsappTo(
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                            placeholder="+34600123456"
-                                                        />
-                                                    </div>
-                                                    <Button
-                                                        type="button"
-                                                        variant="default"
-                                                        size="sm"
-                                                        className="w-full gap-2"
-                                                        onClick={
-                                                            sendWhatsAppTestMessage
-                                                        }
-                                                        disabled={
-                                                            sendingWhatsappTestMessage
-                                                        }
-                                                    >
-                                                        {sendingWhatsappTestMessage ? (
-                                                            <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                        ) : (
-                                                            <Send className="h-3.5 w-3.5" />
-                                                        )}
-                                                        {sendingWhatsappTestMessage
-                                                            ? 'Enviando...'
-                                                            : 'Enviar Mensaje de Prueba'}
-                                                    </Button>
-                                                    <p className="text-center text-[11px] text-muted-foreground">
-                                                        El mensaje de prueba se
-                                                        enviará al número
-                                                        proporcionado usando la
-                                                        API de WhatsApp Cloud.
-                                                    </p>
-                                                </div>
-                                            )}
                                         </>
+                                    )}
+
+                                    {whatsappStatus === 'success' && (
+                                        <div className="space-y-2 border-t pt-2">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="whatsapp_test_to">
+                                                    Número destino para mensaje
+                                                    de prueba
+                                                </Label>
+                                                <Input
+                                                    id="whatsapp_test_to"
+                                                    value={whatsappTo}
+                                                    onChange={(e) =>
+                                                        setWhatsappTo(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="+34600123456"
+                                                />
+                                            </div>
+                                            <Button
+                                                type="button"
+                                                variant="default"
+                                                size="sm"
+                                                className="w-full gap-2"
+                                                onClick={
+                                                    sendWhatsAppTestMessage
+                                                }
+                                                disabled={
+                                                    sendingWhatsappTestMessage
+                                                }
+                                            >
+                                                {sendingWhatsappTestMessage ? (
+                                                    <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                                                ) : (
+                                                    <Send className="h-3.5 w-3.5" />
+                                                )}
+                                                {sendingWhatsappTestMessage
+                                                    ? 'Enviando...'
+                                                    : 'Enviar Mensaje de Prueba'}
+                                            </Button>
+                                            <p className="text-center text-[11px] text-muted-foreground">
+                                                El mensaje de prueba se enviará
+                                                al número proporcionado usando la
+                                                API de WhatsApp Cloud.
+                                            </p>
+                                        </div>
                                     )}
 
                                     <div className="rounded-lg border border-border/50 bg-muted/20 p-3">

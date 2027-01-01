@@ -47,6 +47,7 @@ class ChannelCredentialController extends Controller
                 'whatsapp_access_token' => $credentials?->whatsapp_access_token ? '••••••••••••••••' : '',
                 'whatsapp_business_id' => $credentials?->whatsapp_business_id ?? '',
                 'whatsapp_api_version' => $credentials?->whatsapp_api_version ?? 'v22.0',
+                'whatsapp_mode' => $credentials?->whatsapp_mode ?? 'global',
             ];
         }
 
@@ -99,6 +100,7 @@ class ChannelCredentialController extends Controller
             'whatsapp_access_token' => 'nullable|string',
             'whatsapp_business_id' => 'nullable|string|max:50',
             'whatsapp_api_version' => 'nullable|string|max:20',
+            'whatsapp_mode' => 'nullable|string|in:global,custom',
         ]);
 
         $validated = array_filter($validated, fn ($value) => $value !== null);
@@ -220,48 +222,57 @@ class ChannelCredentialController extends Controller
         return response()->json($result);
     }
 
-    public function testWhatsApp(): JsonResponse
+    public function testWhatsApp(Request $request, ChannelConfigService $channelConfig): JsonResponse
     {
         $ownerId = Auth::user()->getOwnerId();
-        $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
 
-        if (! $credentials || ! $credentials->whatsapp_access_token || ! $credentials->whatsapp_phone_number_id) {
+        $validated = $request->validate([
+            'mode' => 'nullable|string|in:global,custom',
+        ]);
+
+        $config = $this->resolveWhatsAppConfig($ownerId, $validated['mode'] ?? null, $channelConfig);
+
+        if (! $config
+            || ! filled($config['access_token'] ?? null)
+            || ! filled($config['phone_number_id'] ?? null)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Credenciales de WhatsApp no configuradas.',
             ]);
         }
 
-        $service = (new WhatsAppService)->forOwner($ownerId);
+        $service = (new WhatsAppService)->withConfiguration([
+            'access_token' => $config['access_token'],
+            'phone_number_id' => $config['phone_number_id'],
+            'api_version' => $config['api_version'] ?? 'v22.0',
+        ]);
 
-        $result = $service->validateCredentials(
-            $credentials->whatsapp_access_token,
-            $credentials->whatsapp_phone_number_id,
-        );
-
-        return response()->json($result);
+        return response()->json($service->validateCredentials());
     }
 
-    public function sendWhatsAppTestMessage(Request $request): JsonResponse
+    public function sendWhatsAppTestMessage(Request $request, ChannelConfigService $channelConfig): JsonResponse
     {
         $ownerId = Auth::user()->getOwnerId();
 
-        $phoneNumberId = $request->input('whatsapp_phone_number_id');
+        $validated = $request->validate([
+            'mode' => 'nullable|string|in:global,custom',
+            'whatsapp_phone_number_id' => 'nullable|string|max:50',
+            'whatsapp_to' => 'nullable|string|max:50',
+        ]);
+
+        $config = $this->resolveWhatsAppConfig($ownerId, $validated['mode'] ?? null, $channelConfig);
+
+        $phoneNumberId = $validated['whatsapp_phone_number_id']
+            ?? ($config['phone_number_id'] ?? null);
 
         if (! $phoneNumberId) {
-            $credentials = ChannelCredential::where('owner_id', $ownerId)->first();
-
-            if (! $credentials || ! $credentials->whatsapp_phone_number_id) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No hay un Phone Number ID de WhatsApp configurado.',
-                ]);
-            }
-
-            $phoneNumberId = $credentials->whatsapp_phone_number_id;
+            return response()->json([
+                'success' => false,
+                'message' => 'No hay un Phone Number ID de WhatsApp configurado.',
+            ]);
         }
 
-        $to = $request->input('whatsapp_to');
+        $to = $validated['whatsapp_to'] ?? null;
 
         if (! $to) {
             return response()->json([
@@ -270,9 +281,30 @@ class ChannelCredentialController extends Controller
             ]);
         }
 
-        $service = (new WhatsAppService)->forOwner($ownerId);
+        $service = (new WhatsAppService)->withConfiguration([
+            'access_token' => $config['access_token'] ?? null,
+            'phone_number_id' => $phoneNumberId,
+            'api_version' => $config['api_version'] ?? 'v22.0',
+        ]);
+
         $result = $service->sendMessage($to, '🤖 Mensaje de prueba desde Aldia');
 
         return response()->json($result);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function resolveWhatsAppConfig(int $ownerId, ?string $mode, ChannelConfigService $channelConfig): ?array
+    {
+        if ($mode === ChannelConfigService::MODE_GLOBAL) {
+            return $channelConfig->globalWhatsApp();
+        }
+
+        if ($mode === ChannelConfigService::MODE_CUSTOM) {
+            return $channelConfig->customWhatsApp($ownerId);
+        }
+
+        return $channelConfig->tenantWhatsApp($ownerId);
     }
 }

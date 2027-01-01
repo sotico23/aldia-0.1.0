@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AutomationExecution;
 use App\Models\ChannelCredential;
+use App\Services\ChannelConfigService;
 use App\Services\TelegramService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\JsonResponse;
@@ -100,8 +101,14 @@ class InternalAutomationSendController extends Controller
 
     protected function sendWhatsApp(int $businessId, string $message, ?string $to): array
     {
-        $service = (new WhatsAppService)->forOwner($businessId);
-        $recipient = $to ?? config('services.whatsapp.default_to');
+        $config = app(ChannelConfigService::class)->tenantWhatsApp($businessId);
+
+        $service = (new WhatsAppService)->withConfiguration([
+            'access_token' => $config['access_token'] ?? null,
+            'phone_number_id' => $config['phone_number_id'] ?? null,
+            'api_version' => $config['api_version'] ?? 'v22.0',
+        ]);
+        $recipient = $to ?? $config['wa_id'] ?? config('services.whatsapp.default_to');
 
         if (! $recipient) {
             return ['success' => false, 'message' => 'WhatsApp recipient not specified.'];

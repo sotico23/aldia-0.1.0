@@ -102,8 +102,18 @@ class ChannelConfigService
         $credential = $this->tenantCredential($ownerId);
 
         if (! $this->isCustomWhatsApp($credential)) {
+            $global = $this->globalWhatsApp();
+            $globalReady = filled($global['access_token'] ?? null)
+                && filled($global['phone_number_id'] ?? null);
+
+            if (! $globalReady && $credential !== null
+                && filled($credential->whatsapp_access_token)
+                && filled($credential->whatsapp_phone_number_id)) {
+                return $this->customWhatsAppPayload($credential, $ownerId);
+            }
+
             return [
-                ...$this->globalWhatsApp(),
+                ...$global,
                 'owner_id' => $ownerId,
                 'mode' => self::MODE_GLOBAL,
                 'wa_id' => null,
@@ -111,6 +121,31 @@ class ChannelConfigService
             ];
         }
 
+        return $this->customWhatsAppPayload($credential, $ownerId);
+    }
+
+    /**
+     * Configuración personalizada de WhatsApp del negocio, sin importar el modo
+     * guardado. Útil para probar credenciales antes de persistir el cambio.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function customWhatsApp(int $ownerId): ?array
+    {
+        $credential = $this->tenantCredential($ownerId);
+
+        if ($credential === null || ! filled($credential->whatsapp_access_token)) {
+            return null;
+        }
+
+        return $this->customWhatsAppPayload($credential, $ownerId);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function customWhatsAppPayload(ChannelCredential $credential, int $ownerId): array
+    {
         return [
             'owner_id' => $ownerId,
             'mode' => self::MODE_CUSTOM,

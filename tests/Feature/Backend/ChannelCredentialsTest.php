@@ -383,6 +383,45 @@ test('update stores bot_type field', function () {
     ]);
 });
 
+test('update persists whatsapp mode and index exposes it', function () {
+    $this->actingAs($this->user)->put(route('channel-credentials.update'), [
+        'whatsapp_mode' => 'global',
+    ])->assertRedirect(route('channel-credentials.index'));
+
+    $this->assertDatabaseHas('channel_credentials', [
+        'owner_id' => $this->user->getOwnerId(),
+        'whatsapp_mode' => 'global',
+    ]);
+
+    $this->actingAs($this->user)->put(route('channel-credentials.update'), [
+        'whatsapp_mode' => 'custom',
+        'whatsapp_phone_number_id' => '1234567890',
+        'whatsapp_access_token' => 'custom-token',
+    ])->assertRedirect(route('channel-credentials.index'));
+
+    $this->assertDatabaseHas('channel_credentials', [
+        'owner_id' => $this->user->getOwnerId(),
+        'whatsapp_mode' => 'custom',
+        'whatsapp_phone_number_id' => '1234567890',
+    ]);
+
+    $response = $this->actingAs($this->user)->get(route('channel-credentials.index'));
+
+    $response->assertInertia(fn ($page) => $page
+        ->where('credentials.whatsapp_mode', 'custom')
+        ->where('credentials.whatsapp_access_token', '••••••••••••••••')
+    );
+});
+
+test('update rejects an invalid whatsapp mode', function () {
+    $this->actingAs($this->user)
+        ->putJson(route('channel-credentials.update'), [
+            'whatsapp_mode' => 'invalid',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('whatsapp_mode');
+});
+
 test('test-telemark and test-whatsapp rate limited', function () {
     for ($i = 0; $i < 10; $i++) {
         $this->actingAs($this->user)->post(route('channel-credentials.test-telegram'), [], [

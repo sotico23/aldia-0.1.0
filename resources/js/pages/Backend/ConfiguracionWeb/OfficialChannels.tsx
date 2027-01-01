@@ -508,8 +508,9 @@ export default function OfficialChannels({
                             WhatsApp oficial
                         </CardTitle>
                         <CardDescription>
-                            Número compartido de la plataforma. Los negocios se
-                            vinculan por su wa_id.
+                            Número y credenciales compartidos de la plataforma.
+                            Los negocios pueden usar este canal oficial o
+                            conectar su propio número en Canales.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
