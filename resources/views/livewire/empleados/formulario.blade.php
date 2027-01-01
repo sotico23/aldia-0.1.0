@@ -63,14 +63,14 @@
                                 @endif
                             </label>
                             <label class="space-y-1 text-sm {{ $estilo[2] }}">Teléfono
-                                <div class="flex gap-2">
-                                    <select class="{{ $input }} w-28 shrink-0" wire:model.live="form.telefono_pais" aria-label="Prefijo del país">
+                                <div class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
+                                    <select class="{{ $input }} min-w-0" wire:model.live="form.telefono_pais" aria-label="Prefijo del país">
                                         <option value="">—</option>
                                         @foreach($paisesLatam as $pais)
                                             <option value="{{ $pais['code'] }}">{{ $pais['phone_code'] }} {{ $pais['code'] }}</option>
                                         @endforeach
                                     </select>
-                                    <input class="{{ $input }} min-w-0 flex-1" type="tel" inputmode="numeric" wire:model="form.telefono_numero"
+                                    <input class="{{ $input }} min-w-0" type="tel" inputmode="numeric" wire:model="form.telefono_numero"
                                         maxlength="{{ $paisTelefonoSeleccionado['max_digits'] ?? 15 }}"
                                         placeholder="{{ $paisTelefonoSeleccionado['placeholder'] ?? 'Número local' }}">
                                 </div>
