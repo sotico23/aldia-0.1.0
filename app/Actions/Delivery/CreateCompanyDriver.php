@@ -20,7 +20,7 @@ use Spatie\Permission\Models\Role;
 class CreateCompanyDriver
 {
     /**
-     * @param  array{user_id?: int|string|null, name?: string|null, email?: string|null, password?: string|null, telefono?: string|null, rut?: string|null, estado: string, radio_km: int|float|string, capacidad_max: int|string}  $data
+     * @param  array{user_id?: int|string|null, name?: string|null, email?: string|null, password?: string|null, telefono?: string|null, rut?: string|null, job?: string|null, estado: string, radio_km: int|float|string, capacidad_max: int|string}  $data
      * @return array{user: User, repartidor: Repartidor}
      */
     public function handle(array $data, User $actor): array
@@ -63,7 +63,7 @@ class CreateCompanyDriver
     }
 
     /**
-     * @param  array{name?: string|null, email?: string|null, password?: string|null, telefono?: string|null, rut?: string|null}  $data
+     * @param  array{name?: string|null, email?: string|null, password?: string|null, telefono?: string|null, rut?: string|null, job?: string|null}  $data
      */
     private function createUser(array $data, User $actor, int $ownerId): User
     {
@@ -75,6 +75,7 @@ class CreateCompanyDriver
             'password' => Hash::make($data['password'] ?? Str::random(16)),
             'telefono' => $data['telefono'] ?? null,
             'rut' => $data['rut'] ?? null,
+            'job' => $data['job'] ?? null,
             'is_active' => true,
             'has_explicit_role' => true,
         ]);

@@ -3,8 +3,12 @@
 namespace App\Http\Requests\Backend;
 
 use App\Models\Almacen;
+use App\Models\User;
 use App\Models\Vehiculo;
 use App\Services\RoleDelegationService;
+use App\Support\EmpleadoContact;
+use App\Support\LatamCountries;
+use App\Support\RepartidorVehicleData;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,6 +17,16 @@ class StoreEmpleadoRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $actor = $this->user() ?? auth()->user();
+
+        $this->merge(EmpleadoContact::normalize(
+            $this->all(),
+            EmpleadoContact::defaultCountryCode($actor instanceof User ? $actor : null),
+        ));
     }
 
     /**
@@ -27,7 +41,7 @@ class StoreEmpleadoRequest extends FormRequest
             ? $roleDelegation->selectableEmployeeRoles($user)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()
             : [];
 
-        return [
+        return array_merge([
             'nombre' => ['required', 'string', 'max:255'],
             'apellido' => ['required', 'string', 'max:255'],
             'foto' => ['nullable', 'image', 'max:2048'],
@@ -40,12 +54,15 @@ class StoreEmpleadoRequest extends FormRequest
                 Rule::unique('users', 'email'),
             ],
             'telefono' => ['nullable', 'string', 'max:50'],
+            'telefono_pais' => ['nullable', 'string', Rule::in(LatamCountries::codes())],
+            'telefono_numero' => EmpleadoContact::phoneNumberRules(fn (): mixed => $this->input('telefono_pais')),
             'fecha_nacimiento' => ['nullable', 'date'],
             'nacionalidad' => ['nullable', 'string', 'max:100'],
+            'nacionalidad_codigo' => ['nullable', 'string', Rule::in(LatamCountries::codes())],
             'estado_civil' => ['nullable', 'string', 'max:50'],
             'direccion' => ['nullable', 'string'],
             'comuna' => ['nullable', 'string', 'max:100'],
-            'cargo' => ['nullable', 'string', 'max:100', Rule::in(['repartidor', 'cajero'])],
+            'cargo' => ['nullable', 'string', 'max:100'],
             'departamento' => ['nullable', 'string', 'max:100'],
             'almacen_id' => [
                 'nullable',
@@ -96,7 +113,7 @@ class StoreEmpleadoRequest extends FormRequest
                 'exists:roles,id',
                 Rule::in($selectableRoleIds),
             ],
-        ];
+        ], RepartidorVehicleData::rules());
     }
 
     /**
@@ -104,7 +121,7 @@ class StoreEmpleadoRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
+        return array_merge([
             'nombre.required' => 'El nombre es obligatorio.',
             'apellido.required' => 'El apellido es obligatorio.',
             'email.required' => 'El correo electrónico es obligatorio.',
@@ -115,6 +132,8 @@ class StoreEmpleadoRequest extends FormRequest
             'rol_id.exists' => 'El rol seleccionado no existe.',
             'rol_id.in' => 'El rol seleccionado no está disponible dentro de tu alcance.',
             'vehiculo_id.in' => 'El vehículo seleccionado no está disponible o no pertenece a tu empresa.',
-        ];
+            'telefono_pais.in' => 'El país del teléfono seleccionado no es válido.',
+            'nacionalidad_codigo.in' => 'La nacionalidad seleccionada no es válida.',
+        ], RepartidorVehicleData::messages());
     }
 }

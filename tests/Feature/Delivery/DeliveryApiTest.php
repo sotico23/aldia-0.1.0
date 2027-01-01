@@ -200,6 +200,42 @@ test('availability no libera pedidos ya en envio', function () {
 // GET /orders
 // ============================================================================
 
+test('me expone el vehículo personal, sus fotos y la capacidad del repartidor', function () {
+    Storage::fake('public');
+    $foto = 'repartidores/'.$this->owner->id.'/vehiculo/moto.jpg';
+    Storage::disk('public')->put($foto, 'contenido');
+
+    $this->repartidor->update([
+        'usa_vehiculo_personal' => true,
+        'vehiculo_tipo' => 'moto',
+        'vehiculo_marca' => 'Honda',
+        'vehiculo_modelo' => 'CB 190',
+        'vehiculo_anio' => 2022,
+        'vehiculo_color' => 'Rojo',
+        'vehiculo_patente' => 'AB123CD',
+        'vehiculo_capacidad_carga' => 45.5,
+        'vehiculo_fotos' => [$foto],
+        'capacidad_max' => 3,
+    ]);
+
+    ($this->actingAsRepartidor)();
+
+    $this->getJson('/api/v1/delivery/me')
+        ->assertOk()
+        ->assertJsonPath('repartidor.capacidad_max', 3)
+        ->assertJsonPath('repartidor.usa_vehiculo_personal', true)
+        ->assertJsonPath('repartidor.vehiculo.usa_vehiculo_personal', true)
+        ->assertJsonPath('repartidor.vehiculo.tipo', 'moto')
+        ->assertJsonPath('repartidor.vehiculo.marca', 'Honda')
+        ->assertJsonPath('repartidor.vehiculo.modelo', 'CB 190')
+        ->assertJsonPath('repartidor.vehiculo.anio', 2022)
+        ->assertJsonPath('repartidor.vehiculo.color', 'Rojo')
+        ->assertJsonPath('repartidor.vehiculo.patente', 'AB123CD')
+        ->assertJsonPath('repartidor.vehiculo.capacidad_carga', 45.5)
+        ->assertJsonPath('repartidor.vehiculo.capacidad_max', 3)
+        ->assertJsonPath('repartidor.vehiculo.fotos.0', \App\Support\RepartidorVehiclePhotos::url($foto));
+});
+
 test('me prioriza la foto de la ficha del empleado', function () {
     ($this->actingAsRepartidor)();
     $this->repartidorUser->update(['profile_photo_path' => 'perfil/avatar.jpg']);

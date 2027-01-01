@@ -5,6 +5,8 @@ namespace App\Services\Driver;
 use App\Models\Repartidor;
 use App\Models\User;
 use App\Scopes\OwnerScope;
+use App\Support\RepartidorVehicleData;
+use App\Support\RepartidorVehiclePhotos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
@@ -80,10 +82,19 @@ class DriverRegistrationService
 
         $repartidor = $this->findProfile($user);
 
-        $applicationData = [
+        $applicationData = array_merge([
             'vehiculo_tipo' => $validated['vehiculo_tipo'],
             'radio_km' => $validated['radio_km'] ?? 10,
-        ];
+        ], RepartidorVehicleData::payload($validated));
+
+        if (array_key_exists('usa_vehiculo_personal', $validated)) {
+            $applicationData['usa_vehiculo_personal'] = (bool) $validated['usa_vehiculo_personal'];
+        }
+
+        if (isset($validated['capacidad_max']) && $validated['capacidad_max'] !== null) {
+            $applicationData['capacidad_max'] = max(1, (int) $validated['capacidad_max']);
+        }
+
         if (($validated['antecedentes_aceptados'] ?? false) === true) {
             $applicationData['antecedentes_aceptados_at'] = now();
         }
@@ -104,7 +115,7 @@ class DriverRegistrationService
             return $repartidor;
         }
 
-        return Repartidor::create(array_merge($applicationData, [
+        return Repartidor::create(array_merge([
             'owner_id' => $ownerId,
             'user_id' => $user->id,
             'driver_type' => Repartidor::TYPE_FREELANCER,
@@ -112,7 +123,7 @@ class DriverRegistrationService
             'is_online' => false,
             'estado' => 'offline',
             'capacidad_max' => 1,
-        ]));
+        ], $applicationData));
     }
 
     /**
@@ -131,6 +142,10 @@ class DriverRegistrationService
             'repartidor_id' => $repartidor->id,
             'approval_status' => $repartidor->approval_status,
             'driver_type' => $repartidor->driver_type,
+            'usa_vehiculo_personal' => (bool) ($repartidor->usa_vehiculo_personal ?? false),
+            'capacidad_max' => (int) ($repartidor->capacidad_max ?? 1),
+            'vehiculo' => RepartidorVehicleData::present($repartidor),
+            'vehiculo_fotos' => RepartidorVehiclePhotos::urls($repartidor->vehiculo_fotos),
         ];
     }
 }

@@ -5,7 +5,9 @@ use App\Models\Repartidor;
 use App\Models\User;
 use App\Models\Zone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -179,4 +181,158 @@ test('index muestra los repartos activos de cada repartidor', function () {
             ->where('repartidores.0.user_id', $repartidor->user_id)
             ->where('repartidores.0.pedidos_activos', 1)
             ->where('repartidores.0.capacidad_max', (int) $repartidor->capacidad_max));
+});
+
+test('store crea repartidor con vehículo personal, fotos y capacidad', function () {
+    Storage::fake('public');
+    giveRepartidorPermissions($this->admin);
+
+    $this->actingAs($this->admin)->post('/repartidores', [
+        'user_id' => $this->candidato->id,
+        'estado' => 'disponible',
+        'radio_km' => 10,
+        'capacidad_max' => 3,
+        'usa_vehiculo_personal' => true,
+        'vehiculo_tipo' => 'moto',
+        'vehiculo_marca' => 'Honda',
+        'vehiculo_modelo' => 'CB 190',
+        'vehiculo_anio' => 2022,
+        'vehiculo_color' => 'Rojo',
+        'vehiculo_patente' => 'ab123cd',
+        'vehiculo_capacidad_carga' => 45.5,
+        'fotos_vehiculo' => [
+            UploadedFile::fake()->image('vehiculo-1.jpg'),
+            UploadedFile::fake()->image('vehiculo-2.jpg'),
+        ],
+    ])->assertRedirect();
+
+    $repartidor = Repartidor::where('user_id', $this->candidato->id)->firstOrFail();
+    $fotos = $repartidor->vehiculo_fotos ?? [];
+
+    expect($repartidor->usa_vehiculo_personal)->toBeTrue()
+        ->and($repartidor->vehiculo_tipo)->toBe('moto')
+        ->and($repartidor->vehiculo_marca)->toBe('Honda')
+        ->and($repartidor->vehiculo_modelo)->toBe('CB 190')
+        ->and($repartidor->vehiculo_anio)->toBe(2022)
+        ->and($repartidor->vehiculo_color)->toBe('Rojo')
+        ->and($repartidor->vehiculo_patente)->toBe('AB123CD')
+        ->and((float) $repartidor->vehiculo_capacidad_carga)->toBe(45.5)
+        ->and($repartidor->capacidad_max)->toBe(3)
+        ->and($fotos)->toHaveCount(2);
+
+    foreach ($fotos as $foto) {
+        Storage::disk('public')->assertExists($foto);
+    }
+
+    $this->actingAs($this->admin)
+        ->get('/repartidores')
+        ->assertSuccessful()
+        ->assertInertia(fn ($page) => $page
+            ->where('repartidores.0.usa_vehiculo_personal', true)
+            ->where('repartidores.0.vehiculo_marca', 'Honda')
+            ->where('repartidores.0.vehiculo_patente', 'AB123CD')
+            ->where('repartidores.0.capacidad_max', 3)
+            ->has('repartidores.0.vehiculo_fotos', 2));
+});
+
+test('update gestiona vehículo personal, reemplaza fotos y limpia al desactivarlo', function () {
+    Storage::fake('public');
+    giveRepartidorPermissions($this->admin);
+
+    $rutaInicial = 'repartidores/'.$this->admin->getOwnerId().'/vehiculo/inicial.jpg';
+    Storage::disk('public')->put($rutaInicial, 'contenido');
+
+    $repartidor = Repartidor::factory()->create([
+        'owner_id' => $this->admin->getOwnerId(),
+        'user_id' => $this->candidato->id,
+        'usa_vehiculo_personal' => true,
+        'vehiculo_tipo' => 'auto',
+        'vehiculo_marca' => 'Kia',
+        'vehiculo_patente' => 'INICIAL',
+        'vehiculo_fotos' => [$rutaInicial],
+        'capacidad_max' => 2,
+    ]);
+
+    $this->actingAs($this->admin)->put("/repartidores/{$repartidor->id}", [
+        'estado' => 'disponible',
+        'radio_km' => 12,
+        'capacidad_max' => 4,
+        'usa_vehiculo_personal' => true,
+        'vehiculo_tipo' => 'camioneta',
+        'vehiculo_marca' => 'Nissan',
+        'vehiculo_modelo' => 'NP300',
+        'vehiculo_anio' => 2023,
+        'vehiculo_color' => 'Blanco',
+        'vehiculo_patente' => 'nueva99',
+        'vehiculo_capacidad_carga' => 800,
+        'vehiculo_fotos_eliminadas' => [$rutaInicial],
+        'fotos_vehiculo' => [UploadedFile::fake()->image('nueva.jpg')],
+    ])->assertRedirect();
+
+    $repartidor->refresh();
+    $fotos = $repartidor->vehiculo_fotos ?? [];
+
+    expect($repartidor->vehiculo_tipo)->toBe('camioneta')
+        ->and($repartidor->vehiculo_marca)->toBe('Nissan')
+        ->and($repartidor->vehiculo_patente)->toBe('NUEVA99')
+        ->and((float) $repartidor->vehiculo_capacidad_carga)->toBe(800.0)
+        ->and($repartidor->capacidad_max)->toBe(4)
+        ->and($fotos)->toHaveCount(1)
+        ->and($fotos[0])->not->toBe($rutaInicial);
+
+    Storage::disk('public')->assertMissing($rutaInicial);
+    Storage::disk('public')->assertExists($fotos[0]);
+
+    $rutaNueva = $fotos[0];
+
+    $this->actingAs($this->admin)->put("/repartidores/{$repartidor->id}", [
+        'estado' => 'offline',
+        'radio_km' => 12,
+        'capacidad_max' => 5,
+        'usa_vehiculo_personal' => false,
+    ])->assertRedirect();
+
+    $repartidor->refresh();
+
+    expect($repartidor->usa_vehiculo_personal)->toBeFalse()
+        ->and($repartidor->vehiculo_tipo)->toBeNull()
+        ->and($repartidor->vehiculo_marca)->toBeNull()
+        ->and($repartidor->vehiculo_patente)->toBeNull()
+        ->and($repartidor->vehiculo_fotos)->toBe([])
+        ->and($repartidor->capacidad_max)->toBe(5);
+
+    Storage::disk('public')->assertMissing($rutaNueva);
+});
+
+test('update rechaza superar el máximo de fotos del vehículo', function () {
+    Storage::fake('public');
+    giveRepartidorPermissions($this->admin);
+
+    $fotos = [];
+    for ($i = 1; $i <= 4; $i++) {
+        $ruta = 'repartidores/'.$this->admin->getOwnerId().'/vehiculo/'.$i.'.jpg';
+        Storage::disk('public')->put($ruta, 'contenido');
+        $fotos[] = $ruta;
+    }
+
+    $repartidor = Repartidor::factory()->create([
+        'owner_id' => $this->admin->getOwnerId(),
+        'user_id' => $this->candidato->id,
+        'usa_vehiculo_personal' => true,
+        'vehiculo_tipo' => 'auto',
+        'vehiculo_fotos' => $fotos,
+    ]);
+
+    $this->actingAs($this->admin)->putJson("/repartidores/{$repartidor->id}", [
+        'estado' => 'disponible',
+        'radio_km' => 10,
+        'capacidad_max' => 2,
+        'usa_vehiculo_personal' => true,
+        'fotos_vehiculo' => [
+            UploadedFile::fake()->image('5.jpg'),
+            UploadedFile::fake()->image('6.jpg'),
+        ],
+    ])->assertUnprocessable()->assertJsonValidationErrors('fotos_vehiculo');
+
+    expect($repartidor->fresh()->vehiculo_fotos)->toHaveCount(4);
 });

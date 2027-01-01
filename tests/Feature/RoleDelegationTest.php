@@ -431,9 +431,13 @@ test('GH cannot enable driver access without the driver role permissions', funct
         ->set('form.nombre', 'Repartidor')
         ->set('form.apellido', 'Livewire')
         ->set('form.email', 'repartidor.livewire@test.local')
-        ->set('form.es_repartidor', true)
+        ->set('form.crear_usuario', true)
+        ->assertViewHas('roles', function ($roles): bool {
+            return ! $roles->pluck('name')->contains(Repartidor::defaultRole());
+        })
+        ->set('form.rol_id', (string) $this->driverRole->id)
         ->call('guardar')
-        ->assertHasErrors('es_repartidor');
+        ->assertHasErrors('rol_id');
 
     expect(User::whereIn('email', ['repartidor.no.autorizado@test.local', 'repartidor.livewire@test.local'])->exists())->toBeFalse();
 
@@ -455,6 +459,23 @@ test('GH cannot enable driver access without the driver role permissions', funct
     expect($user->hasRole(Repartidor::defaultRole()))->toBeTrue()
         ->and((int) $employee->user_id)->toBe($user->id)
         ->and(Repartidor::withoutGlobalScopes()->where('user_id', $user->id)->exists())->toBeTrue();
+
+    Livewire::test(EmpleadosIndex::class)
+        ->call('nuevo')
+        ->set('form.nombre', 'Repartidor')
+        ->set('form.apellido', 'Livewire Autorizado')
+        ->set('form.email', 'repartidor.livewire.autorizado@test.local')
+        ->set('form.estado', 'activo')
+        ->set('form.crear_usuario', true)
+        ->assertViewHas('roles', fn ($roles): bool => $roles->pluck('name')->contains(Repartidor::defaultRole()))
+        ->set('form.rol_id', (string) $this->driverRole->id)
+        ->call('guardar')
+        ->assertHasNoErrors();
+
+    $livewireUser = User::where('email', 'repartidor.livewire.autorizado@test.local')->firstOrFail();
+
+    expect($livewireUser->hasRole(Repartidor::defaultRole()))->toBeTrue()
+        ->and(Repartidor::withoutGlobalScopes()->where('user_id', $livewireUser->id)->exists())->toBeTrue();
 });
 
 test('Master and Super Admin have full role and employee delegation access', function (string $privilegedRoleName) {

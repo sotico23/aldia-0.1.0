@@ -13,7 +13,7 @@ class EmpleadosExport implements FromCollection, WithHeadings, WithMapping
 
     public function collection()
     {
-        $query = Empleado::with('almacen')
+        $query = Empleado::with(['almacen', 'user.repartidor'])
             ->where('owner_id', auth()->user()->getOwnerId());
 
         if (! empty($this->filters['search'])) {
@@ -63,11 +63,26 @@ class EmpleadosExport implements FromCollection, WithHeadings, WithMapping
             'Hora Salida',
             'Codigo Almacen',
             'Notas',
+            'Nacionalidad Codigo',
+            'Telefono Pais',
+            'Telefono Numero',
+            'Usa Vehiculo Personal',
+            'Capacidad Max',
+            'Vehiculo Tipo',
+            'Vehiculo Marca',
+            'Vehiculo Modelo',
+            'Vehiculo Anio',
+            'Vehiculo Color',
+            'Vehiculo Patente',
+            'Vehiculo Capacidad Carga',
+            'Vehiculo Fotos',
         ];
     }
 
     public function map($e): array
     {
+        $repartidor = $e->user?->repartidor;
+
         return [
             $e->id,
             $e->nombre,
@@ -96,6 +111,19 @@ class EmpleadosExport implements FromCollection, WithHeadings, WithMapping
             $e->hora_salida,
             $e->almacen?->codigo,
             $e->notas,
+            $e->nacionalidad_codigo,
+            $e->telefono_pais,
+            $e->telefono_numero,
+            $repartidor ? ((bool) $repartidor->usa_vehiculo_personal ? '1' : '0') : '',
+            $repartidor?->capacidad_max,
+            $repartidor?->vehiculo_tipo,
+            $repartidor?->vehiculo_marca,
+            $repartidor?->vehiculo_modelo,
+            $repartidor?->vehiculo_anio,
+            $repartidor?->vehiculo_color,
+            $repartidor?->vehiculo_patente,
+            $repartidor?->vehiculo_capacidad_carga,
+            json_encode($repartidor?->vehiculo_fotos ?? []),
         ];
     }
 }

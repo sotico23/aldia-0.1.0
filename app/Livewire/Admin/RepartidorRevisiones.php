@@ -268,6 +268,10 @@ class RepartidorRevisiones extends Component
                         ->orWhere('rut', 'like', $term)
                         ->orWhere('telefono', 'like', $term))
                         ->orWhere('vehiculo_tipo', 'like', $term)
+                        ->orWhere('vehiculo_marca', 'like', $term)
+                        ->orWhere('vehiculo_modelo', 'like', $term)
+                        ->orWhere('vehiculo_patente', 'like', $term)
+                        ->orWhere('vehiculo_color', 'like', $term)
                         ->orWhereHas('vehiculo', fn (Builder $v) => $v->where('placa', 'like', $term)
                             ->orWhere('marca', 'like', $term)
                             ->orWhere('modelo', 'like', $term));

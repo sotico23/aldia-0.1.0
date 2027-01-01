@@ -34,6 +34,18 @@ import AppLayout from '@/layouts/app-layout';
 // ZONA DE REPARTIDORES - ADMIN DE REPARTIDORES (CRUD ligero + capacidad)
 // ============================================================================
 
+type VehiculoFoto = {
+    path: string;
+    url: string;
+};
+
+type VehiculoFlota = {
+    id: number;
+    placa: string | null;
+    marca: string | null;
+    modelo: string | null;
+};
+
 type Repartidor = {
     id: number;
     user_id: number;
@@ -47,6 +59,16 @@ type Repartidor = {
     lat: number | null;
     lng: number | null;
     last_position_at: string | null;
+    usa_vehiculo_personal: boolean;
+    vehiculo_tipo: string | null;
+    vehiculo_marca: string | null;
+    vehiculo_modelo: string | null;
+    vehiculo_anio: number | null;
+    vehiculo_color: string | null;
+    vehiculo_patente: string | null;
+    vehiculo_capacidad_carga: number | null;
+    vehiculo_fotos: VehiculoFoto[];
+    vehiculo: VehiculoFlota | null;
 };
 
 type Candidato = {
@@ -92,17 +114,31 @@ const formVacio = {
     radio_km: '10',
     capacidad_max: '5',
     comision_pct: '80',
+    usa_vehiculo_personal: false,
+    vehiculo_tipo: '',
+    vehiculo_marca: '',
+    vehiculo_modelo: '',
+    vehiculo_anio: '',
+    vehiculo_color: '',
+    vehiculo_patente: '',
+    vehiculo_capacidad_carga: '',
+    fotos_vehiculo: [] as File[],
+    vehiculo_fotos_eliminadas: [] as string[],
 };
 
 export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
     const [modalOpen, setModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
+    const [fotosExistentes, setFotosExistentes] = useState<VehiculoFoto[]>(
+        [],
+    );
 
     const { data, setData, post, put, reset, processing, errors } =
         useForm(formVacio);
 
     const abrirNueva = () => {
         reset();
+        setFotosExistentes([]);
         setModalOpen(true);
     };
 
@@ -119,9 +155,35 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
             radio_km: repartidor.radio_km.toFixed(2),
             capacidad_max: String(repartidor.capacidad_max),
             comision_pct: String(repartidor.comision_pct ?? 80),
+            usa_vehiculo_personal: Boolean(repartidor.usa_vehiculo_personal),
+            vehiculo_tipo: repartidor.vehiculo_tipo ?? '',
+            vehiculo_marca: repartidor.vehiculo_marca ?? '',
+            vehiculo_modelo: repartidor.vehiculo_modelo ?? '',
+            vehiculo_anio: repartidor.vehiculo_anio
+                ? String(repartidor.vehiculo_anio)
+                : '',
+            vehiculo_color: repartidor.vehiculo_color ?? '',
+            vehiculo_patente: repartidor.vehiculo_patente ?? '',
+            vehiculo_capacidad_carga:
+                repartidor.vehiculo_capacidad_carga !== null
+                    ? String(repartidor.vehiculo_capacidad_carga)
+                    : '',
+            fotos_vehiculo: [],
+            vehiculo_fotos_eliminadas: [],
         });
+        setFotosExistentes(repartidor.vehiculo_fotos ?? []);
         setEditingId(repartidor.id);
         setModalOpen(true);
+    };
+
+    const quitarFotoExistente = (path: string) => {
+        setFotosExistentes((actuales) =>
+            actuales.filter((foto) => foto.path !== path),
+        );
+        setData(
+            'vehiculo_fotos_eliminadas',
+            Array.from(new Set([...data.vehiculo_fotos_eliminadas, path])),
+        );
     };
 
     const submit = (e: React.FormEvent) => {
@@ -129,9 +191,11 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
 
         const options = {
             preserveScroll: true,
+            forceFormData: data.fotos_vehiculo.length > 0,
             onSuccess: () => {
                 setModalOpen(false);
                 setEditingId(null);
+                setFotosExistentes([]);
             },
         };
 
@@ -219,6 +283,7 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
                                 <TableRow>
                                     <TableHead>Repartidor</TableHead>
                                     <TableHead>Estado</TableHead>
+                                    <TableHead>Vehículo</TableHead>
                                     <TableHead>Radio</TableHead>
                                     <TableHead>Capacidad</TableHead>
                                     <TableHead>Comisión</TableHead>
@@ -233,7 +298,7 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
                                 {repartidores.length === 0 && (
                                     <TableRow>
                                         <TableCell
-                                            colSpan={8}
+                                            colSpan={9}
                                             className="py-8 text-center text-muted-foreground"
                                         >
                                             Aún no hay repartidores. Crea el
@@ -279,6 +344,34 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
                                                 >
                                                     {badge.label}
                                                 </Badge>
+                                            </TableCell>
+                                            <TableCell className="text-xs text-muted-foreground">
+                                                {repartidor.usa_vehiculo_personal
+                                                    ? [
+                                                          repartidor.vehiculo_tipo,
+                                                          [
+                                                              repartidor.vehiculo_marca,
+                                                              repartidor.vehiculo_modelo,
+                                                          ]
+                                                              .filter(Boolean)
+                                                              .join(' '),
+                                                          repartidor.vehiculo_patente,
+                                                      ]
+                                                          .filter(Boolean)
+                                                          .join(' · ') ||
+                                                      'Vehículo personal'
+                                                    : repartidor.vehiculo
+                                                      ? [
+                                                            repartidor.vehiculo
+                                                                .placa,
+                                                            repartidor.vehiculo
+                                                                .marca,
+                                                            repartidor.vehiculo
+                                                                .modelo,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(' · ')
+                                                      : 'Sin asignar'}
                                             </TableCell>
                                             <TableCell>
                                                 {repartidor.radio_km.toFixed(1)}{' '}
@@ -539,6 +632,264 @@ export default function RepartidoresIndex({ repartidores, candidatos }: Props) {
                                 <p className="text-sm text-red-600">
                                     {errors.estado}
                                 </p>
+                            )}
+                        </div>
+
+                        <div className="space-y-3 rounded-lg border border-slate-200 p-3">
+                            <label className="flex items-center gap-2 text-sm font-medium">
+                                <input
+                                    type="checkbox"
+                                    checked={data.usa_vehiculo_personal}
+                                    onChange={(e) => {
+                                        setData(
+                                            'usa_vehiculo_personal',
+                                            e.target.checked,
+                                        );
+                                        if (!e.target.checked) {
+                                            setData(
+                                                'fotos_vehiculo',
+                                                [],
+                                            );
+                                        }
+                                    }}
+                                />
+                                Usa vehículo personal
+                            </label>
+
+                            {data.usa_vehiculo_personal && (
+                                <div className="space-y-3">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="vehiculo_tipo">
+                                                Tipo de vehículo
+                                            </Label>
+                                            <Select
+                                                value={data.vehiculo_tipo}
+                                                onValueChange={(value) =>
+                                                    setData(
+                                                        'vehiculo_tipo',
+                                                        value,
+                                                    )
+                                                }
+                                            >
+                                                <SelectTrigger id="vehiculo_tipo">
+                                                    <SelectValue placeholder="Seleccionar" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="bicicleta">
+                                                        Bicicleta
+                                                    </SelectItem>
+                                                    <SelectItem value="moto">
+                                                        Moto
+                                                    </SelectItem>
+                                                    <SelectItem value="auto">
+                                                        Auto
+                                                    </SelectItem>
+                                                    <SelectItem value="camioneta">
+                                                        Camioneta
+                                                    </SelectItem>
+                                                    <SelectItem value="pie">
+                                                        A pie
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            {errors.vehiculo_tipo && (
+                                                <p className="text-sm text-red-600">
+                                                    {errors.vehiculo_tipo}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="vehiculo_patente">
+                                                Patente / Placa
+                                            </Label>
+                                            <Input
+                                                id="vehiculo_patente"
+                                                value={data.vehiculo_patente}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'vehiculo_patente',
+                                                        e.target.value.toUpperCase(),
+                                                    )
+                                                }
+                                                maxLength={20}
+                                                placeholder="Ej: AB123CD"
+                                            />
+                                            {errors.vehiculo_patente && (
+                                                <p className="text-sm text-red-600">
+                                                    {errors.vehiculo_patente}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="vehiculo_marca">
+                                                Marca
+                                            </Label>
+                                            <Input
+                                                id="vehiculo_marca"
+                                                value={data.vehiculo_marca}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'vehiculo_marca',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                maxLength={100}
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="vehiculo_modelo">
+                                                Modelo
+                                            </Label>
+                                            <Input
+                                                id="vehiculo_modelo"
+                                                value={data.vehiculo_modelo}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'vehiculo_modelo',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                maxLength={100}
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="vehiculo_anio">
+                                                Año
+                                            </Label>
+                                            <Input
+                                                id="vehiculo_anio"
+                                                type="number"
+                                                min="1980"
+                                                max={
+                                                    new Date().getFullYear() + 1
+                                                }
+                                                value={data.vehiculo_anio}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'vehiculo_anio',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                            />
+                                            {errors.vehiculo_anio && (
+                                                <p className="text-sm text-red-600">
+                                                    {errors.vehiculo_anio}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="vehiculo_color">
+                                                Color
+                                            </Label>
+                                            <Input
+                                                id="vehiculo_color"
+                                                value={data.vehiculo_color}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'vehiculo_color',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                maxLength={50}
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="vehiculo_capacidad_carga">
+                                                Capacidad de carga (kg)
+                                            </Label>
+                                            <Input
+                                                id="vehiculo_capacidad_carga"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={
+                                                    data.vehiculo_capacidad_carga
+                                                }
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'vehiculo_capacidad_carga',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                            />
+                                            {errors.vehiculo_capacidad_carga && (
+                                                <p className="text-sm text-red-600">
+                                                    {
+                                                        errors.vehiculo_capacidad_carga
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {fotosExistentes.length > 0 && (
+                                        <div className="space-y-2">
+                                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                                Fotos guardadas
+                                            </p>
+                                            <div className="grid grid-cols-3 gap-2">
+                                                {fotosExistentes.map(
+                                                    (foto) => (
+                                                        <div
+                                                            key={foto.path}
+                                                            className="overflow-hidden rounded-md border"
+                                                        >
+                                                            <img
+                                                                src={foto.url}
+                                                                alt="Foto del vehículo"
+                                                                className="h-20 w-full object-cover"
+                                                            />
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                className="w-full rounded-none text-xs text-red-600"
+                                                                onClick={() =>
+                                                                    quitarFotoExistente(
+                                                                        foto.path,
+                                                                    )
+                                                                }
+                                                            >
+                                                                Quitar
+                                                            </Button>
+                                                        </div>
+                                                    ),
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div className="space-y-2">
+                                        <Label htmlFor="fotos_vehiculo">
+                                            Agregar fotos del vehículo
+                                        </Label>
+                                        <Input
+                                            id="fotos_vehiculo"
+                                            type="file"
+                                            accept="image/*"
+                                            multiple
+                                            onChange={(e) => {
+                                                const archivos = Array.from(
+                                                    e.target.files ?? [],
+                                                ).slice(0, 5);
+                                                setData(
+                                                    'fotos_vehiculo',
+                                                    archivos,
+                                                );
+                                            }}
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            Hasta 5 imágenes, máximo 4 MB cada
+                                            una.
+                                        </p>
+                                        {errors.fotos_vehiculo && (
+                                            <p className="text-sm text-red-600">
+                                                {errors.fotos_vehiculo}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
                             )}
                         </div>
 

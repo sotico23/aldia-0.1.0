@@ -23,6 +23,7 @@ use App\Notifications\ActualizacionEstadoPedidoNotification;
 use App\Notifications\DeliveryPedidoAceptadoNotification;
 use App\Scopes\OwnerScope;
 use App\Services\DeliveryStoreService;
+use App\Support\RepartidorVehicleData;
 use App\Services\PedidoPoolService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -104,6 +105,8 @@ class DeliveryOrdenController extends Controller
                 'lng' => $repartidor->lng,
                 'radio_km' => $repartidor->radio_km,
                 'vehiculo_id' => $repartidor->vehiculo_id,
+                'usa_vehiculo_personal' => (bool) $repartidor->usa_vehiculo_personal,
+                'vehiculo' => RepartidorVehicleData::present($repartidor),
                 'last_position_at' => $repartidor->last_position_at?->toISOString(),
                 'last_online_at' => $repartidor->last_online_at?->toISOString(),
             ],

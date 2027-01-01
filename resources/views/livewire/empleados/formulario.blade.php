@@ -2,8 +2,8 @@
     $grupos = [
         'Datos personales' => [
             'nombre' => ['Nombre'], 'apellido' => ['Apellido'], 'rut' => ['RUT'],
-            'fecha_nacimiento' => ['Fecha de nacimiento', 'date'], 'nacionalidad' => ['Nacionalidad'], 'estado_civil' => ['Estado civil'],
-            'email' => ['Correo electrónico', 'email'], 'telefono' => ['Teléfono', 'tel'], 'direccion' => ['Dirección'], 'comuna' => ['Comuna'],
+            'fecha_nacimiento' => ['Fecha de nacimiento', 'date'], 'estado_civil' => ['Estado civil'],
+            'email' => ['Correo electrónico', 'email'], 'direccion' => ['Dirección'], 'comuna' => ['Comuna'],
         ],
         'Contrato y jornada' => [
             'departamento' => ['Departamento'], 'tipo_contrato' => ['Tipo de contrato'], 'fecha_contratacion' => ['Fecha de contratación', 'date'],
@@ -50,6 +50,33 @@
                                     @required(in_array($campo, ['nombre','apellido','email'], true))>
                             </label>
                         @endforeach
+                        @if($indice === 'Datos personales')
+                            <label class="space-y-1 text-sm {{ $estilo[2] }}">Nacionalidad
+                                <select class="{{ $input }}" wire:model.live="form.nacionalidad_codigo">
+                                    <option value="">Sin nacionalidad</option>
+                                    @foreach($paisesLatam as $pais)
+                                        <option value="{{ $pais['code'] }}">{{ $pais['nationality'] }} ({{ $pais['name'] }})</option>
+                                    @endforeach
+                                </select>
+                                @if(! empty($form['nacionalidad']) && empty($form['nacionalidad_codigo']))
+                                    <span class="block text-xs text-slate-500">Valor actual: {{ $form['nacionalidad'] }}</span>
+                                @endif
+                            </label>
+                            <label class="space-y-1 text-sm {{ $estilo[2] }}">Teléfono
+                                <div class="flex gap-2">
+                                    <select class="{{ $input }} w-28 shrink-0" wire:model.live="form.telefono_pais" aria-label="Prefijo del país">
+                                        <option value="">—</option>
+                                        @foreach($paisesLatam as $pais)
+                                            <option value="{{ $pais['code'] }}">{{ $pais['phone_code'] }} {{ $pais['code'] }}</option>
+                                        @endforeach
+                                    </select>
+                                    <input class="{{ $input }} min-w-0 flex-1" type="tel" inputmode="numeric" wire:model="form.telefono_numero"
+                                        maxlength="{{ $paisTelefonoSeleccionado['max_digits'] ?? 15 }}"
+                                        placeholder="{{ $paisTelefonoSeleccionado['placeholder'] ?? 'Número local' }}">
+                                </div>
+                                <span class="block text-xs text-slate-500">Número local sin prefijo internacional.</span>
+                            </label>
+                        @endif
                     </fieldset>
                 @endforeach
 
@@ -57,14 +84,15 @@
                     <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">Cargo y ubicación</p>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <label class="space-y-1 text-sm">Cargo
-                            <select class="{{ $input }}" wire:model="form.cargo">
-                                <option value="">Sin cargo asignado</option>
-                                @if(! empty($form['cargo']) && ! in_array($form['cargo'], ['repartidor', 'cajero'], true))
-                                    <option value="{{ $form['cargo'] }}">{{ $form['cargo'] }}</option>
-                                @endif
-                                <option value="repartidor">Repartidor</option>
-                                <option value="cajero">Cajero</option>
-                            </select>
+                            <input class="{{ $input }}" list="cargos-empleado" wire:model="form.cargo" placeholder="Ej: Cajero, Repartidor, Administrativo">
+                            <datalist id="cargos-empleado">
+                                <option value="Cajero">
+                                <option value="Repartidor">
+                                <option value="Administrativo">
+                                <option value="Supervisor">
+                                <option value="Bodega">
+                            </datalist>
+                            <span class="block text-xs text-slate-500">Dato laboral; no otorga permisos de acceso.</span>
                         </label>
                         <label class="space-y-1 text-sm">Almacén
                             <select class="{{ $input }}" wire:model="form.almacen_id">
@@ -91,57 +119,122 @@
                             Esta cuenta tiene un rol fuera de tu alcance. Puedes editar sus datos laborales, pero no puedes modificar su rol, contraseña ni acceso.
                         </p>
                     @endif
-                    <label class="flex gap-2 text-sm text-amber-900"><input type="checkbox" wire:model.live="form.crear_usuario" @disabled($form['es_repartidor'] || $cuentaBloqueada)> Habilitar acceso</label>
-                    <label class="flex gap-2 text-sm text-amber-900"><input type="checkbox" wire:model.live="form.es_repartidor" @disabled($cuentaBloqueada || ! $puedeAsignarRepartidor)> Habilitar como repartidor</label>
-                    @if(! $cuentaBloqueada && ! $puedeAsignarRepartidor && ! ($form['es_repartidor'] ?? false))
-                        <p class="text-xs text-amber-700">No tienes permisos para asignar el rol de repartidor.</p>
-                    @endif
+                    <label class="flex gap-2 text-sm text-amber-900"><input type="checkbox" wire:model.live="form.crear_usuario" @disabled($cuentaBloqueada)> Habilitar acceso</label>
+                    <p class="text-xs text-amber-700">El rol define los permisos de plataforma. El cargo es solo informativo y no otorga acceso.</p>
                     @if($form['crear_usuario'])
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <label class="space-y-1 text-sm">Contraseña
                                 <input class="{{ $input }}" type="password" wire:model="form.password" autocomplete="new-password" minlength="6" @disabled($cuentaBloqueada)>
                             </label>
-                            @unless($form['es_repartidor'])
-                                <label class="space-y-1 text-sm">Rol
-                                    @if($cuentaBloqueada)
-                                        <select class="{{ $input }}" disabled>
-                                            <option>{{ $rolActualNombre ?: 'Sin rol asignado' }}</option>
-                                        </select>
-                                    @elseif($roles->isEmpty())
-                                        <select class="{{ $input }}" disabled>
-                                            <option value="">Sin roles disponibles</option>
-                                        </select>
-                                        <span class="block text-xs text-amber-700">No hay roles disponibles dentro de tu alcance.</span>
-                                    @else
-                                        <select class="{{ $input }}" wire:model="form.rol_id" required>
-                                            <option value="">Seleccionar rol</option>
-                                            @foreach($roles as $rol)
-                                                <option value="{{ $rol->id }}">{{ $rol->name }}</option>
-                                            @endforeach
-                                        </select>
-                                    @endif
-                                </label>
-                            @endunless
+                            <label class="space-y-1 text-sm">Rol de acceso
+                                @if($cuentaBloqueada)
+                                    <select class="{{ $input }}" disabled>
+                                        <option>{{ $rolActualNombre ?: 'Sin rol asignado' }}</option>
+                                    </select>
+                                @elseif($roles->isEmpty())
+                                    <select class="{{ $input }}" disabled>
+                                        <option value="">Sin roles disponibles</option>
+                                    </select>
+                                    <span class="block text-xs text-amber-700">No hay roles disponibles dentro de tu alcance.</span>
+                                @else
+                                    <select class="{{ $input }}" wire:model.live="form.rol_id" required>
+                                        <option value="">Seleccionar rol</option>
+                                        @foreach($roles as $rol)
+                                            <option value="{{ $rol->id }}">
+                                                {{ $rol->name }}{{ $rol->name === \App\Models\Repartidor::defaultRole() ? ' (perfil de repartidor)' : '' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                @endif
+                            </label>
                         </div>
                     @endif
                 </fieldset>
 
-                @if($form['es_repartidor'] ?? false)
+                @if($esRepartidorSeleccionado)
                     <fieldset class="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                         <legend class="px-1 text-[10px] font-bold uppercase tracking-widest text-emerald-700">Vehículo del repartidor</legend>
                         <label class="flex gap-2 text-sm text-emerald-900">
                             <input type="checkbox" wire:model.live="form.usa_vehiculo_personal" @disabled($cuentaBloqueada)>
                             Usará vehículo personal
                         </label>
-                        <label class="space-y-1 text-sm text-emerald-900">Vehículo de flota
-                            <select class="{{ $input }}" wire:model="form.vehiculo_id" @disabled(($form['usa_vehiculo_personal'] ?? false) || $cuentaBloqueada)>
-                                <option value="">Sin vehículo de flota</option>
-                                @foreach($vehiculos as $vehiculo)
-                                    <option value="{{ $vehiculo->id }}">
-                                        {{ $vehiculo->placa }}{{ $vehiculo->marca ? ' - '.$vehiculo->marca : '' }}{{ $vehiculo->modelo ? ' '.$vehiculo->modelo : '' }}
-                                    </option>
-                                @endforeach
-                            </select>
+
+                        @if($form['usa_vehiculo_personal'] ?? false)
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                <label class="space-y-1 text-sm text-emerald-900">Tipo de vehículo
+                                    <select class="{{ $input }}" wire:model="form.vehiculo_tipo" @disabled($cuentaBloqueada)>
+                                        <option value="">Seleccionar tipo</option>
+                                        @foreach(['bicicleta' => 'Bicicleta', 'moto' => 'Moto', 'auto' => 'Auto', 'camioneta' => 'Camioneta', 'pie' => 'A pie'] as $valorTipo => $etiquetaTipo)
+                                            <option value="{{ $valorTipo }}">{{ $etiquetaTipo }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                <label class="space-y-1 text-sm text-emerald-900">Marca
+                                    <input class="{{ $input }}" wire:model="form.vehiculo_marca" maxlength="100" placeholder="Ej: Honda" @disabled($cuentaBloqueada)>
+                                </label>
+                                <label class="space-y-1 text-sm text-emerald-900">Modelo
+                                    <input class="{{ $input }}" wire:model="form.vehiculo_modelo" maxlength="100" placeholder="Ej: CB 190" @disabled($cuentaBloqueada)>
+                                </label>
+                                <label class="space-y-1 text-sm text-emerald-900">Año
+                                    <input class="{{ $input }}" type="number" min="1980" max="{{ now()->year + 1 }}" wire:model="form.vehiculo_anio" placeholder="Ej: 2022" @disabled($cuentaBloqueada)>
+                                </label>
+                                <label class="space-y-1 text-sm text-emerald-900">Color
+                                    <input class="{{ $input }}" wire:model="form.vehiculo_color" maxlength="50" placeholder="Ej: Rojo" @disabled($cuentaBloqueada)>
+                                </label>
+                                <label class="space-y-1 text-sm text-emerald-900">Patente / Placa
+                                    <input class="{{ $input }} uppercase" wire:model="form.vehiculo_patente" maxlength="20" placeholder="Ej: AB123CD" @disabled($cuentaBloqueada)>
+                                </label>
+                                <label class="space-y-1 text-sm text-emerald-900">Capacidad de carga (kg)
+                                    <input class="{{ $input }}" type="number" min="0" step="0.01" wire:model="form.vehiculo_capacidad_carga" placeholder="Ej: 50" @disabled($cuentaBloqueada)>
+                                </label>
+                                <label class="space-y-1 text-sm text-emerald-900 sm:col-span-2">Fotos del vehículo
+                                    <input class="{{ $input }}" type="file" wire:model="fotosVehiculo" accept="image/*" multiple @disabled($cuentaBloqueada)>
+                                    <span class="block text-xs text-emerald-700">Hasta 5 imágenes JPG/PNG, máximo 4 MB cada una.</span>
+                                </label>
+                            </div>
+
+                            @if($fotosVehiculoExistentes !== [])
+                                <div class="space-y-2">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-emerald-800">Fotos guardadas</p>
+                                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                        @foreach($fotosVehiculoExistentes as $indiceFoto => $rutaFoto)
+                                            <div class="overflow-hidden rounded-lg border border-emerald-200 bg-white" wire:key="foto-vehiculo-existente-{{ $rutaFoto }}">
+                                                <img class="h-24 w-full object-cover" src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($rutaFoto) }}" alt="Foto del vehículo {{ $indiceFoto + 1 }}">
+                                                <button class="{{ $button }} mt-1 w-full justify-center text-xs" type="button" wire:click="quitarFotoVehiculo({{ $indiceFoto }})" @disabled($cuentaBloqueada)>Quitar</button>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if($fotosVehiculo !== [])
+                                <div class="space-y-2">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-emerald-800">Nuevas fotos por subir</p>
+                                    <ul class="space-y-1 text-sm text-emerald-900">
+                                        @foreach($fotosVehiculo as $indiceFoto => $archivoFoto)
+                                            <li class="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white px-3 py-1.5" wire:key="foto-vehiculo-nueva-{{ $indiceFoto }}">
+                                                <span class="truncate">{{ method_exists($archivoFoto, 'getClientOriginalName') ? $archivoFoto->getClientOriginalName() : 'Imagen '.($indiceFoto + 1) }}</span>
+                                                <button class="text-xs text-destructive hover:underline" type="button" wire:click="quitarFotoNuevaVehiculo({{ $indiceFoto }})" @disabled($cuentaBloqueada)>Quitar</button>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+                        @else
+                            <label class="space-y-1 text-sm text-emerald-900">Vehículo de flota
+                                <select class="{{ $input }}" wire:model="form.vehiculo_id" @disabled($cuentaBloqueada)>
+                                    <option value="">Sin vehículo de flota</option>
+                                    @foreach($vehiculos as $vehiculo)
+                                        <option value="{{ $vehiculo->id }}">
+                                            {{ $vehiculo->placa }}{{ $vehiculo->marca ? ' - '.$vehiculo->marca : '' }}{{ $vehiculo->modelo ? ' '.$vehiculo->modelo : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endif
+
+                        <label class="space-y-1 text-sm text-emerald-900">Capacidad máxima de pedidos simultáneos
+                            <input class="{{ $input }} max-w-40" type="number" min="1" max="999" wire:model="form.capacidad_max" @disabled($cuentaBloqueada)>
                         </label>
                         <p class="text-xs text-emerald-700">
                             @if($form['usa_vehiculo_personal'] ?? false)

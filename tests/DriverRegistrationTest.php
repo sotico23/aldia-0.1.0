@@ -48,7 +48,12 @@ beforeEach(function () {
         $table->timestamps();
     });
     Schema::create('vehiculos', fn (Blueprint $table) => $table->id());
+    Schema::create('conductores', function (Blueprint $table): void {
+        $table->id();
+        $table->unsignedBigInteger('empleado_id')->nullable();
+    });
     foreach ([
+        '2026_03_01_000001_create_master_app_configs_table.php',
         '2026_03_08_214259_create_permission_tables.php',
         '2026_05_31_210237_add_owner_id_to_roles_table.php',
         '2026_08_11_184328_create_repartidores_table.php',
@@ -57,6 +62,8 @@ beforeEach(function () {
         '2026_11_06_210000_add_documentos_to_repartidores_table.php',
         '2026_11_15_215610_add_driver_review_data_to_repartidores_table.php',
         '2026_12_09_101658_create_driver_invitations_table.php',
+        '2026_12_13_000001_add_vehicle_assignment_fields.php',
+        '2026_12_31_215917_add_personal_vehicle_fields_to_repartidores_table.php',
     ] as $migration) {
         (require database_path('migrations/'.$migration))->up();
     }
@@ -231,11 +238,19 @@ test('Master puede revisar todos los datos y abrir documentos de una solicitud',
     ]));
     $path = UploadedFile::fake()->create('cedula.png', 5, 'image/png')->store('driver-documents/'.$driverUser->id, 'public');
     $criminalRecordPath = UploadedFile::fake()->create('antecedentes.pdf', 10, 'application/pdf')->store('driver-documents/'.$driverUser->id, 'local');
+    $vehiclePhotoPath = UploadedFile::fake()->image('moto-personal.jpg')->store('repartidores/10/vehiculo', 'public');
     $driver = Repartidor::create([
         'owner_id' => 10, 'user_id' => $driverUser->id, 'estado' => 'offline',
         'driver_type' => Repartidor::TYPE_FREELANCER,
         'approval_status' => Repartidor::APPROVAL_PENDING,
         'vehiculo_tipo' => 'moto', 'radio_km' => 18,
+        'usa_vehiculo_personal' => true,
+        'vehiculo_marca' => 'Honda', 'vehiculo_modelo' => 'CB 190',
+        'vehiculo_anio' => 2022, 'vehiculo_color' => 'Rojo',
+        'vehiculo_patente' => 'AB123CD',
+        'vehiculo_capacidad_carga' => 45.5,
+        'vehiculo_fotos' => [$vehiclePhotoPath],
+        'capacidad_max' => 3,
         'antecedentes_aceptados_at' => now(),
         'documentos' => ['cedula_frontal' => [
             'tipo' => 'cedula_frontal', 'nombre' => 'cedula.png', 'path' => $path,
@@ -251,10 +266,25 @@ test('Master puede revisar todos los datos y abrir documentos de una solicitud',
         ->assertJsonPath('data.persona.nombre', 'Solicitante')
         ->assertJsonPath('data.vehiculo.tipo', 'moto')
         ->assertJsonPath('data.vehiculo.radio_km', '18.00')
+        ->assertJsonPath('data.vehiculo.marca', 'Honda')
+        ->assertJsonPath('data.vehiculo.modelo', 'CB 190')
+        ->assertJsonPath('data.vehiculo.anio', 2022)
+        ->assertJsonPath('data.vehiculo.color', 'Rojo')
+        ->assertJsonPath('data.vehiculo.patente', 'AB123CD')
+        ->assertJsonPath('data.vehiculo.capacidad_carga', 45.5)
+        ->assertJsonPath('data.vehiculo.usa_vehiculo_personal', true)
+        ->assertJsonPath('data.vehiculo.capacidad_max', 3)
+        ->assertJsonCount(1, 'data.vehiculo.fotos')
         ->assertJsonPath('data.antecedentes.aceptados', true)
         ->assertJsonPath('data.documentos.0.tipo', 'cedula_frontal')
         ->assertJsonPath('data.documentos.1.tipo', 'antecedentes_penales')
         ->assertJsonMissingPath('data.persona.password');
+
+    $this->actingAs($master)->getJson('/admin/repartidores/solicitudes')
+        ->assertOk()
+        ->assertJsonPath('data.0.vehiculo.marca', 'Honda')
+        ->assertJsonPath('data.0.vehiculo.patente', 'AB123CD')
+        ->assertJsonCount(1, 'data.0.vehiculo.fotos');
 
     $this->getJson("/admin/repartidores/{$driver->id}/documentos/cedula_frontal")
         ->assertOk()->assertHeader('content-type', 'image/png');
@@ -298,6 +328,74 @@ test('un usuario con permisos administrativos pero sin rol Master no puede aprob
     $this->postJson("/api/v1/admin/repartidores/{$driver->id}/aprobar")->assertForbidden();
 
     expect($driver->fresh()->approval_status)->toBe(Repartidor::APPROVAL_PENDING);
+});
+
+test('el registro freelancer guarda los datos del vehículo personal y la capacidad', function () {
+    $this->postJson('/api/v1/driver/register', [
+        ...freelancerRegistrationData(),
+        'vehiculo_tipo' => 'auto',
+        'usa_vehiculo_personal' => true,
+        'vehiculo_marca' => 'Toyota',
+        'vehiculo_modelo' => 'Yaris',
+        'vehiculo_anio' => 2021,
+        'vehiculo_color' => 'Gris',
+        'vehiculo_patente' => 'xy987zw',
+        'vehiculo_capacidad_carga' => 120.5,
+        'capacidad_max' => 4,
+    ])->assertCreated()
+        ->assertJsonPath('data.capacidad_max', 4)
+        ->assertJsonPath('data.vehiculo.usa_vehiculo_personal', true)
+        ->assertJsonPath('data.vehiculo.marca', 'Toyota')
+        ->assertJsonPath('data.vehiculo.modelo', 'Yaris')
+        ->assertJsonPath('data.vehiculo.anio', 2021)
+        ->assertJsonPath('data.vehiculo.color', 'Gris')
+        ->assertJsonPath('data.vehiculo.patente', 'XY987ZW')
+        ->assertJsonPath('data.vehiculo.capacidad_carga', 120.5)
+        ->assertJsonPath('data.vehiculo.capacidad_max', 4);
+
+    $driver = Repartidor::whereHas('user', fn ($query) => $query->where('email', 'repartidor@example.test'))->firstOrFail();
+
+    expect($driver->vehiculo_tipo)->toBe('auto')
+        ->and($driver->vehiculo_patente)->toBe('XY987ZW')
+        ->and((float) $driver->vehiculo_capacidad_carga)->toBe(120.5)
+        ->and($driver->capacidad_max)->toBe(4);
+});
+
+test('el registro sigue exigiendo el tipo de vehículo', function () {
+    $data = freelancerRegistrationData();
+    unset($data['vehiculo_tipo']);
+
+    $this->postJson('/api/v1/driver/register', $data)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('vehiculo_tipo');
+});
+
+test('el estado del conductor devuelve vehículo personal, fotos y capacidad', function () {
+    Storage::fake('public');
+    $this->postJson('/api/v1/driver/register', [
+        ...freelancerRegistrationData(),
+        'vehiculo_tipo' => 'moto',
+        'usa_vehiculo_personal' => true,
+        'vehiculo_marca' => 'Honda',
+        'vehiculo_patente' => 'ab123cd',
+        'capacidad_max' => 3,
+    ])->assertCreated();
+
+    $user = User::where('email', 'repartidor@example.test')->firstOrFail();
+    $driver = Repartidor::where('user_id', $user->id)->firstOrFail();
+    $driver->update(['vehiculo_fotos' => ['repartidores/'.$driver->owner_id.'/vehiculo/foto.jpg']]);
+    Storage::disk('public')->put('repartidores/'.$driver->owner_id.'/vehiculo/foto.jpg', 'contenido');
+    Sanctum::actingAs($user);
+
+    $this->getJson('/api/v1/driver/status')
+        ->assertOk()
+        ->assertJsonPath('data.capacidad_max', 3)
+        ->assertJsonPath('data.vehiculo.usa_vehiculo_personal', true)
+        ->assertJsonPath('data.vehiculo.tipo', 'moto')
+        ->assertJsonPath('data.vehiculo.marca', 'Honda')
+        ->assertJsonPath('data.vehiculo.patente', 'AB123CD')
+        ->assertJsonPath('data.vehiculo.capacidad_max', 3)
+        ->assertJsonCount(1, 'data.vehiculo.fotos');
 });
 
 function socialDriverData(): array

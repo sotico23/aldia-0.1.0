@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Repartidor;
 use App\Models\User;
 use App\Scopes\OwnerScope;
+use App\Support\RepartidorVehicleData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -45,7 +46,7 @@ class RepartidorSolicitudesController extends Controller implements HasMiddlewar
     {
         $solicitudes = Repartidor::where('approval_status', Repartidor::APPROVAL_PENDING)
             ->where('driver_type', Repartidor::TYPE_FREELANCER)
-            ->with('user:id,name,email,rut,telefono,created_at')
+            ->with(['user:id,name,email,rut,telefono,created_at', 'vehiculo:id,placa,marca,modelo'])
             ->orderBy('created_at', 'asc')
             ->get()
             ->map(fn (Repartidor $r) => [
@@ -60,6 +61,16 @@ class RepartidorSolicitudesController extends Controller implements HasMiddlewar
                 'estado' => $r->estado,
                 'approval_status' => $r->approval_status,
                 'driver_type' => $r->driver_type,
+                'capacidad_max' => (int) ($r->capacidad_max ?? 1),
+                'vehiculo' => array_merge(RepartidorVehicleData::present($r), [
+                    'radio_km' => $r->radio_km,
+                    'flota' => $r->vehiculo ? [
+                        'id' => $r->vehiculo->id,
+                        'placa' => $r->vehiculo->placa,
+                        'marca' => $r->vehiculo->marca,
+                        'modelo' => $r->vehiculo->modelo,
+                    ] : null,
+                ]),
             ])
             ->values()
             ->all();
@@ -75,7 +86,7 @@ class RepartidorSolicitudesController extends Controller implements HasMiddlewar
         $this->requireMaster($request);
 
         $repartidor = Repartidor::withoutGlobalScope(OwnerScope::class)
-            ->with('user:id,name,email,rut,telefono,created_at')
+            ->with(['user:id,name,email,rut,telefono,created_at', 'vehiculo:id,placa,marca,modelo'])
             ->findOrFail($id);
         $user = $repartidor->user;
         $empresa = (int) $repartidor->owner_id !== (int) $repartidor->user_id
@@ -134,10 +145,16 @@ class RepartidorSolicitudesController extends Controller implements HasMiddlewar
                 'telefono' => $user?->telefono,
                 'rut' => $user?->rut,
             ],
-            'vehiculo' => [
+            'vehiculo' => array_merge(RepartidorVehicleData::present($repartidor), [
                 'tipo' => $repartidor->vehiculo_tipo,
                 'radio_km' => $repartidor->radio_km,
-            ],
+                'flota' => $repartidor->vehiculo ? [
+                    'id' => $repartidor->vehiculo->id,
+                    'placa' => $repartidor->vehiculo->placa,
+                    'marca' => $repartidor->vehiculo->marca,
+                    'modelo' => $repartidor->vehiculo->modelo,
+                ] : null,
+            ]),
             'empresa' => $empresa ? ['codigo' => $empresa->id, 'nombre' => $empresa->name] : null,
             'independiente' => $empresa === null,
             'antecedentes' => [

@@ -183,10 +183,17 @@ class RoleDelegationService
         return $driverRole !== null && $this->canViewRole($actor, $driverRole);
     }
 
+    public function isDriverRole(SpatieRole $role): bool
+    {
+        return $role->guard_name === 'web'
+            && $role->owner_id === null
+            && $role->name === Repartidor::defaultRole();
+    }
+
     /**
      * Roles que el actor puede asignar desde el selector de /empleados.
-     * Los privilegiados ven todos los roles web; el resto solo roles custom
-     * visibles de su tenant (el rol base de repartidor se asigna por su flujo).
+     * Los privilegiados ven todos los roles web; el resto ve los roles custom
+     * visibles de su tenant y el rol base de repartidor cuando puede asignarlo.
      *
      * @return EloquentCollection<int, AppRole>
      */
@@ -198,8 +205,11 @@ class RoleDelegationService
             return $roles->values();
         }
 
+        $puedeAsignarRepartidor = $this->canAssignDriverRole($actor);
+
         return $roles
-            ->filter(fn (SpatieRole $role): bool => $role->owner_id !== null)
+            ->filter(fn (SpatieRole $role): bool => $role->owner_id !== null
+                || ($puedeAsignarRepartidor && $this->isDriverRole($role)))
             ->values();
     }
 
@@ -209,8 +219,15 @@ class RoleDelegationService
             return $role->guard_name === 'web';
         }
 
-        return $role->guard_name === 'web'
-            && $role->owner_id !== null
+        if ($role->guard_name !== 'web') {
+            return false;
+        }
+
+        if ($this->isDriverRole($role)) {
+            return $this->canAssignDriverRole($actor);
+        }
+
+        return $role->owner_id !== null
             && $this->canViewRole($actor, $role);
     }
 

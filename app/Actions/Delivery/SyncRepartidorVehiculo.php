@@ -17,8 +17,17 @@ use App\Models\Vehiculo;
  */
 class SyncRepartidorVehiculo
 {
-    public function handle(Repartidor $repartidor, ?int $vehiculoId, bool $usaVehiculoPersonal, int $ownerId): void
-    {
+    /**
+     * @param  array<string, mixed>  $datosPersonales  Solo las claves presentes se actualizan.
+     */
+    public function handle(
+        Repartidor $repartidor,
+        ?int $vehiculoId,
+        bool $usaVehiculoPersonal,
+        int $ownerId,
+        array $datosPersonales = [],
+        ?int $capacidadMax = null,
+    ): void {
         $anteriorId = $repartidor->vehiculo_id ? (int) $repartidor->vehiculo_id : null;
         $nuevoId = $usaVehiculoPersonal ? null : $vehiculoId;
 
@@ -55,6 +64,28 @@ class SyncRepartidorVehiculo
 
         $repartidor->vehiculo_id = $nuevoId;
         $repartidor->usa_vehiculo_personal = $usaVehiculoPersonal;
+
+        if ($capacidadMax !== null) {
+            $repartidor->capacidad_max = max(1, $capacidadMax);
+        }
+
+        $camposPersonales = [
+            'vehiculo_tipo',
+            'vehiculo_marca',
+            'vehiculo_modelo',
+            'vehiculo_anio',
+            'vehiculo_color',
+            'vehiculo_patente',
+            'vehiculo_capacidad_carga',
+            'vehiculo_fotos',
+        ];
+
+        foreach ($camposPersonales as $campo) {
+            if (array_key_exists($campo, $datosPersonales)) {
+                $repartidor->{$campo} = $datosPersonales[$campo];
+            }
+        }
+
         $repartidor->save();
     }
 }

@@ -84,7 +84,7 @@
                         <td class="p-3">
                             @php($repartidor = $empleado->user?->repartidor)
                             @if($repartidor?->usa_vehiculo_personal)
-                                <span class="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">Vehículo personal</span>
+                                <span class="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">Vehículo personal{{ $repartidor->vehiculo_patente ? ' · '.$repartidor->vehiculo_patente : '' }}</span>
                             @elseif($repartidor?->vehiculo)
                                 <span class="font-mono text-xs">{{ $repartidor->vehiculo->placa }}</span>
                             @else

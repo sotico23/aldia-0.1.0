@@ -1,7 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Save, AlertCircle, Building2, MapPin, FileText, Search } from 'lucide-react';
 import { useState } from 'react';
-import StoreLocationMap from '@/components/store-location-map';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -483,90 +482,52 @@ export default function ConfiguracionEmisor({
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                    <div className="relative space-y-2 sm:col-span-1">
-                                        <Label htmlFor="direccion">Dirección</Label>
-                                        <div className="relative">
-                                            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
-                                            <Input
-                                                id="direccion"
-                                                className="pl-9"
-                                                placeholder="Buscar dirección..."
-                                                autoComplete="off"
-                                                value={data.direccion}
-                                                onChange={(e) => handleAddressInput(e.target.value)}
-                                                onFocus={() => {
-                                                    if (addressSuggestions.length > 0) {
-                                                        setShowSuggestions(true);
-                                                    }
-                                                }}
-                                            />
+                                <div className="relative space-y-2">
+                                    <Label htmlFor="direccion">Dirección</Label>
+                                    <div className="relative">
+                                        <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
+                                        <Input
+                                            id="direccion"
+                                            className="pl-9"
+                                            placeholder="Buscar dirección..."
+                                            autoComplete="off"
+                                            value={data.direccion}
+                                            onChange={(e) => handleAddressInput(e.target.value)}
+                                            onFocus={() => {
+                                                if (addressSuggestions.length > 0) {
+                                                    setShowSuggestions(true);
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                    {showSuggestions && addressSuggestions.length > 0 && (
+                                        <div className="absolute z-50 mt-1 w-full rounded-lg border bg-popover shadow-lg">
+                                            <ul className="max-h-60 overflow-y-auto py-1">
+                                                {addressSuggestions.map((s) => (
+                                                    <li key={s.place_id}>
+                                                        <button
+                                                            type="button"
+                                                            className="flex w-full items-start gap-2.5 px-3 py-2 text-left text-sm hover:bg-accent"
+                                                            onClick={() => handleSelectSuggestion(s)}
+                                                        >
+                                                            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                                                            <span className="truncate">
+                                                                <span className="font-medium text-foreground">
+                                                                    {s.main_text}
+                                                                </span>{' '}
+                                                                {s.secondary_text && (
+                                                                    <span className="text-muted-foreground">
+                                                                        {s.secondary_text}
+                                                                    </span>
+                                                                )}
+                                                            </span>
+                                                        </button>
+                                                    </li>
+                                                ))}
+                                            </ul>
                                         </div>
-                                        {showSuggestions && addressSuggestions.length > 0 && (
-                                            <div className="absolute z-50 mt-1 w-full rounded-lg border bg-popover shadow-lg">
-                                                <ul className="max-h-60 overflow-y-auto py-1">
-                                                    {addressSuggestions.map((s) => (
-                                                        <li key={s.place_id}>
-                                                            <button
-                                                                type="button"
-                                                                className="flex w-full items-start gap-2.5 px-3 py-2 text-left text-sm hover:bg-accent"
-                                                                onClick={() => handleSelectSuggestion(s)}
-                                                            >
-                                                                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                                                                <span className="truncate">
-                                                                    <span className="font-medium text-foreground">
-                                                                        {s.main_text}
-                                                                    </span>{' '}
-                                                                    {s.secondary_text && (
-                                                                        <span className="text-muted-foreground">
-                                                                            {s.secondary_text}
-                                                                        </span>
-                                                                    )}
-                                                                </span>
-                                                            </button>
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label htmlFor="comuna">Comuna</Label>
-                                        <Input
-                                            id="comuna"
-                                            value={data.comuna}
-                                            onChange={(e) =>
-                                                setData('comuna', e.target.value)
-                                            }
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label htmlFor="ciudad">Ciudad</Label>
-                                        <Input
-                                            id="ciudad"
-                                            value={data.ciudad}
-                                            onChange={(e) =>
-                                                setData('ciudad', e.target.value)
-                                            }
-                                        />
-                                    </div>
+                                    )}
                                 </div>
-                                <StoreLocationMap
-                                    latitude={mapCoords.lat}
-                                    longitude={mapCoords.lng}
-                                    address={data.direccion}
-                                    reverseLookup={mapCoords.reverseLookup}
-                                    onChange={(lat, lng, addr) => {
-                                        setMapCoords((prev) => ({
-                                            ...prev,
-                                            lat,
-                                            lng,
-                                        }));
-                                        if (addr) {
-                                            setData('direccion', addr);
-                                        }
-                                    }}
-                                />
                             </CardContent>
                         </Card>
 

@@ -101,15 +101,41 @@
                     @php($repartidorDetalle = $empleado->user?->repartidor)
                     <p><strong>Vehículo:</strong>
                         @if($repartidorDetalle?->usa_vehiculo_personal)
-                            Personal
+                            Personal{{ $repartidorDetalle->vehiculo_patente ? ' · '.$repartidorDetalle->vehiculo_patente : '' }}
                         @elseif($repartidorDetalle?->vehiculo)
                             {{ $repartidorDetalle->vehiculo->placa }}
                         @else
                             Sin asignar
                         @endif
                     </p>
+                    @if($repartidorDetalle)
+                        <p><strong>Capacidad de pedidos:</strong> {{ $repartidorDetalle->capacidad_max ?? 1 }}</p>
+                    @endif
                 </div>
             </div>
+
+            @if($repartidorDetalle?->usa_vehiculo_personal)
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                    <p class="mb-3 text-[10px] font-bold uppercase tracking-widest text-emerald-600">Vehículo personal</p>
+                    <dl class="grid grid-cols-2 gap-3 text-sm text-emerald-900 sm:grid-cols-3">
+                        <div><dt class="text-emerald-600">Tipo</dt><dd class="font-semibold">{{ $repartidorDetalle->vehiculo_tipo ?: '—' }}</dd></div>
+                        <div><dt class="text-emerald-600">Marca</dt><dd class="font-semibold">{{ $repartidorDetalle->vehiculo_marca ?: '—' }}</dd></div>
+                        <div><dt class="text-emerald-600">Modelo</dt><dd class="font-semibold">{{ $repartidorDetalle->vehiculo_modelo ?: '—' }}</dd></div>
+                        <div><dt class="text-emerald-600">Año</dt><dd class="font-semibold">{{ $repartidorDetalle->vehiculo_anio ?: '—' }}</dd></div>
+                        <div><dt class="text-emerald-600">Color</dt><dd class="font-semibold">{{ $repartidorDetalle->vehiculo_color ?: '—' }}</dd></div>
+                        <div><dt class="text-emerald-600">Patente / Placa</dt><dd class="font-semibold">{{ $repartidorDetalle->vehiculo_patente ?: '—' }}</dd></div>
+                        <div><dt class="text-emerald-600">Capacidad de carga</dt><dd class="font-semibold">{{ $repartidorDetalle->vehiculo_capacidad_carga !== null ? rtrim(rtrim(number_format((float) $repartidorDetalle->vehiculo_capacidad_carga, 2, '.', ''), '0'), '.').' kg' : '—' }}</dd></div>
+                        <div><dt class="text-emerald-600">Capacidad de pedidos</dt><dd class="font-semibold">{{ $repartidorDetalle->capacidad_max ?? 1 }}</dd></div>
+                    </dl>
+                    @if(! empty($repartidorDetalle->vehiculo_fotos))
+                        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            @foreach($repartidorDetalle->vehiculo_fotos as $rutaFoto)
+                                <img class="h-28 w-full rounded-lg border border-emerald-200 object-cover" src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($rutaFoto) }}" alt="Foto del vehículo personal" loading="lazy">
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endif
 
             @if($empleado->notas)
                 <div class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">

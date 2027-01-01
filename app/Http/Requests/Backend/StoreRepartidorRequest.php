@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Backend;
 
+use App\Support\RepartidorVehicleData;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +20,7 @@ class StoreRepartidorRequest extends FormRequest
     {
         $isNewUser = ! $this->filled('user_id');
 
-        return [
+        return array_merge(RepartidorVehicleData::rules(), [
             'user_id' => [
                 'nullable',
                 'integer',
@@ -40,7 +41,8 @@ class StoreRepartidorRequest extends FormRequest
             'estado' => ['required', Rule::in(['disponible', 'ocupado', 'offline'])],
             'radio_km' => ['required', 'numeric', 'min:0.1', 'max:500'],
             'capacidad_max' => ['required', 'integer', 'min:1', 'max:999'],
-        ];
+            'usa_vehiculo_personal' => ['sometimes', 'boolean'],
+        ]);
     }
 
     /**
@@ -48,7 +50,7 @@ class StoreRepartidorRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
+        return array_merge(RepartidorVehicleData::messages(), [
             'user_id.unique' => 'Este usuario ya tiene un perfil de repartidor.',
             'name.required' => 'El nombre es obligatorio al crear un repartidor nuevo.',
             'email.required' => 'El correo es obligatorio al crear un repartidor nuevo.',
@@ -56,6 +58,6 @@ class StoreRepartidorRequest extends FormRequest
             'estado.required' => 'El estado es obligatorio.',
             'radio_km.required' => 'El radio de cobertura es obligatorio.',
             'capacidad_max.required' => 'La capacidad máxima es obligatoria.',
-        ];
+        ]);
     }
 }

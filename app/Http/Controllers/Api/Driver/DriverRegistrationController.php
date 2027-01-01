@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api\Driver;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Driver\RegisterFreelancerRequest;
 use App\Http\Requests\Driver\RegisterSocialDriverRequest;
+use App\Models\Repartidor;
 use App\Models\User;
 use App\Services\Driver\DriverRegistrationService;
+use App\Support\RepartidorVehicleData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -199,6 +201,8 @@ class DriverRegistrationController extends Controller
                 'driver_type' => $repartidor->driver_type,
                 'is_online' => $repartidor->is_online,
                 'rejected_reason' => $repartidor->rejected_reason,
+                'capacidad_max' => (int) ($repartidor->capacidad_max ?? 1),
+                'vehiculo' => RepartidorVehicleData::present($repartidor),
                 'mensaje' => match ($repartidor->approval_status) {
                     'approved' => 'Tu perfil está aprobado. ¡Puedes comenzar a repartir!',
                     'pending_approval' => 'Tu solicitud está en revisión. Te notificaremos pronto.',

@@ -129,7 +129,16 @@
                             </td>
                             <td class="px-4 py-3 text-xs text-slate-700">
                                 <div>{{ $repartidor->vehiculo_tipo ?? '—' }}</div>
-                                <div class="text-slate-500">{{ $repartidor->vehiculo?->placa ?? '—' }}</div>
+                                @if($repartidor->usa_vehiculo_personal)
+                                    <div class="text-slate-500">
+                                        {{ trim(($repartidor->vehiculo_marca ?? '').' '.($repartidor->vehiculo_modelo ?? '')) ?: 'Vehículo personal' }}
+                                        @if($repartidor->vehiculo_patente)
+                                            · {{ $repartidor->vehiculo_patente }}
+                                        @endif
+                                    </div>
+                                @else
+                                    <div class="text-slate-500">{{ $repartidor->vehiculo?->placa ?? '—' }}</div>
+                                @endif
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex flex-wrap justify-end gap-1.5">
@@ -336,11 +345,35 @@
                     <div class="min-w-0 rounded-lg border border-slate-200 p-3">
                         <p class="font-semibold text-slate-900">Vehículo y cobertura</p>
                         <p class="mt-1 text-slate-600">Tipo: {{ $detalle->vehiculo_tipo ?: '—' }}</p>
-                        <p class="text-slate-600">Patente: {{ $detalle->vehiculo?->placa ?: '—' }}</p>
+                        <p class="text-slate-600">Uso: {{ $detalle->usa_vehiculo_personal ? 'Vehículo personal' : ($detalle->vehiculo_id ? 'Vehículo de flota' : 'Sin asignar') }}</p>
+                        @if($detalle->usa_vehiculo_personal)
+                            <p class="text-slate-600">Marca: {{ $detalle->vehiculo_marca ?: '—' }}</p>
+                            <p class="text-slate-600">Modelo: {{ $detalle->vehiculo_modelo ?: '—' }}</p>
+                            <p class="text-slate-600">Año: {{ $detalle->vehiculo_anio ?: '—' }}</p>
+                            <p class="text-slate-600">Color: {{ $detalle->vehiculo_color ?: '—' }}</p>
+                        @endif
+                        <p class="text-slate-600">Patente: {{ $detalle->vehiculo_patente ?: ($detalle->vehiculo?->placa ?: '—') }}</p>
+                        @if($detalle->usa_vehiculo_personal)
+                            <p class="text-slate-600">Capacidad de carga: {{ $detalle->vehiculo_capacidad_carga !== null ? rtrim(rtrim(number_format((float) $detalle->vehiculo_capacidad_carga, 2, '.', ''), '0'), '.').' kg' : '—' }}</p>
+                        @endif
+                        <p class="text-slate-600">Capacidad de pedidos: {{ $detalle->capacidad_max ?? 1 }}</p>
                         <p class="text-slate-600">Radio: {{ $detalle->radio_km !== null ? $detalle->radio_km.' km' : '—' }}</p>
                         <p class="text-slate-600">Antecedentes: {{ $detalle->antecedentes_aceptados_at ? 'Aceptados' : 'Pendientes' }}</p>
                     </div>
                 </div>
+
+                @if(! empty($detalle->vehiculo_fotos))
+                    <div class="mt-4">
+                        <p class="text-xs font-semibold text-slate-900">Fotos del vehículo personal</p>
+                        <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            @foreach($detalle->vehiculo_fotos as $rutaFoto)
+                                <a href="{{ \App\Support\RepartidorVehiclePhotos::url($rutaFoto) }}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-lg border border-slate-200">
+                                    <img src="{{ \App\Support\RepartidorVehiclePhotos::url($rutaFoto) }}" alt="Foto del vehículo personal" class="h-24 w-full object-cover" loading="lazy">
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
 
                 <div class="mt-4">
                     <p class="text-xs font-semibold text-slate-900">

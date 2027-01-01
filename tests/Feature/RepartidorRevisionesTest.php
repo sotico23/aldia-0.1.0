@@ -285,6 +285,41 @@ test('un documento registrado sin archivo existente no ofrece enlace falso', fun
         ->assertSee('Archivo no disponible');
 });
 
+test('el detalle y la búsqueda muestran el vehículo personal y sus fotos', function () {
+    Storage::fake('public');
+    $foto = 'repartidores/1/vehiculo/moto.jpg';
+    Storage::disk('public')->put($foto, 'contenido');
+
+    $repartidor = revisionRepartidor([
+        'usa_vehiculo_personal' => true,
+        'vehiculo_tipo' => 'moto',
+        'vehiculo_marca' => 'Honda',
+        'vehiculo_modelo' => 'CB 190',
+        'vehiculo_anio' => 2022,
+        'vehiculo_color' => 'Rojo',
+        'vehiculo_patente' => 'AB123CD',
+        'vehiculo_capacidad_carga' => 45.5,
+        'vehiculo_fotos' => [$foto],
+        'capacidad_max' => 3,
+    ]);
+
+    Livewire::actingAs($this->master)
+        ->test(RepartidorRevisiones::class)
+        ->set('busqueda', 'AB123CD')
+        ->assertSee($repartidor->user->name)
+        ->set('busqueda', '')
+        ->call('verDetalle', $repartidor->id)
+        ->assertSee('Vehículo personal')
+        ->assertSee('Honda')
+        ->assertSee('CB 190')
+        ->assertSee('2022')
+        ->assertSee('Rojo')
+        ->assertSee('AB123CD')
+        ->assertSee('45.5 kg')
+        ->assertSee('Capacidad de pedidos: 3')
+        ->assertSee(\App\Support\RepartidorVehiclePhotos::url($foto), false);
+});
+
 test('el detalle marca independiente y consentimiento no registrado sin inventar datos', function () {
     $driver = User::factory()->create(['creator_id' => null, 'is_active' => true]);
     $repartidor = Repartidor::create([
